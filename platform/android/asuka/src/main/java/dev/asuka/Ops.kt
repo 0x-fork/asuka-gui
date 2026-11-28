@@ -1008,6 +1008,7 @@ object AsukaPlacement {
 object AsukaTitleBar {
     const val DEFAULT = 0
     const val HIDDEN = 1
+    const val INSET = 2
 }
 
 object AsukaSnackbarDuration {

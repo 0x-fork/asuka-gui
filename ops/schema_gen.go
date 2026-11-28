@@ -1474,6 +1474,7 @@ type TitleBar int32
 const (
 	TitleBarDefault TitleBar = iota
 	TitleBarHidden
+	TitleBarInset
 )
 
 type SnackbarDuration int32
