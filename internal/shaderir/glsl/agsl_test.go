@@ -45,12 +45,12 @@ func TestAGSL(t *testing.T) {
 	t.Log(code)
 }
 
-// What AGSL can't run is an error.
+// What AGSL can't run is an error. (An image is a child shader, T<n>:
+// TestAGSLImage.)
 func TestAGSLRejects(t *testing.T) {
 	for name, src := range map[string]string{
 		"unsigned": "package main\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\tvar u uint = 3\n\treturn vec4(float(u))\n}\n",
 		"bitwise":  "package main\nvar N int\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\treturn vec4(float(N & 1))\n}\n",
-		"image":    "package main\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\treturn image0At(pos)\n}\n",
 		"loop":     "package main\nvar N int\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\tv := 0.0\n\tfor i := 0; i < N; i++ {\n\t\tv += 0.1\n\t}\n\treturn vec4(v)\n}\n",
 	} {
 		p, err := shader.CompileFragment([]byte(src))
@@ -59,6 +59,25 @@ func TestAGSLRejects(t *testing.T) {
 		}
 		if _, err := glsl.AGSL(p, 2); err == nil {
 			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+// An image the program reads is a child shader, T<n>, read at a pixel's
+// center (an effect's content is image 3).
+func TestAGSLImage(t *testing.T) {
+	src := "package main\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\treturn image3At(pos)\n}\n"
+	p, err := shader.CompileFragment([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := glsl.AGSL(p, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"uniform shader T3;", "T3.eval("} {
+		if !strings.Contains(code, want) {
+			t.Errorf("no %q in\n%s", want, code)
 		}
 	}
 }

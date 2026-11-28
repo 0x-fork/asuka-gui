@@ -528,7 +528,7 @@ final class FrameSampler: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         areaWatch = nil
         #if canImport(UIKit)
         areaWatch = NotificationCenter.default.addObserver(forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: d, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.focusDevice(CGPoint(x: 0.5, y: 0.5), continuous: true) }
+            MainActor.assumeIsolated { _ = self?.focusDevice(CGPoint(x: 0.5, y: 0.5), continuous: true) }
         }
         rotationWatch = []
         rotation = nil

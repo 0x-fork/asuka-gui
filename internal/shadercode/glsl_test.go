@@ -108,7 +108,10 @@ func Fragment(dst vec4, pos vec2) vec4 {
 		seen[o] = true
 	}
 	// A reader of the GLSL alone (the web's) still reads the code.
+	// The Layer lane, an effect's, comes last: an older reader stops
+	// before it.
 	old := c.Encode()
+	old = old[:len(old)-4]
 	desktops := 4 + len(c.HLSL) + 4 + 4*c.Lanes + 4 + len(c.GL) + 4 + 4*c.Lanes
 	if _, err := Decode(old[:len(old)-desktops]); err != nil {
 		t.Error(err)
