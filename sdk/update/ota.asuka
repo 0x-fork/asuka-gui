@@ -38,12 +38,13 @@ fn ota() -> Ota? {
 }
 
 /// The platform's name in the feed's files, as asuka build names its
-/// builds': android (Android TV's too: the one Android build), tvos (an
-/// Apple TV) and watchos (an Apple Watch), each a build of the iOS app
-/// with a native side of its own, or ios.
+/// builds': android (Android TV's too: the one Android build), wearos (a
+/// Wear OS watch, the Android app's code with a native side of its own),
+/// tvos (an Apple TV) and watchos (an Apple Watch), each a build of the
+/// iOS app with a native side of its own, or ios.
 fn otaPlatform() -> string {
   let env = environment()
-  if env.platform == .android { return "android" }
+  if env.platform == .android { return if env.watch { "wearos" } else { "android" } }
   if env.watch { return "watchos" }
   return if env.tv { "tvos" } else { "ios" }
 }

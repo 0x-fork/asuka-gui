@@ -103,6 +103,17 @@ class AsukaPicker(private val rt: AsukaRuntime, private val asukaID: Int) : Fram
         show()
     }
 
+    /** Chooses the item n after the chosen one (a watch's rotary input), telling the core; whether it changed. */
+    fun stepBy(n: Int): Boolean {
+        if (items.isEmpty() || !box.isEnabled) return false
+        val to = (maxOf(chosen, if (n > 0) -1 else 0) + n).coerceIn(0, items.size - 1)
+        if (to == chosen) return false
+        chosen = to
+        show()
+        rt.emit(asukaID, AsukaEventKind.SELECTED) { AsukaEvents.selected(asukaID, to.toLong()) }
+        return true
+    }
+
     fun setLabel(s: String) {
         label = s
         box.hint = s

@@ -51,8 +51,8 @@ func buildFlags(o *buildOptions) *flagSet {
 		"(fn main, or --bin), an executable for this computer (or --target's)."
 	fs.String(&o.bin, "bin", 0, "", "build the `program` asuka.toml's [bin.<name>] names, instead of the app")
 	fs.String(&o.target, "target", 0, "", "a program's `os-arch`: darwin-amd64, darwin-arm64, linux-amd64, linux-arm64, windows-amd64 or windows-arm64 (default: this computer's; another needs Zig)")
-	platformFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS},
-		"the `platform` to build for: ios, an .ipa for the App Store (or --distribution); tvos, an Apple TV's .ipa in dist/tvos (--simulator: an .app for its simulator); watchos, an Apple Watch app's .ipa in dist/watchos, a watch-only app (--simulator: an .app for its simulator); android, an .aab for Google Play (a TV's too with asuka.toml's tv.android); mac, an .app, its .zip and a .dmg in dist/darwin-<arch> (Apple silicon's; --arch amd64: Intel's); windows, a folder in dist/windows-<arch> with the .exe (its icon and version built in) and its assets, its .zip and an installer (a per-user setup .exe), and with --package msix an .msix; linux, a folder in dist/linux-<arch> laid out to install (the executable, its desktop file, icons, metainfo and assets), a .tar.gz of it, a .deb, an .rpm, an AppImage and a Flatpak manifest; web, a static site (the core and the app as WebAssembly, and the web host) in dist/web. Default on macOS, Windows and Linux: this computer's")
+	platformFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS, platformWearOS},
+		"the `platform` to build for: ios, an .ipa for the App Store (or --distribution); tvos, an Apple TV's .ipa in dist/tvos (--simulator: an .app for its simulator); watchos, an Apple Watch app's .ipa in dist/watchos, a watch-only app (--simulator: an .app for its simulator); android, an .aab for Google Play (a TV's too with asuka.toml's tv.android); wearos, a Wear OS app's .aab in dist/wearos, a standalone watch app (--apk: an .apk); mac, an .app, its .zip and a .dmg in dist/darwin-<arch> (Apple silicon's; --arch amd64: Intel's); windows, a folder in dist/windows-<arch> with the .exe (its icon and version built in) and its assets, its .zip and an installer (a per-user setup .exe), and with --package msix an .msix; linux, a folder in dist/linux-<arch> laid out to install (the executable, its desktop file, icons, metainfo and assets), a .tar.gz of it, a .deb, an .rpm, an AppImage and a Flatpak manifest; web, a static site (the core and the app as WebAssembly, and the web host) in dist/web. Default on macOS, Windows and Linux: this computer's")
 	fs.String(&o.sign, "sign", 0, "", "macOS: a signing `identity`, e.g. \"Developer ID Application: ...\" (default: ad hoc)")
 	fs.String(&o.notarize, "notarize", 0, "", "macOS: notarize the signed app and staple the ticket: a notarytool keychain `profile` (xcrun notarytool store-credentials), or \"env\" for ASUKA_APPLE_ID, ASUKA_APPLE_PASSWORD (app-specific) and ASUKA_TEAM_ID")
 	fs.Bool(&o.simulator, "simulator", 0, "iOS, tvOS, watchOS: a release .app for the simulator instead (not signed for devices)")
@@ -60,8 +60,8 @@ func buildFlags(o *buildOptions) *flagSet {
 	fs.String(&o.base, "base", 0, "", "web: the `path` the site is served at, \"/app/\" for https://example.com/app/ (default: asuka.toml's web.base, else \"/\")")
 	fs.String(&o.arch, "arch", 0, "", "the Mac: arm64 or amd64 (Intel; default: arm64); Linux: amd64 or arm64 (default: this machine's, else amd64); Windows: amd64 or arm64 (default: amd64, which runs on Windows on Arm too)")
 	packageFlag(fs, &o.packages)
-	fs.Bool(&o.apk, "apk", 0, "Android: a signed release .apk with every ABI, to install with adb install (testing, sideloading), instead of the .aab for Google Play")
-	fs.Bool(&o.update, "update", 0, "iOS, tvOS, watchOS, Android: an over-the-air update of the app's code instead of a build, in dist/updates (tvOS's in dist/tvos/updates, watchOS's in dist/watchos/updates): its module, signed, and its manifest, for the platform's builds whose native side it fits (asuka.toml's updates)")
+	fs.Bool(&o.apk, "apk", 0, "Android, Wear OS: a signed release .apk with every ABI, to install with adb install (testing, sideloading, an emulator), instead of the .aab for Google Play")
+	fs.Bool(&o.update, "update", 0, "iOS, tvOS, watchOS, Android, Wear OS: an over-the-air update of the app's code instead of a build, in dist/updates (tvOS's in dist/tvos/updates, watchOS's in dist/watchos/updates, Wear OS's in dist/wearos/updates): its module, signed, and its manifest, for the platform's builds whose native side it fits (asuka.toml's updates)")
 	fs.Bool(&o.aar, "aar", 0, "Android: an .aar, the app to embed in an app made in Android Studio (start dev.asuka.AsukaActivity)")
 	fs.String(&o.distribution, "distribution", 0, "app-store", "iOS: app-store, ad-hoc or development")
 	fs.String(&o.profile, "profile", 0, "", "iOS and macOS: a provisioning `profile`'s path, name or UUID (default: asuka.toml's (macOS: or ASUKA_MAC_PROFILE), else the best match installed; macOS: only for an app whose packages need one: push, Sign in with Apple, App Attest)")
@@ -144,8 +144,8 @@ func cmdBuild(args []string) error {
 	}
 	if o.out == "" {
 		o.out = variantOut(filepath.Join(app.dir, "dist"))
-		if o.platform == platformTVOS || o.platform == platformWatchOS {
-			o.out = filepath.Join(o.out, o.platform) // beside iOS's .ipa, of the same name
+		if ownDist(o.platform) {
+			o.out = filepath.Join(o.out, o.platform) // beside iOS's .ipa or Android's .aab, of the same name
 		}
 	}
 	if err := os.MkdirAll(o.out, 0o755); err != nil {
@@ -156,7 +156,7 @@ func cmdBuild(args []string) error {
 	}
 	if o.update {
 		if !otaPlatform(o.platform) {
-			return errors.New("--update is iOS's, tvOS's, watchOS's and Android's: a desktop build writes its update itself")
+			return errors.New("--update is iOS's, tvOS's, watchOS's, Android's and Wear OS's: a desktop build writes its update itself")
 		}
 		_, _, err := writeOTAUpdate(app, o.platform, o.out)
 		return err
@@ -171,6 +171,8 @@ func cmdBuild(args []string) error {
 		return buildIOS(app, &o) // tvOS's SDK (buildIOS)
 	case platformWatchOS:
 		return buildWatch(app, &o)
+	case platformWearOS:
+		return buildWearOS(app, &o)
 	case platformMac:
 		return buildMac(app, &o)
 	case platformWindows:
@@ -184,6 +186,12 @@ func cmdBuild(args []string) error {
 		return buildAndroidAAR(app, &o)
 	}
 	return buildAndroid(app, &o)
+}
+
+// ownDist reports whether platform's builds go in a folder of their own in
+// dist: an Apple TV's and a watch's, whose files are named as the phone's.
+func ownDist(platform string) bool {
+	return platform == platformTVOS || platform == platformWatchOS || platform == platformWearOS
 }
 
 // plist writes an XML property list of strings, bools, integers, reals,

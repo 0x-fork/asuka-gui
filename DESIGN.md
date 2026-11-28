@@ -1865,6 +1865,73 @@ watch-only stub (an iPhone app that never launches,
 `.ipa` App Store Connect takes, signed with a watchOS and an iOS
 profile.
 
+### Wear OS: the Android host on a watch
+
+Wear OS keeps Android's Views, so a watch is the Android host, not a
+host of its own: the same Kotlin, the same decoder and contract, the
+app's Android code (`@platform` `.android`; `environment().watch` is a
+bit of the Environment event, as on Apple Watch). What a watch has of
+its own the host does when `FEATURE_WATCH` says it runs on one
+(platform/android/asuka: Wear.kt, WearNavigation.kt), and what needs
+Wear's libraries is the optional `asuka-wear` module's (ambient mode,
+complications, tiles, the lists' layout), which only a Wear OS build
+carries and the host finds by name (`AsukaWear.host`), as it does
+`asuka-video`:
+
+- **The look** is resources, not code: `values-watch`'s theme (dark,
+  on black, Wear Material 3's colors and its 52dp pill buttons) and type
+  scale (`TextAppearance.Asuka.*`, which every text style maps to, a
+  phone's Material 3's in `values`). The runtime holds a watch at night
+  whatever `colorScheme` asks.
+- **The round screen**: the root's and screens' insets are the system
+  bars' and, on a round screen, 14.6% of it from each edge (the square
+  inside the circle: `watchBars`), what `SafeArea` pads by. A stack's
+  screens leave Wear's 5.2% margin each side; a List pads its rows to
+  that margin from the screen's edge (RowInset tells the core the room
+  it takes) and by what the round edge covers of its top and bottom, its
+  content scrolling under; Scrolls likewise at the bottom.
+- **Navigation**: a stack's bar is the time (drawn along the round
+  edge) and a header of the title and the first bar button. A pushed
+  screen goes back with Wear's swipe to dismiss, the host's own: the
+  stack says it scrolls left (`canScrollHorizontally(-1)`) while it can
+  pop, so the system's window swipe (`windowSwipeToDismiss`), which
+  closes the app, leaves the gesture to it; on the first screen it's the
+  system's. A Tabs is pages swiped between with page dots, no bar.
+  Sheets cover the screen.
+- **The rotary input** (the crown, the bezel: `SOURCE_ROTARY_ENCODER`'s
+  AXIS_SCROLL) drives what Apple Watch's Digital Crown does: the Slider,
+  Wheel, Picker or Segmented touched last steps a value a detent, else
+  the scroller showing most of the window scrolls (NestedScrollView's
+  and RecyclerView's own rotary scrolling), else a Tabs turns a page
+  each two detents.
+- **Lists' edges**: asuka-wear's layout manager scales and fades rows
+  as their middle nears the top or bottom (a quarter of the height to
+  70% and half opacity, eased), after each layout and scroll; a visual
+  transform, the frames the core's.
+- **Ambient mode**: `AmbientLifecycleObserver` keeps the activity on the
+  always-on screen; the content draws through a gray, dimmed layer (a
+  low-bit screen's thresholded), shifted a few pixels a minute where
+  burn-in protection is needed. The app isn't told.
+- **Complications and tiles** are the widgets' watch sizes: the CLI
+  writes a `ComplicationDataSourceService` (and for a rectangular kind a
+  `TileService`) per kind, subclasses of asuka-wear's, and the
+  manifest's services; their data is AsukaWidgets' entries as a
+  timeline (each entry from its time to the next's), its fields mapped
+  to the complication types the kind's sizes declare, a tile Wear's
+  Material 3 ProtoLayout. `widget.set` asks both to update.
+- **Haptics** play on the watch's vibrator (predefined effects,
+  composed primitives where it has them), whatever the touch feedback
+  setting, as Apple Watch's do.
+
+The CLI (cmd/asuka/wearos.go) builds it as Android's, with
+`forWear`: the `wear` module, minSdk 30 (Wear OS 3), the manifest's
+`android.hardware.type.watch` and `com.google.android.wearable.standalone`,
+what a watch lacks dropped (a share target, shortcuts, home screen
+widgets, a TV's launcher). `asuka dev --platform wearos` picks a watch
+(`ro.build.characteristics`) or a Wear OS AVD (its system image's tag);
+its builds and updates are in `dist/wearos`, its update feed
+`update-wearos-*`, its Play releases on the `wear:` form factor tracks.
+
 ## CLI (`cmd/asuka`)
 
 ```

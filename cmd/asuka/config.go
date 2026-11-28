@@ -287,6 +287,9 @@ type appConfig struct {
 	// androidModules are the host's optional Gradle modules the app's
 	// packages need (their asuka.toml's android.hostModules).
 	androidModules []string
+	// wear: the Android build is Wear OS's (wearos.go, forWear): a watch
+	// app, the host's Wear module in it, its manifest a watch's.
+	wear bool
 	// androidLaunch are the app's packages' launch classes (their
 	// manifests' android.launch), which the host's AsukaLauncher runs as
 	// the process starts.
@@ -877,12 +880,20 @@ func (c *appConfig) androidFeatures(app *asukaApp, player bool) {
 	if (player || app.refs("", "Video")) && !slices.Contains(c.androidModules, "video") {
 		c.androidModules = append(c.androidModules, "video")
 	}
+	// A watch's: its lists, navigation, time, ambient mode, complications
+	// and tiles (asuka-wear).
+	if c.wear && !slices.Contains(c.androidModules, "wear") {
+		c.androidModules = append(c.androidModules, "wear")
+	}
 }
 
 // gradleProps are the Gradle properties naming the app's optional
 // modules, and its native packages' modules (name=directory, ;-separated).
 func (c *appConfig) gradleProps() []string {
 	props := []string{"-PasukaModules=" + strings.Join(c.androidModules, ",")}
+	if c.wear {
+		props = append(props, "-PasukaMinSdk="+wearMinAPI)
+	}
 	var ms []string
 	for _, m := range c.nativeModules {
 		if c.aars == nil || !c.aars.pkgs[m[0]] {
@@ -930,6 +941,7 @@ func (c *appConfig) androidManifest(debug bool) string {
 		b.WriteString("    " + strings.TrimSpace(x) + "\n")
 	}
 	b.WriteString(c.androidTVFeatures())
+	b.WriteString(c.wearFeatures())
 	var appAttrs [][2]string
 	if c.androidTVBanner() != "" {
 		appAttrs = append(appAttrs, [2]string{"android:banner", "@drawable/asuka_tv_banner"})
@@ -947,6 +959,7 @@ func (c *appConfig) androidManifest(debug bool) string {
 	}
 	// asuka.toml's android.manifest.applicationAttributes, over these.
 	b.WriteString("    <application" + manifestAttrs(appAttrs, am.ApplicationAttributes) + ">\n")
+	b.WriteString(c.wearMetaData())
 	// The Maps SDK's key (platform/maps, platform/maps), which it reads from the manifest.
 	if c.Android.MapsKey != "" && c.mapsKey {
 		fmt.Fprintf(&b, "        <meta-data android:name=\"com.google.android.geo.API_KEY\" android:value=\"%s\" />\n", html.EscapeString(c.Android.MapsKey))
@@ -1027,6 +1040,7 @@ func (c *appConfig) androidManifest(debug bool) string {
 		fmt.Fprintf(&b, "        <meta-data android:name=\"dev.asuka.launch\" android:value=\"%s\" />\n", html.EscapeString(strings.Join(c.androidLaunch, ",")))
 	}
 	b.WriteString(c.androidWidgetReceivers())
+	b.WriteString(c.wearServices())
 	b.WriteString("    </application>\n</manifest>\n")
 	return b.String()
 }

@@ -325,7 +325,7 @@ func publishOTA(app *asukaApp, o *publishOptions) error {
 	}
 	if b.out == "" {
 		b.out = variantOut(filepath.Join(app.dir, "dist"))
-		if b.platform == platformTVOS || b.platform == platformWatchOS {
+		if ownDist(b.platform) {
 			b.out = filepath.Join(b.out, b.platform) // as asuka build's
 		}
 	}

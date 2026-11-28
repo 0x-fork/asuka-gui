@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A watch app's: ambient mode keeps the app on the always-on screen
+     (AmbientLifecycleObserver, which the wearable shared library carries on
+     a watch and a wake lock keeps updating). Merged into the app's. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- platform/device's haptics, on the watch's vibrator (Wear.kt's watchHaptic). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application>
+        <uses-library android:name="com.google.android.wearable" android:required="false" />
+    </application>
+</manifest>

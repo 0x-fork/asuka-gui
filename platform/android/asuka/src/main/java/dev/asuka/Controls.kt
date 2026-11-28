@@ -106,6 +106,15 @@ class AsukaSegmented(private val rt: AsukaRuntime, private val id: Int) : Materi
         check(b.id)
         setting = false
     }
+
+    /** Moves the selection n segments (a watch's rotary input), telling the core; whether it moved. */
+    fun stepBy(n: Int): Boolean {
+        val now = checkedButtonId.let { if (it == View.NO_ID) -1 else indexOfChild(findViewById(it)) }
+        val to = (now + n).coerceIn(0, childCount - 1)
+        if (childCount == 0 || to == now) return false
+        check(getChildAt(to).id) // the checked listener tells the core
+        return true
+    }
 }
 
 /** A Progress bar: Material's linear indicator, in thousandths. */

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The text styles (ui.Font's .largeTitle ... .caption2): Material 3's
+     type scale. A watch's are values-watch's, Wear OS's. -->
+<resources>
+    <style name="TextAppearance.Asuka.LargeTitle" parent="TextAppearance.Material3.DisplaySmall" />
+    <style name="TextAppearance.Asuka.Title" parent="TextAppearance.Material3.HeadlineMedium" />
+    <style name="TextAppearance.Asuka.Title2" parent="TextAppearance.Material3.HeadlineSmall" />
+    <style name="TextAppearance.Asuka.Title3" parent="TextAppearance.Material3.TitleLarge" />
+    <style name="TextAppearance.Asuka.Headline" parent="TextAppearance.Material3.TitleMedium" />
+    <style name="TextAppearance.Asuka.Subheadline" parent="TextAppearance.Material3.TitleSmall" />
+    <style name="TextAppearance.Asuka.Body" parent="TextAppearance.Material3.BodyLarge" />
+    <style name="TextAppearance.Asuka.Callout" parent="TextAppearance.Material3.BodyMedium" />
+    <style name="TextAppearance.Asuka.Footnote" parent="TextAppearance.Material3.BodySmall" />
+    <style name="TextAppearance.Asuka.Caption" parent="TextAppearance.Material3.LabelMedium" />
+    <style name="TextAppearance.Asuka.Caption2" parent="TextAppearance.Material3.LabelSmall" />
+</resources>

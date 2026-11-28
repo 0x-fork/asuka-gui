@@ -953,6 +953,9 @@ func (w widgetConfig) androidSizes() []string {
 
 // androidWidgets are the kinds Android shows.
 func (c *appConfig) androidWidgets() []widgetConfig {
+	if c.wear {
+		return nil // a watch's are complications and tiles (wearWidgets)
+	}
 	var out []widgetConfig
 	for _, w := range c.Widgets {
 		if len(w.androidSizes()) > 0 {

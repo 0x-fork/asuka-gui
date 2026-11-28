@@ -32,7 +32,7 @@ func buildAndroidAAR(app *asukaApp, o *buildOptions) error {
 		return err
 	}
 	fmt.Printf("asuka: building %s %s as a library to embed\n", cfg.Name, cfg.Version)
-	jni, err := buildAndroidLibs(app, tc, work)
+	jni, err := buildAndroidLibs(app, tc, work, platformAndroid)
 	if err != nil {
 		return err
 	}

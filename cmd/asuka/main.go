@@ -266,13 +266,13 @@ func devFlags(o *devOptions) *flagSet {
 	fs.about = "Runs the app, and runs it again with each change you save. A program (fn main,\n" +
 		"or --bin) runs on the VM with the arguments after --, again with each change."
 	fs.String(&o.bin, "bin", 0, "", "run the `program` asuka.toml's [bin.<name>] names, instead of the app")
-	platformFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS,
+	platformFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS, platformWearOS,
 		platformIOS + "," + platformAndroid, platformAndroid + "," + platformIOS},
-		"the `platform` to run on: ios (the simulator, or an iPhone with --device), android (a device or emulator, a TV's too), tvos (an Apple TV simulator), watchos (an Apple Watch simulator), ios,android (both phones at once, each save on each), mac (this Mac), windows (this PC), linux (this Linux machine, or ASUKA_LINUX_RUN's), or web (the browser: the core as WebAssembly, the views the page's DOM); default on macOS, Windows and Linux: this computer")
+		"the `platform` to run on: ios (the simulator, or an iPhone with --device), android (a device or emulator, a TV's too), tvos (an Apple TV simulator), watchos (an Apple Watch simulator), wearos (a Wear OS emulator or watch), ios,android (both phones at once, each save on each), mac (this Mac), windows (this PC), linux (this Linux machine, or ASUKA_LINUX_RUN's), or web (the browser: the core as WebAssembly, the views the page's DOM); default on macOS, Windows and Linux: this computer")
 	fs.Int(&o.port, "port", 0, 0, "web: the dev server's `port` (default 8790, or a free one)")
 	fs.Bool(&o.lan, "lan", 0, "web: serve to this network too (a phone's browser), not only this machine")
 	fs.Bool(&o.noOpen, "no-open", 0, "web: don't open the page in the browser")
-	fs.String(&o.device, "device", 'd', "", "iOS: a simulator's or a connected iPhone's or iPad's name or UDID, or iphone for the one connected (default: the booted simulator, else the newest iPhone simulator); Android: adb serial or AVD name")
+	fs.String(&o.device, "device", 'd', "", "iOS: a simulator's or a connected iPhone's or iPad's name or UDID, or iphone for the one connected (default: the booted simulator, else the newest iPhone simulator); Android and Wear OS: adb serial or AVD name (default: the first running, else an AVD's, a watch's for Wear OS)")
 	fs.String(&o.team, "team", 0, "", "iOS, on a device: the Apple Developer `team` ID that signs the player and the app (default: ASUKA_TEAM_ID, asuka.toml's ios.team, else the keychain's one Apple Development team)")
 	fs.Bool(&o.once, "once", 0, "build and launch the app, and return once it runs (it keeps running), without watching for changes")
 	fs.String(&o.lang, "lang", 0, "", "show this `language` for this run, as de or zh-Hans, or a pseudo locale: en-XA (accented, a third longer) or ar-XB (right to left)")
@@ -344,6 +344,8 @@ func devOn(dir string, o *devOptions, stop chan os.Signal) error {
 		return devTVOS(dir, o, stop)
 	case platformWatchOS:
 		return devWatchOS(dir, o, stop)
+	case platformWearOS:
+		return devWearOS(dir, o, stop)
 	}
 	return devIOS(dir, o, stop)
 }

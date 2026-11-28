@@ -50,6 +50,13 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
             }
     }
 
+    /** Whether the app runs on a watch (Wear OS): its look, navigation and input are a watch's (Wear.kt). */
+    val watch = isWatch(app)
+    /** The control (a Slider, a Wheel) the rotary input turns: the one last touched (Wear.kt). */
+    var rotaryControl: View? = null
+    /** What the rotary input turned it by that hasn't made a step yet, in detents. */
+    var rotaryRest = 0f
+
     /** Views are made with the app's Material theme, not an Activity's. */
     var themed: Context = ContextThemeWrapper(app, R.style.Theme_Asuka)
         private set
@@ -226,9 +233,11 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
      * shows one.
      */
     fun schemed(config: android.content.res.Configuration): android.content.res.Configuration {
-        val night = when (colorScheme) {
-            AsukaColorScheme.LIGHT -> android.content.res.Configuration.UI_MODE_NIGHT_NO
-            AsukaColorScheme.DARK -> android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val night = when {
+            // A watch is always dark, as Wear OS's apps are (and Apple Watch's).
+            watch -> android.content.res.Configuration.UI_MODE_NIGHT_YES
+            colorScheme == AsukaColorScheme.LIGHT -> android.content.res.Configuration.UI_MODE_NIGHT_NO
+            colorScheme == AsukaColorScheme.DARK -> android.content.res.Configuration.UI_MODE_NIGHT_YES
             else -> -1
         }
         val scale = previewFontScale
@@ -270,6 +279,7 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
     private fun setColorScheme(s: Int) {
         if (s == colorScheme) return
         colorScheme = s
+        if (watch) return // always dark (schemed)
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(when (s) {
             AsukaColorScheme.LIGHT -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
             AsukaColorScheme.DARK -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
@@ -746,10 +756,11 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
             AsukaKind.SLIDER -> Slider(ctx).apply {
                 addOnChangeListener { _, v, fromUser -> if (fromUser) emit(id, AsukaEventKind.VALUE_CHANGED) { AsukaEvents.valueChanged(id, v.toDouble()) } }
             }
-            AsukaKind.WEB_VIEW -> AsukaWebView(this, id)
+            // A watch (Wear OS) has no WebView: it takes its space, empty, as on Apple Watch.
+            AsukaKind.WEB_VIEW -> if (app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WEBVIEW)) AsukaWebView(this, id) else android.widget.FrameLayout(ctx)
             AsukaKind.SHAPE -> AsukaShape(this)
             AsukaKind.VIDEO -> AsukaVideo(this, id)
-            AsukaKind.SCROLL -> NestedScrollView(ctx).apply { isFillViewport = false; clipsToFrame(this); reportScrolls(this, id) }
+            AsukaKind.SCROLL -> NestedScrollView(ctx).apply { isFillViewport = false; clipsToFrame(this); reportScrolls(this, id); watchScroller(this) }
             AsukaKind.LIST -> AsukaList(id, this).frame
             AsukaKind.ACTIVITY -> CircularProgressIndicator(ctx).apply { isIndeterminate = true }
             AsukaKind.SYMBOL -> AsukaSymbol(this)
@@ -906,7 +917,7 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
         val v: android.widget.FrameLayout = when {
             zoomable -> AsukaZoomScroll(this, n.id)
             horizontal -> AsukaHorizontalScroll(themed).apply { isFillViewport = false }
-            else -> NestedScrollView(themed).apply { isFillViewport = false }
+            else -> NestedScrollView(themed).apply { isFillViewport = false; watchScroller(this) }
         }
         v.layoutDirection = directionOf(n)
         carryViewProps(n, old, v)
@@ -1050,7 +1061,7 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
         if (n.kind == AsukaKind.SHAPE && setShapeProp(n, prop, v)) return
         if (n.kind == AsukaKind.WHEEL && setWheelProp(n, prop, v)) return
         if (n.kind == AsukaKind.PICKER && setPickerProp(n, prop, v)) return
-        if (n.kind == AsukaKind.WEB_VIEW && prop == AsukaProp.WebView.BLOCK) { (n.view as AsukaWebView).setBlock(v); return }
+        if (n.kind == AsukaKind.WEB_VIEW && prop == AsukaProp.WebView.BLOCK) { (n.view as? AsukaWebView)?.setBlock(v); return }
         if (n.kind == AsukaKind.VIDEO) { (n.view as AsukaVideo).setBytes(prop, v); return }
         if (n.kind == AsukaKind.TEXT_FIELD && prop == AsukaProp.TextField.SELECTION) { setFieldSelection(n, v); return }
         if (n.kind == AsukaKind.TEXT_FIELD && prop == AsukaProp.TextField.SUGGESTIONS) { setSuggestions(n, v); return }

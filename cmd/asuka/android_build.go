@@ -27,6 +27,9 @@ var androidABIs = []struct{ abi, goarch, goarm, clang string }{
 // with the upload key, the core with the app compiled in for every ABI, the assets and
 // icons packaged, and the Kotlin shrunk by R8. No .apk: Google Play makes
 // each device's from the .aab, with only that device's ABI and density.
+//
+// A Wear OS build (cfg.wear, forWear) is the same, a watch's: built for
+// Wear OS 3 and later, with the host's Wear module.
 func buildAndroid(app *asukaApp, o *buildOptions) error {
 	start := time.Now()
 	cfg := app.cfg
@@ -34,7 +37,11 @@ func buildAndroid(app *asukaApp, o *buildOptions) error {
 	if err != nil {
 		return err
 	}
-	work, err := workDir(app, "android-release")
+	platform, system := platformAndroid, "Android"
+	if cfg.wear {
+		platform, system = platformWearOS, "Wear OS"
+	}
+	work, err := workDir(app, platform+"-release")
 	if err != nil {
 		return err
 	}
@@ -48,9 +55,9 @@ func buildAndroid(app *asukaApp, o *buildOptions) error {
 then name it in asuka.toml's [android] (keystore = "upload.jks", keyAlias = "upload")
 and give its password in ASUKA_KEYSTORE_PASSWORD (and ASUKA_KEY_PASSWORD if the key's differs)`)
 	}
-	fmt.Printf("asuka: building %s %s (%d) for Android\n", cfg.Name, cfg.Version, cfg.Build)
+	fmt.Printf("asuka: building %s %s (%d) for %s\n", cfg.Name, cfg.Version, cfg.Build, system)
 
-	jni, err := buildAndroidLibs(app, tc, work)
+	jni, err := buildAndroidLibs(app, tc, work, platform)
 	if err != nil {
 		return err
 	}
@@ -111,12 +118,20 @@ and give its password in ASUKA_KEYSTORE_PASSWORD (and ASUKA_KEY_PASSWORD if the 
 	}
 	name := safeName(cfg.Name)
 	built := filepath.Join(src, "app", "build", "outputs")
+	// What this build made: the shared build's outputs keep an earlier
+	// one's (an .aab beside the .apk), which isn't this app's.
+	main := struct {
+		from, to string
+		optional bool
+	}{filepath.Join(built, "bundle", "release", "app-release.aab"), filepath.Base(aabPath(cfg, o)), false}
+	if o.apk {
+		main.from, main.to = filepath.Join(built, "apk", "release", "app-release.apk"), name+".apk"
+	}
 	outs := []struct {
 		from, to string
 		optional bool
 	}{
-		{filepath.Join(built, "bundle", "release", "app-release.aab"), filepath.Base(aabPath(cfg, o)), o.apk},
-		{filepath.Join(built, "apk", "release", "app-release.apk"), name + ".apk", !o.apk},
+		main,
 		// For a crash service (the .aab has both for Google Play): the
 		// core's and the host's native symbols, and R8's map of the
 		// Kotlin it renamed.
@@ -141,7 +156,7 @@ and give its password in ASUKA_KEYSTORE_PASSWORD (and ASUKA_KEY_PASSWORD if the 
 		fmt.Printf("asuka: built in %.0fs; adb install installs it\n", time.Since(start).Seconds())
 		return nil
 	}
-	fmt.Printf("asuka: built in %.0fs; asuka publish --platform android builds and uploads it to Google Play\n", time.Since(start).Seconds())
+	fmt.Printf("asuka: built in %.0fs; asuka publish --platform %s builds and uploads it to Google Play\n", time.Since(start).Seconds(), platform)
 	return nil
 }
 
@@ -156,8 +171,9 @@ func firstOf(vs ...string) string {
 
 // buildAndroidLibs builds the C core with the app compiled in as a shared
 // library for each ABI a release carries, in work/jniLibs/<abi>/libasuka.so,
-// with its plugins' libraries beside it (plugins.go).
-func buildAndroidLibs(app *asukaApp, tc *androidToolchain, work string) (string, error) {
+// with its plugins' libraries beside it (plugins.go); its updates
+// platform's (android, or wearos: a watch's are its own).
+func buildAndroidLibs(app *asukaApp, tc *androidToolchain, work, platform string) (string, error) {
 	cfg := app.cfg
 	jni := filepath.Join(work, "jniLibs")
 	os.RemoveAll(jni)
@@ -165,7 +181,7 @@ func buildAndroidLibs(app *asukaApp, tc *androidToolchain, work string) (string,
 	if err != nil {
 		return "", err
 	}
-	updates, err := app.otaUpdates("android", m)
+	updates, err := app.otaUpdates(platform, m)
 	if err != nil {
 		return "", err
 	}

@@ -26,10 +26,12 @@ rootProject.name = "asuka-android"
 // asukaModules): asuka-video (Video's player, Media3) in those that show a
 // Video; asuka-push (Firebase's messaging) and asuka-periodic
 // (WorkManager), the host's push and periodic modules' libraries, in
-// those that import platform/push and platform/periodic.
+// those that import platform/push and platform/periodic; asuka-wear (a
+// watch's lists, navigation, ambient mode, complications and tiles) in
+// a Wear OS build.
 // With the AARs, the app depends on those (their modules aren't built).
 include(":app")
-if (prebuiltRepo == null) include(":asuka", ":asuka-video", ":asuka-push", ":asuka-periodic")
+if (prebuiltRepo == null) include(":asuka", ":asuka-video", ":asuka-push", ":asuka-periodic", ":asuka-wear")
 
 // The app's native packages' modules (their android/, the CLI's
 // asukaNativeModules: name=directory, ;-separated).

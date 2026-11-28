@@ -287,7 +287,7 @@ let landscape = environment().width > environment().height
 - `locale`、`languages`、`timeZone`：用户的区域格式、用户能阅读的语言，以及用户的时区。大多数应用通过[文案目录和格式化函数](i18n.md)间接使用它们。
 - `platform`：应用所运行的系统：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。
 - `tv`：应用是否运行在电视上（Apple TV，此时 `platform` 是 `.iOS`；以及 Android TV），由遥控器移动焦点来操作，而不是触摸。见[电视](tv.md)。
-- `watch`：应用是否运行在手表上（Apple Watch，此时 `platform` 是 `.iOS`）：屏幕很小，只会被瞥上一眼，还有数码表冠。见 [Apple Watch](watch.md)。
+- `watch`：应用是否运行在手表上（Apple Watch，此时 `platform` 是 `.iOS`；Wear OS，此时是 `.android`）：屏幕很小，只会被瞥上一眼，还有数码表冠或旋转输入。见 [Apple Watch 与 Wear OS](watch.md)。
 - `posture`、`fold`：折叠屏是怎么拿着的（`.flat`、`.tabletop`、`.book`），以及折痕穿过窗口的位置。见[平板与折叠屏](layout.md#平板与折叠屏)。
 - `multipleWindows`：`Window` 在这里能否打开独立的窗口：桌面端、Web 和 iPad 上可以。见 [iPad 上的窗口](navigation.md#ipad-上的窗口)。
 

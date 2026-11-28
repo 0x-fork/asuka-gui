@@ -1,8 +1,10 @@
-# Apple Watch
+# Apple Watch と Wear OS
 
 Asuka のアプリは Apple Watch でも、ウォッチ純正のコントロールを使って動きます。スマートフォンでスマートフォンのコントロールを使うのと同じです。ボタン、トグル、スライダー、ステッパー、ピッカー、リストは SwiftUI のもので、ナビゲーションやアラートも watchOS 自身が描き、スクロールするものは Digital Crown でスクロールします。Asuka はほかのプラットフォームと同じようにアプリをレイアウトするので、スマートフォン向けに書いた画面も、手首の上では同じ画面のまま、サイズに合わせて表示されます。
 
 ウォッチでも同じコードが動きます。ウォッチのアプリは iOS アプリのコードからビルドされるので、Apple TV と同じく `@platform == .iOS` です。iOS 向けのファイルや分岐はそのまま使えます。`environment().watch` を見れば、アプリがウォッチで動いていることがわかります。表示するものを少なく、大きくするのに使います。
+
+Wear OS のウォッチでも、Android アプリのコードから動きます。[Wear OS](#wear-os) を参照してください。それより前の節は Apple Watch の話です。
 
 ## 実行する
 
@@ -134,7 +136,7 @@ watchOS に対応するコントロールがあれば、それぞれの要素は
 
 ## 手首に合わせる
 
-Apple Watch では `environment().watch` が true になります。ウォッチはちらっと見るものです。大事な一つのことを大きく見せ、残りはスマートフォンに任せましょう。セーフエリアは、スマートフォンでノッチを避けるのと同じように、ウォッチの丸い角と時刻の表示を避けてくれます。
+Apple Watch でも Wear OS でも `environment().watch` が true になります。ウォッチはちらっと見るものです。大事な一つのことを大きく見せ、残りはスマートフォンに任せましょう。セーフエリアは、スマートフォンでノッチを避けるのと同じように、ウォッチの丸い角（丸いウォッチなら画面の縁）と時刻の表示を避けてくれます。
 
 ```asuka check
 component Today(steps: int, goal: int) {
@@ -167,3 +169,67 @@ platforms: [.iOS("16.0"), .watchOS("10.0"), .macOS("11.0")],
 ```
 
 watchOS を挙げていないパッケージはウォッチのビルドから外れ、そのモジュールはウォッチでは `unsupported` を投げます（[ネイティブコード](native.md#ios-と-macosswift)）。ウォッチが iOS と違うところでは、パッケージの Swift で `#if os(watchOS)` を使って分けます。ウォッチには UIKit のビューがないので、パッケージのビュー（`//asuka:view`）はそこでは SwiftUI のビュー（`AnyView`）を返し、色も SwiftUI のものになります。ウォッチのアプリに必要なエンタイトルメントは、`Package.swift` の隣の `watchOS.entitlements` に書きます。
+
+## Wear OS
+
+同じアプリは Wear OS のウォッチ（Wear OS 3 以降）でも動きます。ウォッチ向けにビルドした Android ホストで、Android のビューを Wear OS 自身のコントロールと同じ見た目で表示します。アプリのコードは Android アプリのものなので `@platform == .android` になり、Android 向けのファイルや分岐はそのまま使えます。Apple Watch と同じく `environment().watch` は true です。
+
+### Wear OS での実行とビルド
+
+```sh
+asuka dev --platform wearos .            # Wear OS のエミュレーターかウォッチで実行し、保存のたびに再読み込み
+asuka build --platform wearos .          # Google Play 向けの .aab を dist/wearos に
+asuka build --platform wearos --apk .    # 代わりに adb install でインストールする .apk を
+asuka publish --platform wearos .        # ビルドして Google Play の Wear OS トラックにアップロード
+```
+
+`asuka dev --platform wearos` は、adb がつながるウォッチ（Wi-Fi デバッグでつないだウォッチ）があればそこで、なければ Wear OS エミュレーターを起動してアプリを動かします。エミュレーターは Android Studio の Device Manager で作ります（Wear OS のデバイス（丸型でも角型でも）と Wear OS のシステムイメージを選びます）。別のデバイスは `--device` で指定します。スマートフォンと同じく、保存すると状態を保ったまま再読み込みされます。エミュレーターでは、拡張コントロールの Rotary input でクラウンを回せます。
+
+`asuka build --platform wearos` が作るのはスタンドアロンのウォッチアプリです。ウォッチの Play ストアからインストールされ、スマートフォンなしで動き、Google Play はウォッチにだけ提供します。Android のビルドと同じくアップロード鍵で署名します（`asuka.toml` の `[android]` の `keystore` と `keyAlias`、それに `ASUKA_KEYSTORE_PASSWORD`）。アプリ ID はアプリ自身のもの、つまり Android のスマートフォンアプリと同じで、Google Play は両方を一つのストア掲載情報にまとめます。最初のアップロードの前に、Play Console（詳細設定 › フォーム ファクタ）でこのアプリに Wear OS を追加してください。`asuka publish --platform wearos` はビルドを Wear OS フォーム ファクタのトラック、つまり `wear:` に `--track` の名前を付けたもの（既定は `wear:internal`）にアップロードします。バージョンコードはスマートフォンのものも含めたこのアプリのどのビルドよりも大きくなるので、互いに取り合うことはありません。
+
+ウォッチの無線アップデートは Apple Watch と同じくウォッチ専用です。`asuka build --platform wearos --update` が `dist/wearos/updates` に書き出し、ウォッチ上の `platform/update` はフィードの `update-wearos-<fingerprint>.json` を読みます。
+
+ウォッチにないものは外され、ビルド時に一度だけ知らされます。共有シートの受け取り先（`shareTarget`）、ランチャーの `shortcuts`、ホーム画面のウィジェット（ウォッチのウィジェットはコンプリケーションとタイルです）、テレビのランチャーです。
+
+### Wear OS のウォッチに表示されるもの
+
+スタイルを何も指定しないアプリは Wear OS のアプリらしく見えます。ダークで黒地、Wear の文字サイズの体系と配色を使い、画面上部に時刻が出ます。
+
+| コンポーネント | Wear OS では |
+|---|---|
+| `Text`、`RichText` | Android のテキスト。Wear OS の文字サイズの体系で、ユーザーの文字サイズに合わせて表示 |
+| `Button` | 高さ 52dp の、Wear の錠剤型のボタン。トーナルボタン、`variant: .filled` ではプライマリカラーで塗りつぶし |
+| `Toggle`、`Slider`、`Stepper`、`Picker`、`Wheel`、`Segmented`、`DatePicker` | Wear の配色の Material のコントロール。最後に触れた `Slider`、`Wheel`、`Picker`、`Segmented` はクラウンで動かせる |
+| `TextField` | タップするとウォッチのキーボードと音声入力が開くフィールド |
+| `Scroll`、`List` | クラウンやベゼルでスクロールするスクロールビュー。内容は画面の丸い下端まで続く。`List` の行は Wear のプラッターに載り（`appearance: .bare` ならアプリが描いたまま）、Wear 自身のリストと同じく、上下の端に近づくほど小さく薄くなる |
+| `Stack` | 画面のタイトルは時刻の下、最初のバーボタンはタイトルの下。左端からのスワイプで戻る（最初の画面では、システムのスワイプがアプリを閉じる） |
+| `Tabs` | 横に並んだページを左右にスワイプして切り替え、Wear のページインジケーターの点が付く。スクロールするものがないページでは、クラウンでもページをめくれる |
+| `Sheet`、`Popover` | 画面全体を覆うシートで、スワイプで閉じる |
+| `WebView` | 場所は取るが空のまま。Wear OS には WebView がない |
+
+### 丸い画面
+
+丸いウォッチでは、セーフエリアは円に内接する正方形（各辺から画面の 14.6% 内側、Wear のガイドライン）です。スタックの画面は両側に Wear の画面マージン（画面の幅の 5.2%）を空けるので、画面の内容はいちばん幅の広いところで丸い縁を避け、`List` のプラッターはちょうどそのマージンまで広がります。縁から離して丸ごと見せたいものは `SafeArea` に入れてください。
+
+### コンプリケーションとタイル
+
+ウィジェットのウォッチ向けサイズは、Apple Watch と同じく Wear OS のコンプリケーションになります。`circular`、`corner`、`inline`、`rectangular` のいずれかのサイズを持つ種類はそれぞれコンプリケーションのデータソースになり、ウォッチフェイスの選択画面に `name` で並びます。スマートフォンのウィジェットと同じく `widget.set` が中身を入れ、ウォッチフェイスがそのエントリを自分のスタイルで描きます。`circular` は短いテキスト（`value` と `title`）、`progress` のゲージ（`showProgress` があるとき）、または `symbol`。`corner` は短いテキストかゲージ。`inline` は短いテキスト。`rectangular` は長いテキスト（`value` と `body`）です。`until` のあるエントリは残り時間を表示し、ウォッチフェイスがカウントダウンします。一つの種類のエントリはタイムラインになり、それぞれ自分の時刻から、アプリが動いていなくても表示されます。
+
+`rectangular` の種類は、Apple Watch のスマートスタックと同じようにタイルにもなります。ウォッチフェイスの横に並ぶタイルにエントリが表示され、`title` が上、`symbol` と `value` と `body` が中央、`progress` は画面の縁に沿ったリング、`caption` が下に出ます。タップするとエントリの `url` でアプリが開きます。
+
+### 常時表示
+
+手首を下ろしても、アプリはウォッチの常時表示画面に残ります。Wear OS アプリのアンビエント画面と同じように暗くグレーになり、変化した内容も表示されます（ウォッチは毎分アプリを起こします）。焼き付き防止が必要な画面では、アプリが毎分数ピクセルずつ動きます。Apple Watch と同じく、アプリには知らされません。
+
+### 触覚フィードバック
+
+`device.haptic` は、ウォッチのタッチフィードバックの設定にかかわらず、ウォッチ自身の効果をバイブレーターで鳴らします。`.selection` は軽いティック、各インパクトはクリック、`.success` は強まっていく 2 回のタップ、`.warning` は強い 2 回のタップ、`.error` は 3 回です。
+
+### Apple Watch にあって Wear OS にないもの
+
+- `platform/companion` は Apple の WatchConnectivity です。Wear OS では `available()` が false で、呼び出しは `unsupported` を投げます。スマートフォンのアプリとはサーバーを介して、`std/http` や `std/websocket` でやり取りしてください。
+- `platform/health` はスマートフォンにしかない Health Connect を使うので、ウォッチでは `health.available()` が false です。どちらのウォッチでも、Asuka にはワークアウトのセッション（Apple の HKWorkoutSession、Wear OS の Health Services）がありません。
+- コンプリケーションとタイルが表示するのはエントリの項目です。アプリ独自のウィジェットの `layout`（と `sizes`）は Apple Watch とスマートフォンでは描かれますが、コンプリケーションをウォッチフェイス自身が描く Wear OS では描かれません。種類の `params` も提供されず、コンプリケーションとタイルは構成なしで設定されたエントリを表示します。
+- `WebView` は Apple Watch と同じく何も描きません。
+
+Apple Watch と違って、`asuka dev` は adb を通じて Wear OS のウォッチそのものでも動きます。

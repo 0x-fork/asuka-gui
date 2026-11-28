@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wear OS's look, which values-watch's theme gives a watch: Wear
+     Material 3's baseline dark colors, on black, and its buttons (pills
+     52dp tall, their labels 15sp). -->
+<resources>
+    <color name="asuka_wear_primary">#FFA8C7FA</color>
+    <color name="asuka_wear_on_primary">#FF062E6F</color>
+    <color name="asuka_wear_primary_container">#FF0842A0</color>
+    <color name="asuka_wear_on_primary_container">#FFD3E3FD</color>
+    <color name="asuka_wear_secondary_container">#FF3D4758</color>
+    <color name="asuka_wear_on_secondary_container">#FFD9E3F8</color>
+    <color name="asuka_wear_on_surface">#FFE3E3E3</color>
+    <color name="asuka_wear_on_surface_variant">#FFC4C7C5</color>
+    <color name="asuka_wear_surface_container_low">#FF1B1C1D</color>
+    <color name="asuka_wear_surface_container">#FF252626</color>
+    <color name="asuka_wear_surface_container_high">#FF303131</color>
+    <color name="asuka_wear_surface_container_highest">#FF3A3B3B</color>
+    <color name="asuka_wear_outline">#FF8E918F</color>
+    <color name="asuka_wear_outline_variant">#FF444746</color>
+
+    <style name="TextAppearance.Asuka.Wear.Button" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">15sp</item>
+        <item name="lineHeight">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="ShapeAppearance.Asuka.Wear.Pill" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+    <!-- A plain or tonal button: the surface container's platter. -->
+    <style name="Widget.Asuka.Wear.Button" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Asuka.Wear.Button</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Asuka.Wear.Pill</item>
+        <item name="backgroundTint">@color/asuka_wear_button_tonal</item>
+        <item name="android:textColor">@color/asuka_wear_button_label</item>
+        <item name="iconTint">@color/asuka_wear_button_label</item>
+    </style>
+    <!-- A filled button: the primary color's. -->
+    <style name="Widget.Asuka.Wear.Button.Filled" parent="Widget.Material3.Button">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Asuka.Wear.Button</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Asuka.Wear.Pill</item>
+    </style>
+    <style name="Widget.Asuka.Wear.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Asuka.Wear.Button</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Asuka.Wear.Pill</item>
+        <item name="android:textColor">@color/asuka_wear_button_label</item>
+    </style>
+</resources>

@@ -165,7 +165,9 @@ ASUKA_KEYSTORE_PASSWORD=... asuka build --platform android
 
 **テレビ**：`asuka.toml` の `[tv]` で `android = true` にすると、Android のビルドは Android TV のアプリにもなり、スマートフォンとテレビで同じ `.aab` を使います。`asuka build --platform tvos` は Apple TV のアプリを作ります。tvOS のプロファイルで署名した `.ipa` が `dist/tvos` にでき、`asuka publish --platform tvos` でアップロードできます（[ストアへの公開](#ストアへの公開)を参照）。[テレビ](tv.md)を参照してください。
 
-**Apple Watch**：`asuka build --platform watchos` はウォッチ単体のアプリを作ります。watchOS のプロファイル（とそれを運ぶ小さな iPhone アプリ用の iOS のプロファイル）で署名した `.ipa` が `dist/watchos` にでき、`asuka publish --platform watchos` がそれをアップロードします（[ストアへの公開](#ストアへの公開)を参照）。`asuka.toml` の `[watch]` に `companion = true` と書くと、代わりに iPhone アプリがウォッチのアプリを運びます。`asuka build --platform ios` が両方を一つの `.ipa` にビルドします。[Apple Watch](watch.md) を参照してください。
+**Apple Watch**：`asuka build --platform watchos` はウォッチ単体のアプリを作ります。watchOS のプロファイル（とそれを運ぶ小さな iPhone アプリ用の iOS のプロファイル）で署名した `.ipa` が `dist/watchos` にでき、`asuka publish --platform watchos` がそれをアップロードします（[ストアへの公開](#ストアへの公開)を参照）。`asuka.toml` の `[watch]` に `companion = true` と書くと、代わりに iPhone アプリがウォッチのアプリを運びます。`asuka build --platform ios` が両方を一つの `.ipa` にビルドします。[Apple Watch と Wear OS](watch.md) を参照してください。
+
+**Wear OS**：`asuka build --platform wearos` はスタンドアロンの Wear OS アプリを作ります。Android と同じくアップロード鍵で署名した `.aab`（`--apk` なら `.apk`）が `dist/wearos` にでき、Wear OS 3 以降で動きます。`asuka publish --platform wearos` はそれを、同じアプリ ID のストア掲載情報の中の Google Play の Wear OS トラックにアップロードします（[Wear OS](watch.md#wear-os) を参照）。
 
 ## ストアへの公開
 
@@ -579,7 +581,7 @@ asuka build --platform ios --update      # dist/updates に、署名したアッ
 asuka publish --platform ios --update    # 作って、[updates] の指定先にアップロードする
 ```
 
-`--platform android` は Android のアップデートを作り、Android TV もそれを受け取ります（同じビルドだからです）。`--platform tvos` は Apple TV のアップデートを `dist/tvos/updates` に、`--platform watchos` は Apple Watch のアップデートを `dist/watchos/updates` に作ります。アップデートはプラットフォームごとに別々です。アップデートは一つのプラットフォームのビルドのために作られ、マニフェストもそのプラットフォームの名前になる（`update-tvos-<フィンガープリント>.json`）ので、iPhone が Apple TV やウォッチのアップデートを受け取ることも、その逆もありません。変更を届けたいプラットフォームごとに公開してください。
+`--platform android` は Android のアップデートを作り、Android TV もそれを受け取ります（同じビルドだからです）。`--platform tvos` は Apple TV のアップデートを `dist/tvos/updates` に、`--platform watchos` は Apple Watch のアップデートを `dist/watchos/updates` に、`--platform wearos` は Wear OS のウォッチのアップデートを `dist/wearos/updates` に作ります。アップデートはプラットフォームごとに別々です。アップデートは一つのプラットフォームのビルドのために作られ、マニフェストもそのプラットフォームの名前になる（`update-tvos-<フィンガープリント>.json`）ので、iPhone が Apple TV やウォッチのアップデートを受け取ることも、その逆もありません。変更を届けたいプラットフォームごとに公開してください。
 
 アップデートは、それを作るときに基にしたネイティブ部分と同じビルドにだけ合います。つまりビルドの*フィンガープリント*で、CLI のバージョン、プラットフォーム、ビルドが持つホストの部品（`Video` のプレーヤー、`WebView` の WebKit など、アプリが表示するもの）、アプリが読み込むパッケージとアプリ自身のネイティブコード、ビルドがリンクする組み込み関数、アプリのアセット、asuka.toml（バージョンとビルド番号を除く）から計算されます。Apple TV のビルドのフィンガープリントは iPhone のものと異なります。ホストの部品が少なく、tvOS を対象に挙げたパッケージだけが組み込まれるからです。ウォッチのビルドも同様で、そのホストはウォッチ独自のものです。それ以上を必要とするアップデート（新しいネイティブパッケージやアセット、権限、ビルドが表示していなかった要素）は次のストアビルドのためのものです。そのマニフェストにはインストール済みのどのビルドも持たないフィンガープリントが書かれるので、どの端末にも届きません。
 

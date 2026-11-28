@@ -402,8 +402,9 @@ Its fields:
   Android TV), driven by a remote's focus rather than touch. See
   [TVs](tv.md).
 - `watch`: the app runs on a watch (Apple Watch, where `platform` is
-  `.iOS`): a small screen, glanced at, the Digital Crown. See [Apple
-  Watch](watch.md).
+  `.iOS`; Wear OS, where it's `.android`): a small screen, glanced at,
+  the Digital Crown or the rotary input. See [Apple Watch and Wear
+  OS](watch.md).
 - `posture`, `fold`: how a foldable is held (`.flat`, `.tabletop`,
   `.book`) and where its fold crosses the window. See [Tablets and
   foldables](layout.md#tablets-and-foldables).

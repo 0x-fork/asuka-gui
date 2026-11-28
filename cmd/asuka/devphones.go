@@ -83,7 +83,7 @@ func devPhones(dir string, o *devOptions, platforms []string, stop <-chan os.Sig
 			if err != nil {
 				return err
 			}
-			serial, err := tc.pickDevice("")
+			serial, err := tc.pickDevice("", false)
 			if err != nil {
 				return err
 			}

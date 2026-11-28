@@ -22,6 +22,11 @@ import androidx.core.view.WindowInsetsCompat
  * takes over the existing tree.
  */
 open class AsukaActivity : AppCompatActivity() {
+    companion object {
+        /** An extra a URL the app opens with may come in (a Wear OS tile's tap, which can't set the intent's data). */
+        const val EXTRA_URL = "dev.asuka.url"
+    }
+
     protected lateinit var frame: FrameLayout
     protected lateinit var runtime: AsukaRuntime
     private var safe = IntArray(4)
@@ -73,7 +78,9 @@ open class AsukaActivity : AppCompatActivity() {
         frame = FrameLayout(this)
         localeChanged()
         AsukaSplash.install(frame) // asuka.json's splash, until the first frame
-        setContentView(content(frame))
+        setContentView(if (runtime.watch) watchContent(frame) else content(frame))
+        // Wear OS: ambient mode (the asuka-wear module's).
+        if (runtime.watch) AsukaWear.host()?.attach(this)
         onBackPressedDispatcher.addCallback(this, runtime.back)
         // The keyboard's focus moving in the window: FocusChange (Focus.kt).
         frame.viewTreeObserver.addOnGlobalFocusChangeListener { old, new -> if (runtime.activity === this) runtime.focusMoved(old, new) }
@@ -84,7 +91,7 @@ open class AsukaActivity : AppCompatActivity() {
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val bars = runtime.watchBars(insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()))
             safe = safeInsets(intArrayOf(bars.top, bars.right, bars.bottom, bars.left))
             keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             sendEnvironment()
@@ -116,7 +123,8 @@ open class AsukaActivity : AppCompatActivity() {
         // measured first too.
         if (fillsWindow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val m = windowManager.currentWindowMetrics
-            val bars = m.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+            val bars = runtime.watchBars(androidx.core.graphics.Insets.toCompatInsets(
+                m.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())))
             safe = safeInsets(intArrayOf(bars.top, bars.right, bars.bottom, bars.left))
             unlaid = intArrayOf(m.bounds.width(), m.bounds.height())
             runtime.attach(this)
@@ -146,10 +154,28 @@ open class AsukaActivity : AppCompatActivity() {
 
     private val touchGate = AsukaTouchGate()
 
+    /** A watch's rotary input (the crown, the bezel): what scrolls, or the control last touched (Wear.kt). */
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        if (::runtime.isInitialized && runtime.activity === this && super.dispatchGenericMotionEvent(ev)) return true
+        return ::runtime.isInitialized && runtime.activity === this && runtime.rotary(ev, frame)
+    }
+
+    /**
+     * A watch's content: the root's frame, and over it the time at the top
+     * of the screen (Wear's apps show it), which takes no touch.
+     */
+    private fun watchContent(frame: FrameLayout): View {
+        val box = FrameLayout(this)
+        box.addView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        box.addView(AsukaWearTime(runtime), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, runtime.timeBand()))
+        return box
+    }
+
     /** A press beginning: the overlays over the root hear of it first if it's outside them (Overlay.kt). */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (::runtime.isInitialized && runtime.activity === this) {
             runtime.touchSpy?.spied(ev)
+            runtime.rotaryTouch(ev, window.decorView)
             val decor = window.decorView
             val modal = runtime.outsidePresses(ev) { it.rootView === decor }
             if (touchGate.holds(ev, modal)) return true
@@ -199,7 +225,8 @@ open class AsukaActivity : AppCompatActivity() {
         AsukaNotifyHub.opened(this, intent)
         // A push the user tapped (platform/push): its data's url, if any.
         val pushed = AsukaPushHub.opened(intent)
-        (intent.data?.toString() ?: pushed)?.let { runtime.openURL(it) }
+        // A tile's tap (Wear OS), which opens the app with its entry's url as an extra.
+        (intent.data?.toString() ?: pushed ?: intent.getStringExtra(EXTRA_URL)?.takeIf { it.isNotEmpty() })?.let { runtime.openURL(it) }
     }
 
     /** openFile copies uri's file into the caches (off the main thread), then opens the app with it as a file:// URL. */
@@ -238,6 +265,7 @@ open class AsukaActivity : AppCompatActivity() {
             screenReader = a11y.isTouchExplorationEnabled,
             widthClass = widthClass(size[0] / d), heightClass = heightClass(size[1] / d),
             tv = isTV(c),
+            watch = runtime.watch,
             locale = runtime.region.locale,
             languages = runtime.region.languages,
             firstWeekday = runtime.region.firstWeekday,

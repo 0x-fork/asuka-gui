@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -94,8 +95,10 @@ func (t *androidToolchain) adbOut(serial string, args ...string) (string, error)
 }
 
 // pickDevice returns a connected device or emulator (want: a serial or
-// AVD name), starting an emulator if none is running.
-func (t *androidToolchain) pickDevice(want string) (string, error) {
+// AVD name), starting an emulator if none is running: a watch (Wear OS)
+// for watch, else a phone, a tablet or a TV. One named is taken whatever
+// it is.
+func (t *androidToolchain) pickDevice(want string, watch bool) (string, error) {
 	// adb's server first, with none of this process's output: on Windows
 	// a server started by a command whose output is read (adb devices)
 	// can hold its pipe open after it, and the read never ends.
@@ -111,7 +114,7 @@ func (t *androidToolchain) pickDevice(want string) (string, error) {
 		return ds
 	}
 	for _, d := range devices() {
-		if want == "" || d == want {
+		if d == want || want == "" && t.isWatch(d) == watch {
 			return d, nil
 		}
 	}
@@ -128,15 +131,23 @@ func (t *androidToolchain) pickDevice(want string) (string, error) {
 	}
 	avd := ""
 	for _, a := range avds {
-		if want == "" || a == want {
+		if a == want || want == "" && avdIsWatch(a) == watch {
 			avd = a
 			break
 		}
 	}
 	if avd == "" {
+		if watch {
+			return "", errors.New("no Wear OS watch or emulator: make a Wear OS AVD in Android Studio's Device Manager (a Wear OS device and system image), or connect a watch with adb")
+		}
 		return "", errors.New("no Android device or emulator: make an AVD in Android Studio's Device Manager")
 	}
 	fmt.Printf("asuka: starting emulator %s\n", avd)
+	// The emulator started now: one already running is another's.
+	before := map[string]bool{}
+	for _, d := range devices() {
+		before[d] = true
+	}
 	cmd := exec.Command(emulator, "-avd", avd, "-no-snapshot-save")
 	if err := cmd.Start(); err != nil {
 		return "", err
@@ -144,7 +155,7 @@ func (t *androidToolchain) pickDevice(want string) (string, error) {
 	go cmd.Wait()
 	for i := 0; i < 240; i++ {
 		for _, d := range devices() {
-			if strings.HasPrefix(d, "emulator-") {
+			if strings.HasPrefix(d, "emulator-") && !before[d] {
 				if v, _ := t.adbOut(d, "shell", "getprop", "sys.boot_completed"); v == "1" {
 					return d, nil
 				}
@@ -153,6 +164,37 @@ func (t *androidToolchain) pickDevice(want string) (string, error) {
 		time.Sleep(time.Second)
 	}
 	return "", errors.New("the emulator didn't boot")
+}
+
+// isWatch reports whether the device serial is a watch: Wear OS says so
+// in its build's characteristics.
+func (t *androidToolchain) isWatch(serial string) bool {
+	v, err := t.adbOut(serial, "shell", "getprop", "ro.build.characteristics")
+	return err == nil && slices.Contains(strings.Split(v, ","), "watch")
+}
+
+// avdIsWatch reports whether the AVD named avd is a watch's, by its
+// config.ini.
+func avdIsWatch(avd string) bool {
+	home := os.Getenv("ANDROID_AVD_HOME")
+	if home == "" {
+		h, _ := os.UserHomeDir()
+		home = filepath.Join(h, ".android", "avd")
+	}
+	data, err := os.ReadFile(filepath.Join(home, avd+".avd", "config.ini"))
+	return err == nil && avdConfigIsWatch(string(data))
+}
+
+// avdConfigIsWatch reports whether an AVD's config.ini is a watch's: its
+// system image is Wear OS's (tag.id android-wear, android-wear-signed).
+func avdConfigIsWatch(ini string) bool {
+	for _, l := range strings.Split(ini, "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(l), "=")
+		if k = strings.TrimSpace(k); ok && (k == "tag.id" || k == "tag.ids") && strings.Contains(v, "android-wear") {
+			return true
+		}
+	}
+	return false
 }
 
 // goArch is the device's GOARCH, and its target triple (the NDK's).
@@ -336,6 +378,18 @@ func prepareAndroidHost(app *asukaApp, work string) (src, hash string, err error
 			return "", "", err
 		}
 	}
+	// A watch's complication data sources and tiles (asuka.toml's widgets'
+	// watch sizes: wearos.go).
+	wear := filepath.Join(src, "app", "src", "main", "java", "dev", "asuka", "app", "wear")
+	os.RemoveAll(wear)
+	if app.cfg != nil && app.cfg.wear && len(app.cfg.Widgets) > 0 {
+		code := app.cfg.wearKotlin()
+		h.Write([]byte(code))
+		os.MkdirAll(wear, 0o755)
+		if err := os.WriteFile(filepath.Join(wear, "Wear.kt"), []byte(code), 0o644); err != nil {
+			return "", "", err
+		}
+	}
 	return src, hex.EncodeToString(h.Sum(nil))[:16], nil
 }
 
@@ -381,19 +435,29 @@ func removeStaleSources(src string, files []string) {
 // connects to asuka dev through adb reverse (files/asuka/dev says where)
 // and loads the app's bytecode, again on each save.
 func devAndroid(dir string, o *devOptions, stop <-chan os.Signal) error {
-	app, err := loadApp(dir, platformAndroid)
+	return devAndroidOn(dir, o, stop, platformAndroid)
+}
+
+// devAndroidOn runs the app on platform's device: android's (a phone, a
+// tablet, a TV) or wearos's (a watch), the shell app built for it.
+func devAndroidOn(dir string, o *devOptions, stop <-chan os.Signal, platform string) error {
+	app, err := loadApp(dir, platform)
 	if err != nil {
 		return err
+	}
+	wear := platform == platformWearOS
+	if wear {
+		app.cfg.forWear()
 	}
 	tc, err := newAndroidToolchain(o.verbose)
 	if err != nil {
 		return err
 	}
-	work, err := workDir(app, "android")
+	work, err := workDir(app, platform)
 	if err != nil {
 		return err
 	}
-	serial, err := tc.pickDevice(o.device)
+	serial, err := tc.pickDevice(o.device, wear)
 	if err != nil {
 		return err
 	}

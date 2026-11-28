@@ -1,4 +1,4 @@
-# Apple Watch
+# Apple Watch and Wear OS
 
 An Asuka app runs on Apple Watch with the watch's own controls, as it
 runs on a phone with the phone's: SwiftUI's buttons, toggles, sliders,
@@ -11,6 +11,9 @@ The same code runs on the watch. A watch app is built from the iOS
 app's code, so it's `@platform == .iOS` there, as on an Apple TV, and
 your iOS files and branches work as they are. `environment().watch`
 tells you the app is on a watch, to show less, bigger.
+
+It runs on Wear OS watches too, from the Android app's code: see
+[Wear OS](#wear-os). The sections before it are Apple Watch's.
 
 ## Running it
 
@@ -230,10 +233,11 @@ the keyboard's focus don't happen.
 
 ## Adapting to the wrist
 
-`environment().watch` is true on Apple Watch. A watch is glanced at:
+`environment().watch` is true on Apple Watch and on Wear OS. A watch is glanced at:
 show the one thing that matters, big, and leave the rest to the phone.
-The safe area keeps the app clear of the watch's rounded corners and
-the time, as on a phone it keeps clear of the notch.
+The safe area keeps the app clear of the watch's rounded corners (a
+round watch's edge) and the time, as on a phone it keeps clear of the
+notch.
 
 ```asuka check
 component Today(steps: int, goal: int) {
@@ -283,3 +287,128 @@ Its Swift uses `#if os(watchOS)` where the watch differs: the watch has
 no UIKit views, so a package's view (`//asuka:view`) gives a SwiftUI
 view (`AnyView`) there, and colors are SwiftUI's. `watchOS.entitlements`
 beside `Package.swift` holds what it needs of a watch app.
+
+## Wear OS
+
+The same app runs on Wear OS watches (Wear OS 3 and later): the Android
+host, built for a watch, with Android's views styled as Wear OS draws
+its own. The app's code is the Android app's, so it's `@platform ==
+.android` there and your Android files and branches work as they are;
+`environment().watch` is true, as on Apple Watch.
+
+### Running and building on Wear OS
+
+```sh
+asuka dev --platform wearos .            # a Wear OS emulator or watch, reloaded on save
+asuka build --platform wearos .          # an .aab in dist/wearos, for Google Play
+asuka build --platform wearos --apk .    # an .apk instead, to install with adb install
+asuka publish --platform wearos .        # built and uploaded to Google Play's Wear OS track
+```
+
+`asuka dev --platform wearos` runs the app on a watch adb reaches (a
+watch over Wi-Fi debugging), else on a Wear OS emulator it starts: make
+one in Android Studio's Device Manager (a Wear OS device, round or
+square, and a Wear OS system image). `--device` names another. Saves
+reload it with its state kept, as on a phone. In the emulator, its
+extended controls' Rotary input turns the crown.
+
+`asuka build --platform wearos` makes a standalone watch app: it
+installs from the watch's Play Store and runs without a phone, and
+Google Play offers it to watches alone. It's signed with the upload key,
+as an Android build is (`asuka.toml`'s `[android]` `keystore` and
+`keyAlias`, and `ASUKA_KEYSTORE_PASSWORD`). Its app ID is the app's, the
+Android phone app's too: Google Play keeps both in one listing. Add Wear
+OS to the listing in the Play Console (Advanced settings › Form
+factors) before the first upload. `asuka publish --platform wearos`
+uploads the build to the Wear OS form factor's track, `wear:` and
+`--track`'s name (`wear:internal` by default), with a version code above
+every build of the listing, the phone's too, so the two never take each
+other's.
+
+A watch's over-the-air updates are its own, as Apple Watch's are:
+`asuka build --platform wearos --update` writes them in
+`dist/wearos/updates`, and `platform/update` on the watch reads the
+feed's `update-wearos-<fingerprint>.json`.
+
+What a watch has none of goes, said once as it builds: the share
+sheet's target (`shareTarget`), the launcher's `shortcuts`, home screen
+widgets (a watch's widgets are its complications and tiles), a TV's
+launcher.
+
+### What a Wear OS watch shows
+
+An app that sets no style looks like a Wear OS app: dark, on black, in
+Wear's type scale and colors, the time at the top of the screen.
+
+| Component | On Wear OS |
+|---|---|
+| `Text`, `RichText` | Android's text, in Wear OS's type scale at the user's text size |
+| `Button` | Wear's pill-shaped button, 52dp tall: a tonal one, or filled with the primary color for `variant: .filled` |
+| `Toggle`, `Slider`, `Stepper`, `Picker`, `Wheel`, `Segmented`, `DatePicker` | Material's controls in Wear's colors; the crown moves the `Slider`, `Wheel`, `Picker` or `Segmented` touched last |
+| `TextField` | a field that opens the watch's keyboard and voice input |
+| `Scroll`, `List` | scroll views the crown or the bezel scrolls, their content going to the screen's round bottom edge; a `List`'s rows on Wear's platters (`appearance: .bare`: as the app draws them), shrinking and fading as they near the top and bottom edges, as Wear's own lists do |
+| `Stack` | a screen's title under the time, its first bar button under the title; a swipe from the left edge goes back (on the first screen, the system's swipe closes the app) |
+| `Tabs` | pages side by side, swiped between, with Wear's page dots; the crown turns them on a page with nothing to scroll |
+| `Sheet`, `Popover` | a sheet over the whole screen, which a swipe dismisses |
+| `WebView` | its space, empty: Wear OS has no WebView |
+
+### The round screen
+
+On a round watch the safe area is the square inside the circle (14.6%
+of the screen in from each edge, Wear's guidance), and a stack's screens
+leave Wear's screen margin at each side (5.2% of the screen): what a
+screen shows clears the round edge where it's widest, and a `List`'s
+platters reach that margin. Put what must show whole, away from the
+edge, in a `SafeArea`.
+
+### Complications and tiles
+
+The widgets' watch sizes are Wear OS's complications, as they're Apple
+Watch's: each kind with a `circular`, `corner`, `inline` or
+`rectangular` size is a complication data source the watch faces' pickers
+list by its `name`. `widget.set` fills it, as it does a phone's widget,
+and the face draws the entry in its own style: a `circular` kind as a
+short text (the `value`, with the `title`), a gauge of the `progress`
+(with `showProgress`) or the `symbol`; a `corner` as a short text or a
+gauge; `inline` as a short text; `rectangular` as a long text (the
+`value` and the `body`). An entry with an `until` shows the time left,
+which the face counts down. A kind's entries are a timeline: each shows
+from its time, without the app running.
+
+A `rectangular` kind is a tile too, as it's in Apple Watch's Smart
+Stack: the tiles beside the watch face show its entry, its `title` at
+the top, its `symbol`, `value` and `body` in the middle, its `progress` a
+ring around the screen's edge, its `caption` at the bottom. A tap opens
+the app with the entry's `url`.
+
+### Always on
+
+As the wrist goes down, the app stays on the watch's always-on screen,
+dimmed and in gray, as Wear OS apps' ambient screens are, and what
+changes still shows (the watch wakes the app each minute). A screen that
+needs it moves the app a few pixels each minute against burn-in. The
+app isn't told, as on Apple Watch.
+
+### Haptics
+
+`device.haptic` plays the watch's own effects on its vibrator: a tick
+for `.selection`, a click for the impacts, a rising double tap for
+`.success`, two strong taps for `.warning` and three for `.error`,
+whatever the watch's touch feedback setting.
+
+### What Wear OS doesn't have of Apple Watch's
+
+- `platform/companion` is Apple's WatchConnectivity: on Wear OS
+  `available()` is false and its calls throw `unsupported`. Talk to the
+  phone app through your server, with `std/http` or `std/websocket`.
+- `platform/health` is Health Connect, which is a phone's: on a watch
+  `health.available()` is false. Asuka has no workout session on either
+  watch (Apple's HKWorkoutSession, Wear OS's Health Services).
+- A complication or tile shows the entry's fields: an app's own widget
+  `layout` (and `sizes`) is drawn on Apple Watch and a phone, not on
+  Wear OS, whose watch faces draw complications themselves. A kind's
+  `params` aren't offered: its complications and tiles show the entries
+  set without a configuration.
+- `WebView` draws nothing, as on Apple Watch.
+
+Unlike Apple Watch, `asuka dev` runs on a Wear OS watch itself, over adb.

@@ -45,7 +45,7 @@ func TestStdAndroidViews(t *testing.T) {
 	if out, _ := exec.Command(tc.adb, "devices").Output(); !strings.Contains(string(out), "\tdevice") {
 		t.Skip("no Android device (adb devices)")
 	}
-	serial, err := tc.pickDevice("")
+	serial, err := tc.pickDevice("", false)
 	if err != nil {
 		t.Skip(err)
 	}

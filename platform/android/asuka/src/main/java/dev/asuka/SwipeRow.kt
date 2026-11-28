@@ -349,6 +349,9 @@ class AsukaSwipeRow(private val rt: AsukaRuntime, val cell: AsukaCell) : FrameLa
         })
     }
 
+    /** A watch's row (Wear OS): on a platter of its own, the surface container's, its corners Wear's cards'. */
+    fun platter() = content.place(WATCH)
+
     /** Takes the theme's colors again (after a dark mode change). */
     fun restyle() = content.restyle()
 
@@ -393,12 +396,18 @@ class AsukaSwipeRow(private val rt: AsukaRuntime, val cell: AsukaCell) : FrameLa
             if (newState == SwipeableListItem.STATE_SWIPE_PRIMARY_ACTION) run(if (revealableListItem === leadingReveal) -1L else 0L)
         }
 
-        private fun surface() = MaterialColors.getColor(context,
-            if (chosen) com.google.android.material.R.attr.colorSecondaryContainer else com.google.android.material.R.attr.colorSurface, 0)
+        private fun surface() = MaterialColors.getColor(context, when {
+            chosen -> com.google.android.material.R.attr.colorSecondaryContainer
+            place == WATCH -> com.google.android.material.R.attr.colorSurfaceContainer
+            else -> com.google.android.material.R.attr.colorSurface
+        }, 0)
 
         fun restyle() {
             color = surface()
             background = when {
+                place == WATCH -> MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(26 * rt.density).build()).apply {
+                    fillColor = ColorStateList.valueOf(color)
+                }
                 place != NONE -> container(when (place) {
                     ListItemLayout.POSITION_SINGLE -> com.google.android.material.R.attr.listItemShapeAppearanceSingle
                     ListItemLayout.POSITION_FIRST -> com.google.android.material.R.attr.listItemShapeAppearanceFirst
@@ -424,6 +433,7 @@ class AsukaSwipeRow(private val rt: AsukaRuntime, val cell: AsukaCell) : FrameLa
 
     companion object {
         private const val NONE = -1
+        private const val WATCH = -2
         /** The room the checkbox takes at a selecting row's end, in dp: a 48dp target, its box 16dp from the edge (Material's list item end padding). */
         const val CHECK_WIDTH = 52f
     }

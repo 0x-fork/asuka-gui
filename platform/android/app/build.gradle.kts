@@ -19,7 +19,7 @@ android {
     prop("asukaNdkVersion")?.let { ndkVersion = it }
     defaultConfig {
         applicationId = prop("asukaApplicationId") ?: "dev.asuka.app"
-        minSdk = 24
+        minSdk = (prop("asukaMinSdk") ?: "24").toInt()
         targetSdk = 36
         versionCode = (prop("asukaVersionCode") ?: "1").toInt()
         versionName = prop("asukaVersionName") ?: "1.0"

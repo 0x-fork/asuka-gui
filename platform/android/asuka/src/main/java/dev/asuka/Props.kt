@@ -23,18 +23,20 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.slider.Slider
 import kotlin.math.ceil
 
+// Material 3's type scale (values/styles.xml), and on a watch Wear OS's
+// (values-watch: Wear Material 3's, sized for the wrist).
 private val textAppearances = mapOf(
-    AsukaTextStyle.LARGE_TITLE to com.google.android.material.R.style.TextAppearance_Material3_DisplaySmall,
-    AsukaTextStyle.TITLE to com.google.android.material.R.style.TextAppearance_Material3_HeadlineMedium,
-    AsukaTextStyle.TITLE2 to com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall,
-    AsukaTextStyle.TITLE3 to com.google.android.material.R.style.TextAppearance_Material3_TitleLarge,
-    AsukaTextStyle.HEADLINE to com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
-    AsukaTextStyle.SUBHEADLINE to com.google.android.material.R.style.TextAppearance_Material3_TitleSmall,
-    AsukaTextStyle.BODY to com.google.android.material.R.style.TextAppearance_Material3_BodyLarge,
-    AsukaTextStyle.CALLOUT to com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
-    AsukaTextStyle.FOOTNOTE to com.google.android.material.R.style.TextAppearance_Material3_BodySmall,
-    AsukaTextStyle.CAPTION to com.google.android.material.R.style.TextAppearance_Material3_LabelMedium,
-    AsukaTextStyle.CAPTION2 to com.google.android.material.R.style.TextAppearance_Material3_LabelSmall,
+    AsukaTextStyle.LARGE_TITLE to R.style.TextAppearance_Asuka_LargeTitle,
+    AsukaTextStyle.TITLE to R.style.TextAppearance_Asuka_Title,
+    AsukaTextStyle.TITLE2 to R.style.TextAppearance_Asuka_Title2,
+    AsukaTextStyle.TITLE3 to R.style.TextAppearance_Asuka_Title3,
+    AsukaTextStyle.HEADLINE to R.style.TextAppearance_Asuka_Headline,
+    AsukaTextStyle.SUBHEADLINE to R.style.TextAppearance_Asuka_Subheadline,
+    AsukaTextStyle.BODY to R.style.TextAppearance_Asuka_Body,
+    AsukaTextStyle.CALLOUT to R.style.TextAppearance_Asuka_Callout,
+    AsukaTextStyle.FOOTNOTE to R.style.TextAppearance_Asuka_Footnote,
+    AsukaTextStyle.CAPTION to R.style.TextAppearance_Asuka_Caption,
+    AsukaTextStyle.CAPTION2 to R.style.TextAppearance_Asuka_Caption2,
 )
 
 /** A text style's Material text appearance. */
@@ -164,7 +166,7 @@ private fun AsukaRuntime.appearance(style: Int): AsukaAppearance {
     return appearances.getOrPut(style) {
         // Material's view, which reads lineHeight from an appearance too.
         val tv = com.google.android.material.textview.MaterialTextView(themed)
-        TextViewCompat.setTextAppearance(tv, textAppearances[style] ?: com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+        TextViewCompat.setTextAppearance(tv, textAppearances[style] ?: R.style.TextAppearance_Asuka_Body)
         AsukaAppearance(tv.textSize, tv.typeface, tv.letterSpacing, tv.lineSpacingExtra, tv.lineSpacingMultiplier,
             tv.textColors, tv.hintTextColors, tv.fontFeatureSettings)
     }
@@ -381,7 +383,7 @@ private fun AsukaRuntime.node(id: Int) = nodes[id]
 
 fun AsukaRuntime.propBool(id: Int, prop: Int, v: Boolean) {
     val n = node(id) ?: return
-    if (n.kind == AsukaKind.WEB_VIEW && prop == AsukaProp.WebView.REQUESTS) { (n.view as AsukaWebView).reportRequests = v; return }
+    if (n.kind == AsukaKind.WEB_VIEW && prop == AsukaProp.WebView.REQUESTS) { (n.view as? AsukaWebView)?.reportRequests = v; return }
     if (n.kind == AsukaKind.COLOR_PICKER && setWheelProp(n, prop, v)) return
     n.props[prop] = v
     if (n.kind == AsukaKind.VIEW && prop == AsukaProp.View.PAN_SIMULTANEOUS) { panConfig(n); return }
@@ -578,10 +580,10 @@ fun AsukaRuntime.propString(id: Int, prop: Int, v: String) {
                 AsukaProp.Video.AUDIO_TRACK -> (view as AsukaVideo).player?.setAudioTrack(v)
             }
             AsukaKind.WEB_VIEW -> when (prop) {
-                AsukaProp.WebView.URL -> (view as AsukaWebView).load(v)
-                AsukaProp.WebView.HTML -> if (v.isNotEmpty()) (view as AsukaWebView).loadHTML(v)
-                AsukaProp.WebView.PRELOAD -> (view as AsukaWebView).setPreload(v)
-                AsukaProp.WebView.USER_AGENT -> (view as AsukaWebView).setUserAgent(v)
+                AsukaProp.WebView.URL -> (view as? AsukaWebView)?.load(v)
+                AsukaProp.WebView.HTML -> if (v.isNotEmpty()) (view as? AsukaWebView)?.loadHTML(v)
+                AsukaProp.WebView.PRELOAD -> (view as? AsukaWebView)?.setPreload(v)
+                AsukaProp.WebView.USER_AGENT -> (view as? AsukaWebView)?.setUserAgent(v)
             }
             AsukaKind.SYMBOL -> if (prop == AsukaProp.Symbol.NAME) (view as AsukaSymbol).apply { name = v; refresh() }
             AsukaKind.TEXT_FIELD -> {

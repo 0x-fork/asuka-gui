@@ -28,7 +28,7 @@ import (
 // the app, as before.
 
 // androidHostModules are the host's modules, published as their names.
-var androidHostModules = []string{"asuka", "asuka-video", "asuka-push", "asuka-periodic"}
+var androidHostModules = []string{"asuka", "asuka-video", "asuka-push", "asuka-periodic", "asuka-wear"}
 
 // androidAARs are what an app's Gradle build depends on instead of the
 // host's and the std and sdk packages' modules.

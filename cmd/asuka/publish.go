@@ -44,24 +44,24 @@ type publishOptions struct {
 func publishFlags(o *publishOptions) *flagSet {
 	fs := newFlagSet("publish", "[dir]")
 	fs.about = "Makes a release build of the app and uploads it to App Store Connect or Google Play; a desktop app's, with its update, to asuka.toml's updates (GitHub's releases, an S3 bucket)."
-	platformFlag(fs, &o.platform, []string{platformIOS, platformTVOS, platformWatchOS, platformAndroid, platformMac, platformWindows, platformLinux},
-		"the `platform` whose store to upload to: ios, App Store Connect (TestFlight and the App Store); tvos, likewise, as the app's Apple TV platform; watchos, likewise, a watch-only app (its record's iOS platform); android, Google Play; mac, windows or linux, the update files where asuka.toml's updates say (installed apps update to it), with the packages to hand out (the Mac's .zip and .dmg; Windows' .zip, installer and .msix; Linux's .tar.gz, .deb, .rpm and AppImage)")
+	platformFlag(fs, &o.platform, []string{platformIOS, platformTVOS, platformWatchOS, platformAndroid, platformWearOS, platformMac, platformWindows, platformLinux},
+		"the `platform` whose store to upload to: ios, App Store Connect (TestFlight and the App Store); tvos, likewise, as the app's Apple TV platform; watchos, likewise, a watch-only app (its record's iOS platform); android, Google Play; wearos, Google Play's Wear OS tracks (the app's listing, its watch app); mac, windows or linux, the update files where asuka.toml's updates say (installed apps update to it), with the packages to hand out (the Mac's .zip and .dmg; Windows' .zip, installer and .msix; Linux's .tar.gz, .deb, .rpm and AppImage)")
 	fs.String(&o.sign, "sign", 0, "", "macOS: a signing `identity`, e.g. \"Developer ID Application: ...\" (default: ad hoc)")
 	fs.String(&o.notarize, "notarize", 0, "", "macOS: notarize the app and staple the ticket: a notarytool keychain `profile`, or \"env\"")
 	fs.Bool(&o.appStore, "appstore", 0, "macOS: upload to App Store Connect for the Mac App Store and TestFlight, as iOS does (--groups, --review, --notes), a .pkg asuka build --appstore makes, in place of the update files")
 	fs.String(&o.arch, "arch", 0, "", "the Mac: arm64 or amd64 (Intel); Linux and Windows: amd64 or arm64")
 	packageFlag(fs, &o.packages)
 	fs.String(&o.version, "version", 0, "", "the `version` to build, in place of asuka.toml's (as CI takes it from the tag)")
-	fs.String(&o.file, "file", 0, "", "upload this .ipa (tvOS's for --platform tvos, the watch-only app's for watchos), .aab or (macOS, --appstore) .pkg from asuka build instead of building one")
+	fs.String(&o.file, "file", 0, "", "upload this .ipa (tvOS's for --platform tvos, the watch-only app's for watchos), .aab (the watch app's for wearos) or (macOS, --appstore) .pkg from asuka build instead of building one")
 	fs.Int(&o.build, "build", 0, 0, "the build `number` (default: one more than the store's highest, at least asuka.toml's build)")
 	fs.String(&o.notes, "notes", 0, "", "what's new: text in the store's default language, @file likewise, or @dir with a file per language as the store names it (en-US.txt); TestFlight's What to Test and, with --review, the App Store's What's New; Play's release notes")
 	fs.String(&o.groups, "groups", 0, "", "iOS, tvOS, watchOS, Mac App Store: the TestFlight groups to give the build to, by name, comma separated (with an external group, the build goes to beta review)")
 	fs.Bool(&o.review, "review", 0, "iOS, tvOS, watchOS, Mac App Store: submit the version, with this build, for App Store review")
 	fs.String(&o.release, "release", 0, "", "iOS, tvOS, watchOS, Mac App Store, with --review: once approved, release it automatically (auto) or by hand (manual); default: as App Store Connect has it")
 	fs.Bool(&o.noWait, "no-wait", 0, "iOS, tvOS, watchOS, Mac App Store: stop once App Store Connect has the upload, without waiting for Apple to process it")
-	fs.String(&o.track, "track", 0, "internal", "Android: the track to release to: internal, alpha, beta, production, or a closed track's name")
+	fs.String(&o.track, "track", 0, "internal", "Android: the track to release to: internal, alpha, beta, production, or a closed track's name; Wear OS: likewise, the form factor's own (wear:production)")
 	fs.Float(&o.rollout, "rollout", 0, 0, "Android: roll the release out to this `fraction` of users, as 0.1, raised later in the Play Console (default: all)")
-	fs.Bool(&o.update, "update", 0, "iOS, tvOS, watchOS, Android: an over-the-air update of the app's code, not a store build: uploaded where asuka.toml's updates say, for the platform's installed builds whose native side it fits")
+	fs.Bool(&o.update, "update", 0, "iOS, tvOS, watchOS, Android, Wear OS: an over-the-air update of the app's code, not a store build: uploaded where asuka.toml's updates say, for the platform's installed builds whose native side it fits")
 	fs.Bool(&o.draft, "draft", 0, "Android: a draft release, to roll out in the Play Console; mac, windows, linux on GitHub: upload to a draft release, which you publish once every platform is there (default: published)")
 	fs.String(&o.repo, "repo", 0, "", "linux: write the .deb and the .rpm into an apt and a dnf repository, signed with the Linux key (ASUKA_LINUX_GPG_KEY), keeping the versions it has: a `directory`, or s3://bucket/prefix (default: asuka.toml's linux.repository)")
 	fs.Bool(&o.cancelReview, "cancel-review", 0, "Android: if the app has changes in review, cancel that review and send them with this release (default: stop)")
@@ -91,7 +91,7 @@ func cmdPublish(args []string) error {
 	}
 	if o.update {
 		if !otaPlatform(o.platform) {
-			return errors.New("--update is iOS's, tvOS's, watchOS's and Android's: a desktop app's update is published with each build")
+			return errors.New("--update is iOS's, tvOS's, watchOS's, Android's and Wear OS's: a desktop app's update is published with each build")
 		}
 		app, err := loadRelease(dir, o.platform)
 		if err != nil {
@@ -153,7 +153,7 @@ func ascPlatform(platform string) string {
 // check refuses flags that don't go together, before anything is built.
 func (o *publishOptions) check(set map[string]bool) error {
 	if o.platform == "" {
-		return errors.New("usage: asuka publish --platform ios|tvos|watchos|android|mac|windows|linux [flags] [dir]")
+		return errors.New("usage: asuka publish --platform ios|tvos|watchos|android|wearos|mac|windows|linux [flags] [dir]")
 	}
 	// tvOS's, watchOS's and the Mac App Store's: App Store Connect's, as
 	// iOS's.
@@ -235,8 +235,8 @@ func (o *publishOptions) check(set map[string]bool) error {
 func buildForStore(app *asukaApp, o *buildOptions) (string, error) {
 	if o.out == "" {
 		o.out = variantOut(filepath.Join(app.dir, "dist"))
-		if o.platform == platformTVOS || o.platform == platformWatchOS {
-			o.out = filepath.Join(o.out, o.platform) // as asuka build's: beside iOS's .ipa, of the same name
+		if ownDist(o.platform) {
+			o.out = filepath.Join(o.out, o.platform) // as asuka build's: beside iOS's .ipa or Android's .aab, of the same name
 		}
 	}
 	if err := os.MkdirAll(o.out, 0o755); err != nil {
@@ -258,6 +258,9 @@ func buildForStore(app *asukaApp, o *buildOptions) (string, error) {
 			return "", err
 		}
 		return releaseFile(app, o, "darwin", arch, ".pkg"), buildMac(app, o)
+	}
+	if o.platform == platformWearOS {
+		return aabPath(app.cfg, o), buildWearOS(app, o)
 	}
 	return aabPath(app.cfg, o), buildAndroid(app, o)
 }
@@ -690,6 +693,13 @@ func publishAndroid(p *playClient, app *asukaApp, o *publishOptions, notes map[s
 		return err
 	}
 	fmt.Printf("asuka: %s on Google Play\n", pkg)
+	// A watch app's release goes on the form factor's track: Google Play
+	// numbers its builds with the phone's (one more than the highest of
+	// either), so they never take each other's version code.
+	track := o.track
+	if o.platform == platformWearOS {
+		track = wearTrack(track)
+	}
 	path := o.file
 	name := ""
 	if path == "" {
@@ -729,9 +739,9 @@ func publishAndroid(p *playClient, app *asukaApp, o *publishOptions, notes map[s
 	for _, lang := range slices.Sorted(maps.Keys(notes)) {
 		rel.ReleaseNotes = append(rel.ReleaseNotes, playText{Language: lang, Text: notes[lang]})
 	}
-	status, err := p.updateTrack(pkg, edit, o.track, rel)
+	status, err := p.updateTrack(pkg, edit, track, rel)
 	if err != nil {
-		return playHint(fmt.Errorf("releasing to the %s track: %w", o.track, err), p.sa, pkg)
+		return playHint(fmt.Errorf("releasing to the %s track: %w", track, err), p.sa, pkg)
 	}
 	sent, err := p.commit(pkg, edit, o.cancelReview)
 	if err != nil {
@@ -739,7 +749,7 @@ func publishAndroid(p *playClient, app *asukaApp, o *publishOptions, notes map[s
 	}
 	committed = true
 	what := map[string]string{"completed": "released", "inProgress": fmt.Sprintf("rolling out to %g%% of users", o.rollout*100), "draft": "a draft"}[status]
-	fmt.Printf("asuka: version code %d is on Google Play's %s track, %s\n", vc, o.track, what)
+	fmt.Printf("asuka: version code %d is on Google Play's %s track, %s\n", vc, track, what)
 	if !sent {
 		fmt.Println("asuka: Play holds the app's changes for you to send for review: send them in the Play Console (Publishing overview)")
 	}

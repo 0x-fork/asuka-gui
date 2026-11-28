@@ -349,7 +349,13 @@ iOS one for the small iPhone app that carries it), and `asuka publish
 --platform watchos` uploads it (see [Publishing](#publishing)). With
 `asuka.toml`'s `[watch]` `companion = true`, the iPhone app carries its
 watch app instead: `asuka build --platform ios` builds both into one
-`.ipa`. See [Apple Watch](watch.md).
+`.ipa`. See [Apple Watch and Wear OS](watch.md).
+
+**Wear OS**: `asuka build --platform wearos` makes a standalone Wear OS
+app, an `.aab` in `dist/wearos` signed with the upload key as Android's
+is (`--apk`: an `.apk`), for Wear OS 3 and later, and `asuka publish
+--platform wearos` uploads it to Google Play's Wear OS track, in the
+listing of the app's ID (see [Wear OS](watch.md#wear-os)).
 
 ## Publishing
 
@@ -1199,7 +1205,8 @@ asuka publish --platform ios --update    # built, and uploaded where [updates] s
 
 `--platform android` makes Android's, which Android TV takes too (it's
 the same build), `--platform tvos` Apple TV's, in `dist/tvos/updates`,
-and `--platform watchos` Apple Watch's, in `dist/watchos/updates`.
+`--platform watchos` Apple Watch's, in `dist/watchos/updates`, and
+`--platform wearos` a Wear OS watch's, in `dist/wearos/updates`.
 Each platform's updates are its own: an update is made for one
 platform's builds, its manifest is named for it
 (`update-tvos-<fingerprint>.json`), and an iPhone never takes an Apple

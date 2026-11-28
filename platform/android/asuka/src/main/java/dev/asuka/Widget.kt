@@ -165,10 +165,14 @@ object AsukaWidgets {
         prefs(ctx).edit().putString("entities.$entity", json).apply()
     }
 
+    /** The app widgets' manager; null on a device without them (a watch's are complications and tiles). */
+    fun appWidgets(ctx: Context): AppWidgetManager? =
+        if (ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) AppWidgetManager.getInstance(ctx) else null
+
     /** The configurations of the kind's widgets, as platform/widget's configurations gives them. */
     fun configurations(ctx: Context, kind: String): JSONArray {
         val out = JSONArray()
-        val mgr = AppWidgetManager.getInstance(ctx)
+        val mgr = appWidgets(ctx) ?: return out
         for (p in providers(ctx, mgr)) {
             if (kindOf(ctx, p.provider) != kind) continue
             val params = AsukaWidgetParam.of(ctx, p.provider)
@@ -289,8 +293,14 @@ object AsukaWidgets {
         return v
     }
 
-    /** Opens the app, with the entry's URL (ui.OnOpenURL) if it has one. */
-    private fun open(ctx: Context, kind: String, url: String): PendingIntent {
+    /** An entry's tint ("#rrggbbaa"), if it has one, as ARGB. */
+    fun tint(e: JSONObject): Int? = color(e.optString("tint"))
+
+    /** An SF Symbol's drawable, if the host has one (a watch's complications and tiles draw it). */
+    fun symbol(name: String): Int? = symbolDrawables[name]
+
+    /** Opens the app, with the entry's URL (ui.OnOpenURL) if it has one: a widget's, a complication's or a tile's tap. */
+    fun open(ctx: Context, kind: String, url: String): PendingIntent {
         val i = Intent(ctx, AsukaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (url.isNotEmpty()) i.setAction(Intent.ACTION_VIEW).setData(Uri.parse(url)) else i.setAction(Intent.ACTION_MAIN)
         return PendingIntent.getActivity(ctx, ("asuka.widget." + kind).hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -331,9 +341,10 @@ object AsukaWidgets {
         update(ctx, kind)
     }
 
-    /** Updates kind's widgets (null: every kind's). */
+    /** Updates kind's widgets (null: every kind's): a watch's complications and tiles (the Wear module's). */
     fun update(ctx: Context, kind: String?) {
-        val mgr = AppWidgetManager.getInstance(ctx)
+        AsukaWear.host()?.widgetsChanged(ctx, kind)
+        val mgr = appWidgets(ctx) ?: return
         for (p in providers(ctx, mgr)) {
             if (kind != null && kindOf(ctx, p.provider) != kind) continue
             val ids = mgr.getAppWidgetIds(p.provider)

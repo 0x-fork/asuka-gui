@@ -287,7 +287,7 @@ let landscape = environment().width > environment().height
 - `locale`、`languages`、`timeZone`：ユーザーの地域の書式、ユーザーが読める言語、そしてタイムゾーン。ほとんどのアプリは、[カタログとフォーマット](i18n.md)を通してこれらを使います。
 - `platform`：アプリが動いているシステム。`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web` のいずれかです。
 - `tv`：アプリがテレビで動いているかどうか（Apple TV。このとき `platform` は `.iOS` です。それと Android TV）。タッチではなく、リモコンでフォーカスを動かして操作します。[テレビ](tv.md)を参照してください。
-- `watch`：アプリがウォッチで動いているかどうか（Apple Watch。このとき `platform` は `.iOS` です）。画面は小さく、ちらっと見るもので、Digital Crown があります。[Apple Watch](watch.md) を参照してください。
+- `watch`：アプリがウォッチで動いているかどうか（Apple Watch では `platform` は `.iOS`、Wear OS では `.android` です）。画面は小さく、ちらっと見るもので、Digital Crown や回転入力があります。[Apple Watch と Wear OS](watch.md) を参照してください。
 - `posture`、`fold`：折りたたみ端末がどう持たれているか（`.flat`、`.tabletop`、`.book`）と、折り目がウィンドウを横切る位置。[タブレットと折りたたみ端末](layout.md#タブレットと折りたたみ端末)を参照してください。
 - `multipleWindows`：ここで `Window` が独立したウィンドウを開けるかどうか。デスクトップ、Web、iPad では開けます。[iPad のウィンドウ](navigation.md#ipad-のウィンドウ)を参照してください。
 

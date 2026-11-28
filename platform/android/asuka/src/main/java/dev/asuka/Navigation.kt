@@ -207,10 +207,41 @@ class AsukaStack(context: Context, val nodeID: Int, private val rt: AsukaRuntime
     private var backing = false
     /** Replace: the screens destroyed next, and the one inserted next, change at once. */
     var instant = false
+    /** A watch's title and first action, in place of the bar, and its swipe back (WearNavigation.kt). */
+    private val header: AsukaWearHeader? = if (rt.watch) AsukaWearHeader(rt) else null
+    private val swipe: AsukaSwipeBack? = if (rt.watch) AsukaSwipeBack(this, rt) else null
 
     init {
         addView(bar)
+        if (header != null) {
+            bar.visibility = GONE
+            addView(header) // over the screens, as the bar is
+        }
     }
+
+    // A watch's swipe back: the system's swipe (which dismisses the app)
+    // leaves it to a stack that can go back, as to anything that scrolls
+    // left.
+    override fun canScrollHorizontally(direction: Int): Boolean =
+        (direction < 0 && swipe?.can() == true) || super.canScrollHorizontally(direction)
+
+    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean =
+        swipe?.intercept(e) ?: super.onInterceptTouchEvent(e)
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean =
+        swipe?.touch(e) ?: super.onTouchEvent(e)
+
+    /** The bar's height in a stack w wide: the header's on a watch. */
+    private fun barHeight(): Int = header?.measuredHeight ?: bar.measuredHeight
+
+    /**
+     * The room each side of a screen in a stack w wide leaves: on a round
+     * watch Wear's screen margin (5.2% of it), so what a screen shows
+     * clears the round edge where it's widest, as Wear's own screens'
+     * content does; else none. A List reaches it with its rows' platters.
+     */
+    private fun side(w: Int): Int = if (header != null && rt.roundScreen()) Math.round(w * WATCH_LIST_MARGIN) else 0
 
     private fun makeBar(ctx: Context) = MaterialToolbar(ctx).apply {
         setBackgroundColor(MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorSurface, Color.WHITE))
@@ -226,6 +257,11 @@ class AsukaStack(context: Context, val nodeID: Int, private val rt: AsukaRuntime
         bar = makeBar(rt.themed)
         addView(bar)
         for (s in screens) s.view.setBackgroundColor(surface())
+        header?.let {
+            bar.visibility = GONE
+            it.restyle()
+            it.bringToFront()
+        }
         refreshBar()
         requestLayout()
     }
@@ -236,32 +272,41 @@ class AsukaStack(context: Context, val nodeID: Int, private val rt: AsukaRuntime
         val w = MeasureSpec.getSize(widthSpec)
         val h = MeasureSpec.getSize(heightSpec)
         setMeasuredDimension(w, h)
-        val ins = rt.insetsOver(this, w, h)
-        bar.setPadding(ins.left, ins.top, ins.right, 0)
-        val bh = context.actionBarSize() + ins.top
-        bar.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bh, MeasureSpec.EXACTLY))
+        val bh: Int
+        if (header != null) {
+            header.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
+            bh = header.measuredHeight
+        } else {
+            val ins = rt.insetsOver(this, w, h)
+            bar.setPadding(ins.left, ins.top, ins.right, 0)
+            bh = context.actionBarSize() + ins.top
+            bar.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bh, MeasureSpec.EXACTLY))
+        }
         val ch = maxOf(0, h - bh)
+        val cw = maxOf(0, w - 2 * side(w))
         for (i in 0 until childCount) {
             val c = getChildAt(i)
-            if (c !== bar) c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
+            if (c !== bar && c !== header) c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
         }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val bh = bar.measuredHeight
-        bar.layout(0, 0, r - l, bh)
+        val bh = barHeight()
+        if (header != null) header.layout(0, 0, r - l, bh) else bar.layout(0, 0, r - l, bh)
+        val sd = side(r - l)
         for (i in 0 until childCount) {
             val c = getChildAt(i)
-            if (c !== bar) c.layout(0, bh, r - l, b - t)
+            if (c !== bar && c !== header) c.layout(sd, bh, r - l - sd, b - t)
         }
     }
 
     /** Sizes a screen at once, so it reports its environment in this flush. */
     private fun layoutNow(v: View) {
         if (width == 0) return
-        val bh = bar.measuredHeight
-        v.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(maxOf(0, height - bh), MeasureSpec.EXACTLY))
-        v.layout(0, bh, width, height)
+        val bh = barHeight()
+        val sd = side(width)
+        v.measure(MeasureSpec.makeMeasureSpec(width - 2 * sd, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(maxOf(0, height - bh), MeasureSpec.EXACTLY))
+        v.layout(sd, bh, width - sd, height)
     }
 
     /** How far screens slide, toward the end they go to: a push comes from the end, which is the left right to left. */
@@ -463,6 +508,20 @@ class AsukaStack(context: Context, val nodeID: Int, private val rt: AsukaRuntime
     fun refreshBar() {
         val t = top ?: return
         val s = t.view as AsukaScreen
+        if (header != null) {
+            // A watch's: the title, and the first bar button.
+            val before = header.measuredHeight
+            header.show(s.title, s.actions.firstOrNull { !it.submenu }, t.id)
+            s.coveringTabs()
+            if (width > 0) {
+                header.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST))
+                if (header.measuredHeight != before) {
+                    header.layout(0, 0, width, header.measuredHeight)
+                    for (n in screens) layoutNow(n.view)
+                }
+            }
+            return
+        }
         bar.title = s.title
         bar.setBackgroundColor(if (s.barColor != 0L) rt.color(s.barColor) else surface())
         val split = rt.nodes[nodeID]?.parent?.view as? AsukaSplit
@@ -545,9 +604,30 @@ class AsukaTabs(context: Context, val nodeID: Int, private val rt: AsukaRuntime)
         private set
     private var selecting = false
     val current: AsukaNode? get() = pages.getOrNull(selected)
+    /** A watch's pages, swiped between, and their dots, in place of the bar (WearNavigation.kt). */
+    private val pager: AsukaWearPager? = if (rt.watch) AsukaWearPager(this, rt) else null
 
     init {
         addView(bar)
+        pager?.let { addView(it.dots) }
+    }
+
+    override fun canScrollHorizontally(direction: Int): Boolean =
+        pager?.canScroll(direction) == true || super.canScrollHorizontally(direction)
+
+    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean =
+        pager?.intercept(e) ?: super.onInterceptTouchEvent(e)
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean =
+        pager?.touch(e) ?: super.onTouchEvent(e)
+
+    /** The user turned to page i (a watch's swipe): shown, and the core told, as a tap on the bar's item does. */
+    fun userSelect(i: Int) {
+        if (i !in pages.indices) return
+        select(i)
+        val id = i.toLong()
+        rt.emit(nodeID, AsukaEventKind.SELECTED) { AsukaEvents.selected(nodeID, id) }
     }
 
     private fun makeBar(ctx: Context): NavigationBarView = (if (rail) NavigationRailView(ctx) else BottomNavigationView(ctx)).apply {
@@ -603,6 +683,7 @@ class AsukaTabs(context: Context, val nodeID: Int, private val rt: AsukaRuntime)
     private fun show(i: Int) {
         selected = i
         for ((j, p) in pages.withIndex()) p.view.visibility = if (j == i) VISIBLE else INVISIBLE
+        pager?.dots?.let { it.count = pages.size; it.selected = i; it.bringToFront() }
         rt.updateBack()
         updateBarHidden()
     }
@@ -627,8 +708,9 @@ class AsukaTabs(context: Context, val nodeID: Int, private val rt: AsukaRuntime)
             if (v is AsukaTabs) return false
             return n.children.any { covers(it) }
         }
-        // A rail stands beside the bottom app bar; a bar can't.
-        val hide = !rail && (current?.let { covers(it) } ?: false)
+        // A rail stands beside the bottom app bar; a bar can't. A watch has
+        // neither: its pages are swiped between.
+        val hide = pager != null || !rail && (current?.let { covers(it) } ?: false)
         val vis = if (hide) GONE else VISIBLE
         if (bar.visibility != vis) {
             bar.visibility = vis
@@ -730,9 +812,11 @@ class AsukaTabs(context: Context, val nodeID: Int, private val rt: AsukaRuntime)
             bar.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
         }
         val r = pageRect(w, h)
+        val dots = pager?.dots
         for (i in 0 until childCount) {
             val c = getChildAt(i)
-            if (c !== bar) c.measure(MeasureSpec.makeMeasureSpec(r.width(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(r.height(), MeasureSpec.EXACTLY))
+            if (c === dots) c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.round(16 * rt.density), MeasureSpec.EXACTLY))
+            else if (c !== bar) c.measure(MeasureSpec.makeMeasureSpec(r.width(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(r.height(), MeasureSpec.EXACTLY))
         }
     }
 
@@ -747,9 +831,12 @@ class AsukaTabs(context: Context, val nodeID: Int, private val rt: AsukaRuntime)
             bar.layout(0, h - bh, w, h)
         }
         val p = pageRect(w, h)
+        val dots = pager?.dots
         for (i in 0 until childCount) {
             val c = getChildAt(i)
-            if (c !== bar) c.layout(p.left, p.top, p.right, p.bottom)
+            // A watch's dots, just above the screen's bottom edge.
+            if (c === dots) c.layout(0, h - Math.round(22 * rt.density), w, h - Math.round(6 * rt.density))
+            else if (c !== bar) c.layout(p.left, p.top, p.right, p.bottom)
         }
     }
 }
@@ -776,7 +863,7 @@ private fun offsetInWindow(v: View): IntArray {
 /** How much of the system bars and cutout overlap a w×h view, in px. */
 fun AsukaRuntime.insetsOver(v: View, w: Int, h: Int): Insets {
     val ins = ViewCompat.getRootWindowInsets(v) ?: return Insets.NONE
-    val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+    val bars = watchBars(ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()))
     val root = v.rootView
     val o = offsetInWindow(v)
     return Insets.of(
@@ -811,6 +898,7 @@ fun AsukaRuntime.environment(v: View, keyboardPx: Int? = null): AsukaEnvironment
         screenReader = (app.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled,
         widthClass = widthClass(win.width / d), heightClass = heightClass(win.height / d),
         tv = isTV(c),
+        watch = watch,
         locale = region.locale,
         languages = region.languages,
         firstWeekday = region.firstWeekday,
@@ -1351,7 +1439,12 @@ fun AsukaRuntime.present(n: AsukaNode) {
     if (n.kind == AsukaKind.OVERLAY) return presentOverlay(n)
     val act = activity ?: return
     when (n.kind) {
-        AsukaKind.SHEET -> if (n.fullScreen) presentFullScreen(act, n) else presentSheet(act, n)
+        AsukaKind.SHEET -> {
+            // A watch's sheets cover the screen, and a swipe dismisses them
+            // (the system's, as for the app's window), as Wear's do.
+            if (watch) n.fullScreen = true
+            if (n.fullScreen) presentFullScreen(act, n) else presentSheet(act, n)
+        }
         AsukaKind.POPOVER -> n.popover?.present()
         AsukaKind.ALERT -> presentAlert(act, n)
         AsukaKind.SNACKBAR -> (n.view as AsukaSnackbar).present(act)
@@ -1378,8 +1471,15 @@ private fun AsukaRuntime.presentSheet(act: AsukaActivity, n: AsukaNode) {
  */
 private fun AsukaRuntime.presentFullScreen(act: AsukaActivity, n: AsukaNode) {
     val ctx = dialogContext(act)
-    val d = androidx.activity.ComponentDialog(ctx, R.style.ThemeOverlay_Asuka_FullScreenDialog)
     val screen = n.view as AsukaScreen
+    val d = object : androidx.activity.ComponentDialog(ctx, R.style.ThemeOverlay_Asuka_FullScreenDialog) {
+        // A watch's rotary input, in the sheet's window: what scrolls in it.
+        override fun onGenericMotionEvent(e: android.view.MotionEvent): Boolean = rotary(e, screen) || super.onGenericMotionEvent(e)
+        override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+            rotaryTouch(e, screen)
+            return super.dispatchTouchEvent(e)
+        }
+    }
     (screen.parent as? ViewGroup)?.removeView(screen)
     d.setContentView(screen, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     directDialog(d)
@@ -1647,6 +1747,7 @@ private fun AsukaRuntime.alertFieldsView(ctx: Context, n: AsukaNode, submit: () 
 }
 
 fun AsukaRuntime.haptic(kind: Int) {
+    if (watchHaptic(kind)) return // a watch's vibrator (Wear.kt)
     val v = activity?.window?.decorView ?: return
     val c = when (kind) {
         AsukaHaptic.SELECTION -> HapticFeedbackConstants.CLOCK_TICK

@@ -24,6 +24,10 @@ const (
 	// platform/watchos, watchos.go). Its app compiles as iOS's too, as an
 	// Apple TV's does (@platform is .iOS; environment().watch says).
 	platformWatchOS = "watchos"
+	// Wear OS: a watch, the Android host built for it (wearos.go): its
+	// app compiles as Android's (@platform is .android; environment().watch
+	// says), a standalone Wear OS app of its own.
+	platformWearOS = "wearos"
 )
 
 // langPlatform is the platform a --platform name compiles for (mac:
@@ -31,6 +35,9 @@ const (
 func langPlatform(name string) target.Platform {
 	if name == platformTVOS || name == platformWatchOS {
 		return target.IOS
+	}
+	if name == platformWearOS {
+		return target.Android
 	}
 	p, _ := target.Parse(name)
 	return p

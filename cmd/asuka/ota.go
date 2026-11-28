@@ -38,7 +38,7 @@ import (
 // otaPlatform reports whether platform's builds take over-the-air
 // updates.
 func otaPlatform(platform string) bool {
-	return platform == platformIOS || platform == platformTVOS || platform == platformWatchOS || platform == platformAndroid
+	return platform == platformIOS || platform == platformTVOS || platform == platformWatchOS || platform == platformAndroid || platform == platformWearOS
 }
 
 // otaFingerprint is what a build's native side gives the app's code,
@@ -67,7 +67,7 @@ func (a *asukaApp) otaFingerprint(platform string, m *bytecode.Module) (string, 
 		// The host's sources, which a released CLI's version stands for.
 		var host fs.FS = iosHost.Files
 		switch platform {
-		case platformAndroid:
+		case platformAndroid, platformWearOS:
 			host = androidHost.Files
 		case platformWatchOS:
 			host = watchHost.Files // the watch's own (SwiftUI's)
@@ -145,6 +145,10 @@ func (a *asukaApp) otaFingerprint(platform string, m *bytecode.Module) (string, 
 		cfg.entitlements = maps.Clone(cfg.entitlements)
 		cfg.tvToldDropped = true
 		cfg.dropWatchExtensions()
+	case platformWearOS:
+		// What a Wear OS build goes without (forWear), likewise.
+		cfg.tvToldDropped = true
+		cfg.forWear()
 	}
 	toml, err := json.Marshal(cfg)
 	if err != nil {
@@ -258,8 +262,8 @@ func writeOTAUpdate(app *asukaApp, platform, out string) (file, manifest string,
 		return "", "", fmt.Errorf("over-the-air updates are iOS's, tvOS's, watchOS's and Android's, not %s's", platform)
 	}
 	tp := target.IOS // tvOS's and watchOS's too: the iOS app's code
-	if platform == platformAndroid {
-		tp = target.Android
+	if platform == platformAndroid || platform == platformWearOS {
+		tp = target.Android // Wear OS's: the Android app's code
 	}
 	m, err := app.compile(tp)
 	if err != nil {

@@ -67,12 +67,42 @@ class AsukaList(val id: Int, val runtime: AsukaRuntime) {
     var selecting = false
         private set
     private var rowInsetSent = 0f
+    private var rowLeadSent = 0f
 
     private fun isHeader(position: Int) = position in entryIndex.indices && entryIndex[position] < 0
 
-    /** A list's dividers, none around headers; a segmented list's gaps, 2dp (Material's catalog). */
+    /** A watch's list (Wear OS): its rows on platters (unless it's bare), 5.2% in from each side, scaled at the round edges. */
+    private val watch get() = runtime.watch
+    /** Whether its rows are on the watch's platters. */
+    private val plattered get() = watch && appearance != AsukaListAppearance.BARE && columns == 1
+    /** The room each side gives a watch's rows, in dp: Wear's list margins. */
+    private val watchSide: Float get() {
+        if (!watch) return 0f
+        // From the screen's edge: less what the list's place (a stack's
+        // screen, which has Wear's margins itself) already leaves.
+        val margin = Math.round(runtime.app.resources.displayMetrics.widthPixels * WATCH_LIST_MARGIN)
+        // Its place in the window as laid out (not as a swipe moves it).
+        var x = 0
+        var v: View? = frame
+        while (v != null) {
+            x += v.left
+            v = v.parent as? View
+        }
+        return maxOf(0, margin - x) / runtime.density
+    }
+
+    /** A list's dividers, none around headers; a segmented list's gaps, 2dp (Material's catalog); a watch's, 4dp between its platters. */
     private fun makeSeparators(): RecyclerView.ItemDecoration {
         if (appearance == AsukaListAppearance.BARE) return object : RecyclerView.ItemDecoration() {}
+        if (watch) {
+            val g = Math.round(4 * runtime.density)
+            return object : RecyclerView.ItemDecoration() {
+                override fun getItemOffsets(out: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                    val p = parent.getChildAdapterPosition(view)
+                    if (p > 0) out.top = g
+                }
+            }
+        }
         if (!grouped) return object : MaterialDividerItemDecoration(runtime.themed, LinearLayoutManager.VERTICAL) {
             override fun shouldDrawDivider(position: Int, adapter: RecyclerView.Adapter<*>?): Boolean =
                 !isHeader(position) && !isHeader(position + 1)
@@ -94,7 +124,15 @@ class AsukaList(val id: Int, val runtime: AsukaRuntime) {
         frame.tag = this
         recycler.tag = this
         frame.addView(recycler, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        recycler.layoutManager = LinearLayoutManager(runtime.themed)
+        recycler.layoutManager = linear()
+        if (watch) {
+            // Its rows come in from the sides (the core lays them out at
+            // the width they have), and it pads itself by what the round
+            // edge covers of it, its rows scrolling under it.
+            recycler.clipToPadding = false
+            recycler.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> recycler.post { applyAppearance(); sendRowInset() } }
+            sendRowInset()
+        }
         adapter.setHasStableIds(true)
         recycler.adapter = adapter
         recycler.itemAnimator = null
@@ -130,7 +168,9 @@ class AsukaList(val id: Int, val runtime: AsukaRuntime) {
         private set
     private var gapDecoration: RecyclerView.ItemDecoration? = null
 
-    private fun linear(): LinearLayoutManager = LinearLayoutManager(runtime.themed).apply { stackFromEnd = bottom }
+    /** A list's layout: on a watch Wear's (its rows scaled at the round edges), if the app has the Wear module. */
+    private fun linear(): LinearLayoutManager =
+        ((if (watch) AsukaWear.host()?.listLayout(runtime.themed) else null) ?: LinearLayoutManager(runtime.themed)).apply { stackFromEnd = bottom }
 
     /**
      * A grid of columns, gap points apart (a GridLayoutManager): each
@@ -247,10 +287,22 @@ class AsukaList(val id: Int, val runtime: AsukaRuntime) {
     }
 
     private fun applyAppearance() {
-        val side = if (grouped) Math.round(inset * runtime.density) else 0
-        val ends = if (grouped) Math.round(8 * runtime.density) else 0
-        recycler.setPaddingRelative(side, ends, side, ends)
-        recycler.clipToPadding = !grouped
+        if (watch) {
+            // Wear's: its sides' margins, and what the round edge (or the
+            // time) covers of its top and bottom.
+            val side = Math.round(watchSide * runtime.density)
+            val ins = if (recycler.isAttachedToWindow) runtime.insetsOver(recycler, recycler.width, recycler.height) else androidx.core.graphics.Insets.NONE
+            val min = Math.round(4 * runtime.density)
+            val top = maxOf(ins.top, min)
+            val bottom = maxOf(ins.bottom, min)
+            if (recycler.paddingTop != top || recycler.paddingBottom != bottom || recycler.paddingStart != side) recycler.setPaddingRelative(side, top, side, bottom)
+            recycler.clipToPadding = false
+        } else {
+            val side = if (grouped) Math.round(inset * runtime.density) else 0
+            val ends = if (grouped) Math.round(8 * runtime.density) else 0
+            recycler.setPaddingRelative(side, ends, side, ends)
+            recycler.clipToPadding = !grouped
+        }
         // The app's background, if it has one.
         val n = runtime.nodes[id]
         if (n == null || n.background == 0L && n.gradient == null && n.material == 0) {
@@ -273,6 +325,11 @@ class AsukaList(val id: Int, val runtime: AsukaRuntime) {
     }
 
     private fun segment(row: AsukaSwipeRow, p: Int) {
+        if (plattered && p != RecyclerView.NO_POSITION && p in entryIndex.indices) {
+            // A watch's: each row on a platter of its own, a header on none.
+            if (entryIndex[p] < 0) row.segment(RecyclerView.NO_POSITION, 0) else row.platter()
+            return
+        }
         if (!grouped || p == RecyclerView.NO_POSITION || p !in entryIndex.indices) {
             row.segment(RecyclerView.NO_POSITION, 0)
             return
@@ -691,11 +748,18 @@ class AsukaList(val id: Int, val runtime: AsukaRuntime) {
         if (on == selecting) return
         selecting = on
         for (i in 0 until recycler.childCount) (recycler.getChildAt(i) as? AsukaSwipeRow)?.setSelecting(on)
-        val trail = if (on) AsukaSwipeRow.CHECK_WIDTH else 0f
-        if (trail != rowInsetSent) {
-            rowInsetSent = trail
-            runtime.emit(id, AsukaEventKind.ROW_INSET) { AsukaEvents.rowInset(id, 0.0, trail.toDouble()) }
-        }
+        sendRowInset()
+    }
+
+    /** Tells the core the room its rows have: a watch's margins on each side, and a selecting row's checkbox at its end. */
+    private fun sendRowInset() {
+        val side = watchSide
+        val trail = side + if (selecting) AsukaSwipeRow.CHECK_WIDTH else 0f
+        if (trail == rowInsetSent && side == rowLeadSent) return
+        rowInsetSent = trail
+        rowLeadSent = side
+        val lead = side.toDouble()
+        runtime.emit(id, AsukaEventKind.ROW_INSET) { AsukaEvents.rowInset(id, lead, trail.toDouble()) }
     }
 
     class Holder(val row: AsukaSwipeRow?, val header: AsukaCell?) : RecyclerView.ViewHolder(row ?: header!!) {

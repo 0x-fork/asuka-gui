@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wear OS: a watch's look, which an app that sets no style has. Always
+     dark (the runtime shows a watch at night: AsukaRuntime.schemed), on
+     black, as Wear OS's own apps are: Wear Material 3's colors, its type
+     scale (text.xml) and its buttons (values/wear.xml): a plain button is
+     a tonal platter, as a watch's are, a filled one the primary color's.
+     The system's swipe dismisses the app from its first screen; a pushed
+     screen's own swipe goes back (AsukaStack). -->
+<resources>
+    <style name="Theme.Asuka" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowSwipeToDismiss">true</item>
+        <item name="actionMenuTextAppearance">@style/TextAppearance.Asuka.ActionMenu</item>
+        <item name="colorPrimary">@color/asuka_wear_primary</item>
+        <item name="colorOnPrimary">@color/asuka_wear_on_primary</item>
+        <item name="colorPrimaryContainer">@color/asuka_wear_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/asuka_wear_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/asuka_wear_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/asuka_wear_on_secondary_container</item>
+        <item name="colorSurface">@android:color/black</item>
+        <item name="colorOnSurface">@color/asuka_wear_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/asuka_wear_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@android:color/black</item>
+        <item name="colorSurfaceContainerLow">@color/asuka_wear_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/asuka_wear_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/asuka_wear_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/asuka_wear_surface_container_highest</item>
+        <item name="colorOutline">@color/asuka_wear_outline</item>
+        <item name="colorOutlineVariant">@color/asuka_wear_outline_variant</item>
+        <item name="materialButtonStyle">@style/Widget.Asuka.Wear.Button</item>
+    </style>
+
+    <!-- Button variants (ui.ButtonVariant) on a watch. -->
+    <style name="ThemeOverlay.Asuka.TextButton" parent="">
+        <item name="materialButtonStyle">@style/Widget.Asuka.Wear.Button</item>
+    </style>
+    <style name="ThemeOverlay.Asuka.FilledButton" parent="">
+        <item name="materialButtonStyle">@style/Widget.Asuka.Wear.Button.Filled</item>
+    </style>
+    <style name="ThemeOverlay.Asuka.TonalButton" parent="">
+        <item name="materialButtonStyle">@style/Widget.Asuka.Wear.Button</item>
+    </style>
+    <style name="ThemeOverlay.Asuka.OutlinedButton" parent="">
+        <item name="materialButtonStyle">@style/Widget.Asuka.Wear.Button.Outlined</item>
+    </style>
+</resources>
