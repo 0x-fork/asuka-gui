@@ -9,7 +9,9 @@
 //     contacts.add and calendar.add (platform/calendar): a vCard and an
 //     iCalendar file, which the system offers to add.
 //   - The rest fail, saying why: icloud, periodic, widget, liveActivity,
-//     the photo library (platform/photos), contacts' and calendars' reading.
+//     the photo library (platform/photos), contacts' and calendars'
+//     reading and writing ("not allowed": a page has neither); their
+//     nextChange waits, as nothing changes for the page, till stop.
 //     (notify, push, compose and share are system.js's.)
 
 import * as fs from "../fs.js";
@@ -63,11 +65,16 @@ const vEscape = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/\n/g, "\\
 export function vCard(c) {
   const lines = ["BEGIN:VCARD", "VERSION:3.0"];
   const fn = c.name || [c.givenName, c.familyName].filter(Boolean).join(" ") || c.organization || "";
-  lines.push(`N:${vEscape(c.familyName)};${vEscape(c.givenName)};;;`, `FN:${vEscape(fn)}`);
+  lines.push(`N:${vEscape(c.familyName)};${vEscape(c.givenName)};${vEscape(c.middleName)};;`, `FN:${vEscape(fn)}`);
+  if (c.nickname) lines.push(`NICKNAME:${vEscape(c.nickname)}`);
   if (c.organization) lines.push(`ORG:${vEscape(c.organization)}`);
   if (c.jobTitle) lines.push(`TITLE:${vEscape(c.jobTitle)}`);
   for (const p of c.phones || []) lines.push(`TEL${p.label ? `;TYPE=${vEscape(p.label).toUpperCase()}` : ""}:${vEscape(p.value)}`);
   for (const e of c.emails || []) lines.push(`EMAIL${e.label ? `;TYPE=${vEscape(e.label).toUpperCase()}` : ""}:${vEscape(e.value)}`);
+  for (const a of c.addresses || []) {
+    const parts = [a.street, a.city, a.region, a.postalCode, a.country].map(vEscape).join(";");
+    lines.push(`ADR${a.label ? `;TYPE=${vEscape(a.label).toUpperCase()}` : ""}:;;${parts}`);
+  }
   if (c.birthday) lines.push(`BDAY:${c.birthday}`);
   if (c.note) lines.push(`NOTE:${vEscape(c.note)}`);
   lines.push("END:VCARD");
@@ -95,26 +102,58 @@ export function iCalendar(e, uid, now = Date.now()) {
   if (e.location) lines.push(`LOCATION:${vEscape(e.location)}`);
   if (e.notes) lines.push(`DESCRIPTION:${vEscape(e.notes)}`);
   if (e.url) lines.push(`URL:${e.url}`);
+  if (e.rrule) lines.push(`RRULE:${e.rrule}`);
+  // Each alarm, minutes before the start (a negative one after it).
+  for (const m of e.alarms || []) {
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${vEscape(e.title)}`, `TRIGGER:${m >= 0 ? "-" : ""}PT${Math.abs(m)}M`, "END:VALARM");
+  }
   lines.push("END:VEVENT", "END:VCALENDAR");
   return lines.join("\r\n") + "\r\n";
 }
+
+/**
+ * changesNever is a module's nextChange and stop: no change comes to a
+ * page, so the call waits till stop ("nextChange") fails it.
+ */
+function changesNever() {
+  const waiting = [];
+  return {
+    nextChange: () => new Promise((_, reject) => waiting.push(reject)),
+    stop: (b) => {
+      if (dec.decode(b) === "nextChange") for (const w of waiting.splice(0)) w(new Error("stopped"));
+    },
+  };
+}
+
+const notAllowed = () => { throw new Error("not allowed"); };
 
 const fileName = (s, ext) => (String(s || "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "untitled") + ext;
 
 function contacts() {
   return {
     request: () => new Uint8Array([1]), // Denied: a page can't read the address book
-    list: () => { throw new Error("not allowed"); },
+    list: notAllowed,
+    contact: notAllowed,
+    create: notAllowed,
+    update: notAllowed,
+    delete: notAllowed,
+    image: notAllowed,
+    setImage: notAllowed,
+    ...changesNever(),
     pick: async () => {
       if (!navigator.contacts?.select) throw notOnWeb("contacts.pick", "this browser has no contact picker (Chrome on Android has)");
       const props = await navigator.contacts.getProperties?.() ?? ["name", "email", "tel"];
-      const [c] = await navigator.contacts.select(props.filter((p) => ["name", "email", "tel"].includes(p)), { multiple: false });
+      const [c] = await navigator.contacts.select(props.filter((p) => ["name", "email", "tel", "address"].includes(p)), { multiple: false });
       if (!c) return null;
       const name = c.name?.[0] || "";
       const parts = name.split(/\s+/);
       return JSON.stringify({
         id: "", name, givenName: parts.length > 1 ? parts.slice(0, -1).join(" ") : name, familyName: parts.length > 1 ? parts.at(-1) : "",
-        organization: "", jobTitle: "", birthday: "", note: "",
+        middleName: "", nickname: "", organization: "", jobTitle: "", birthday: "", note: "", hasImage: false,
+        addresses: (c.address || []).map((a) => ({
+          label: "", street: (a.addressLine || []).join("\n"), city: a.city || "", region: a.region || "",
+          postalCode: a.postalCode || "", country: a.country || "",
+        })),
         phones: (c.tel || []).map((value) => ({ label: "", value })),
         emails: (c.email || []).map((value) => ({ label: "", value })),
       });
@@ -131,8 +170,15 @@ function contacts() {
 function calendar() {
   return {
     request: () => new Uint8Array([1]), // Denied: a page can't read calendars
-    calendars: () => { throw new Error("not allowed"); },
-    events: () => { throw new Error("not allowed"); },
+    calendars: notAllowed,
+    events: notAllowed,
+    event: notAllowed,
+    create: notAllowed,
+    update: notAllowed,
+    delete: notAllowed,
+    createCalendar: notAllowed,
+    deleteCalendar: notAllowed,
+    ...changesNever(),
     add: (b) => {
       const e = JSON.parse(dec.decode(b));
       const uid = (globalThis.crypto?.randomUUID?.() ?? String(Date.now())) + "@asuka";

@@ -1,0 +1,178 @@
+import std/time
+
+test "RRULE: written as RFC 5545 says it" {
+  let weekly = Recurrence(frequency: .weekly, interval: 2, days: [Day(weekday: .monday), Day(weekday: .wednesday)], count: 10)
+  expect(rrule(weekly, allDay: false) == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10")
+  let monthly = Recurrence(frequency: .monthly, days: [Day(weekday: .friday, nth: -1)], until: time.date(2026, 12, 31, hour: 23, minute: 59, second: 59, zone: .utc))
+  expect(rrule(monthly, allDay: false) == "FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20261231T235959Z")
+  let yearly = Recurrence(frequency: .yearly, monthDays: [1, -1], months: [1, 6], until: time.date(2030, 1, 1, zone: .utc))
+  expect(rrule(yearly, allDay: true) == "FREQ=YEARLY;BYMONTHDAY=1,-1;BYMONTH=1,6;UNTIL=20300101")
+  expect(rrule(Recurrence(frequency: .daily), allDay: false) == "FREQ=DAILY")
+}
+
+test "RRULE: read back, and what isn't one" {
+  let r = recurrenceOf("RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=2;BYDAY=MO,2TU,-1SU;COUNT=4")!
+  expect(r.frequency == .weekly && r.interval == 2 && r.count == 4)
+  expect(r.days == [Day(weekday: .monday), Day(weekday: .tuesday, nth: 2), Day(weekday: .sunday, nth: -1)])
+  let u = recurrenceOf("FREQ=MONTHLY;BYMONTHDAY=15,-1;BYMONTH=3;UNTIL=20261231T235959Z")!
+  expect(u.monthDays == [15, -1] && u.months == [3])
+  expect(u.until!.unixMilli() == time.date(2026, 12, 31, hour: 23, minute: 59, second: 59, zone: .utc).unixMilli())
+  expect(recurrenceOf("FREQ=YEARLY;UNTIL=20300101")!.until!.unixMilli() == time.date(2030, 1, 1, zone: .utc).unixMilli())
+  expect(recurrenceOf("") == none)
+  expect(recurrenceOf("FREQ=HOURLY") == none)
+  expect(recurrenceOf("INTERVAL=2") == none)
+  // Written, then read: the same rule.
+  let again = Recurrence(frequency: .monthly, interval: 3, days: [Day(weekday: .thursday, nth: 1)], count: 6)
+  expect(recurrenceOf(rrule(again, allDay: false))! == again)
+}
+
+test "the wire: an event's rule, alarms and occurrence" {
+  let start = time.date(2026, 12, 1, hour: 9)
+  let e = Event(id: "e1", title: "Standup", start: start, end: start + 15min, recurrence: Recurrence(frequency: .daily, count: 5), alarms: [10min, 0s])
+  let w = wire(e)
+  expect(w.rrule == "FREQ=DAILY;COUNT=5" && w.alarms == [10, 0] && w.occurrenceMs == start.unixMilli())
+  let back = eventOf(WireEvent(id: "e1", startMs: start.unixMilli(), endMs: (start + 15min).unixMilli(), rrule: w.rrule, alarms: [10],
+    occurrenceMs: (start - 1h).unixMilli(), attendees: [WireAttendee(name: "Ana", email: "ana@example.com", role: "chair", response: "accepted", me: true)]))
+  expect(back.recurrence == Recurrence(frequency: .daily, count: 5))
+  expect(back.alarms == [10min])
+  // The earliest first, whatever order the platform reads them in.
+  expect(eventOf(WireEvent(alarms: [0, 30, -5, 10])).alarms == [30min, 10min, 0s, -5min])
+  expect(back.occurrence.unixMilli() == (start - 1h).unixMilli())
+  expect(back.attendees == [Attendee(name: "Ana", email: "ana@example.com", role: .chair, response: .accepted, me: true)])
+  expect(eventOf(WireEvent(startMs: 5)).occurrence.unixMilli() == 5)
+}
+
+fn days(es: [Event]) -> [int] = es.map(e => e.start.day())
+
+test "the fake: a repeating event's occurrences" {
+  let _ = fake()
+  let start = time.date(2026, 12, 1, hour: 9) // a Tuesday
+  let id = try await create(Event(title: "Gym", start: start, end: start + 1h,
+    recurrence: Recurrence(frequency: .weekly, days: [Day(weekday: .tuesday), Day(weekday: .thursday)], count: 5)))
+  let all = try await events(from: start - 1h, to: time.date(2027, 1, 31))
+  expect(days(all) == [1, 3, 8, 10, 15])
+  expect(all.all(e => e.id == id && e.calendarId == "home" && e.recurrence != none))
+  expect(all[2].occurrence.unixMilli() == all[2].start.unixMilli())
+  // An occurrence under way at from is in.
+  expect(days(try await events(from: start + 30min, to: start + 2h)) == [1])
+  expect((try await event(id))!.start.unixMilli() == start.unixMilli())
+  expect(try await event("nowhere") == none)
+}
+
+test "the fake: monthly, yearly and until" {
+  let _ = fake()
+  let start = time.date(2026, 1, 30, hour: 18)
+  let _ = try await create(Event(title: "Rent", start: start, end: start + 1h,
+    recurrence: Recurrence(frequency: .monthly, monthDays: [-1], until: time.date(2026, 5, 1))))
+  let rent = try await events(from: start, to: time.date(2027, 1, 1))
+  expect(rent.map(e => "{e.start.month()}-{e.start.day()}") == ["1-30", "1-31", "2-28", "3-31", "4-30"])
+  let f = fake()
+  let bday = time.date(2026, 3, 9, zone: .utc)
+  let _ = try await create(Event(title: "Ana", start: bday, end: bday + 24h, allDay: true, recurrence: Recurrence(frequency: .yearly)))
+  expect((try await events(from: bday, to: time.date(2029, 1, 1))).map(e => e.start.utc().year()) == [2026, 2027, 2028])
+  let thanks = time.date(2026, 11, 26, hour: 12)
+  let _ = try await create(Event(title: "Thanks", start: thanks, end: thanks + 3h,
+    recurrence: Recurrence(frequency: .yearly, days: [Day(weekday: .thursday, nth: 4)], months: [11], count: 3)))
+  let later = try await events(from: time.date(2026, 11, 1), to: time.date(2030, 1, 1), calendars: ["home"])
+  expect(later.filter(e => e.title == "Thanks").map(e => "{e.start.year()}-{e.start.day()}") == ["2026-26", "2027-25", "2028-23"])
+  expect(later.count(where: e => e.title == "Ana") == 3)
+  expect(f.made == 2)
+}
+
+test "the fake: one occurrence changed, then the series deleted" {
+  let f = fake()
+  let start = time.date(2026, 12, 7, hour: 10)
+  let id = try await create(Event(title: "Review", start: start, end: start + 30min, recurrence: Recurrence(frequency: .daily, count: 4)))
+  let to = time.date(2026, 12, 31)
+  var second = (try await events(from: start, to: to))[1]
+  second.title = "Review (moved)"
+  second.start = second.start + 2h
+  second.end = second.end + 2h
+  try await update(second, span: .this)
+  let after = try await events(from: start, to: to)
+  expect(after.map(e => e.title) == ["Review", "Review (moved)", "Review", "Review"])
+  expect(after[1].start.hour() == 12 && after[1].occurrence.hour() == 10)
+  // The moved one updated again finds its occurrence.
+  var again = after[1]
+  again.title = "Review (again)"
+  try await update(again, span: .this)
+  expect((try await events(from: start, to: to))[1].title == "Review (again)")
+  // One deleted on its own.
+  try await delete((try await events(from: start, to: to))[2], span: .this)
+  expect(days(try await events(from: start, to: to)) == [7, 8, 10])
+  try await delete(Event(id: id))
+  expect((try await events(from: start, to: to)).isEmpty())
+  expect(f.events.isEmpty())
+}
+
+test "the fake: this and the future, and the whole series moved" {
+  let _ = fake()
+  let start = time.date(2026, 12, 7, hour: 10)
+  let id = try await create(Event(title: "Class", start: start, end: start + 1h, recurrence: Recurrence(frequency: .daily, count: 6), alarms: [15min]))
+  let to = time.date(2026, 12, 31)
+  var third = (try await events(from: start, to: to))[2]
+  third.title = "Class (new room)"
+  third.recurrence = Recurrence(frequency: .daily, count: 2)
+  try await update(third, span: .future)
+  let split = try await events(from: start, to: to)
+  expect(split.map(e => e.title) == ["Class", "Class", "Class (new room)", "Class (new room)"])
+  expect(split[2].id != id && split[2].alarms == [15min])
+  // The first two, moved an hour later from the second.
+  var second = split[1]
+  second.start = second.start + 1h
+  second.end = second.end + 1h
+  try await update(second)
+  let moved = try await events(from: start, to: to)
+  expect(moved.map(e => e.start.hour()) == [11, 11, 10, 10])
+  // From the second on, deleted.
+  try await delete(moved[1], span: .future)
+  expect((try await events(from: start, to: to)).map(e => e.title) == ["Class", "Class (new room)", "Class (new room)"])
+}
+
+test "the fake: access, the form, calendars and changes" {
+  let f = fake()
+  f.access = .notAsked
+  f.answer = .writeOnly
+  expect(try await request() == .writeOnly)
+  var failed = false
+  do {
+    let _ = try await calendars()
+  } catch e {
+    failed = e.message == "calendar: not allowed"
+  }
+  expect(failed)
+  let id = try await create(Event(title: "Written", start: time.unix(100), end: time.unix(200)))
+  expect(f.events.map(e => e.id) == [id])
+  f.saves = false
+  expect(!(try await add(Event(title: "Asked"))))
+  expect(f.added.map(e => e.title) == ["Asked"] && f.events.count() == 1)
+  f.access = .full
+  let work = try await createCalendar("Work", color: "#ff0000")
+  let _ = try await create(Event(calendarId: work.id, title: "Ship", start: time.unix(300), end: time.unix(400)))
+  expect((try await calendars()).map(c => c.title) == ["Home", "Work"])
+  try await deleteCalendar(work.id)
+  expect((try await calendars()).count() == 1 && f.events.count() == 1)
+  var missing = false
+  do {
+    try await update(Event(id: "nowhere", title: "x"))
+  } catch e {
+    missing = e.message == "calendar: no such event"
+  }
+  expect(missing)
+  let (n, _) = try await all(firstChange(), poke(f))
+  expect(n == 1)
+}
+
+async fn firstChange() throws -> int {
+  var n = 0
+  for await _ in changes() {
+    n += 1
+    break
+  }
+  return n
+}
+
+async fn poke(f: FakeCalendar) {
+  await sleep(20ms)
+  f.send()
+}

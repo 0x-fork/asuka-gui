@@ -163,7 +163,7 @@ Web アプリから見える環境（`environment()`）は、ブラウザーの�
 - `platform/tracking` は、ブラウザーが Global Privacy Control か Do Not Track を送っていれば `.denied` を、そうでなければ `.allowed` を、プロンプトを出さずに返します。
 - `platform/pay`：ブラウザーに Apple Pay がある場合（Safari）は、Payment Request API を通じて Apple Pay を使います。マーチャントの検証は、Apple に登録したドメインについてアプリのサーバーが行います（`onValidateMerchant`）。それ以外のブラウザーでは、Google の Web API（pay.google.com から読み込む `pay.js`）を通じて Google Pay を使います。ボタンはそれぞれ純正のものです。シートはタップからしか表示できません。
 - `device.haptic` は、ブラウザーが対応していれば（Android の Chrome）`navigator.vibrate` を使います。
-- Web では使えず、その旨のエラー（またはパッケージ独自の `notAvailable`）になるもの：`platform/review`、`platform/integrity`、`platform/agerange`、`platform/appleauth`、`platform/icloud`、`platform/periodic`、`platform/widget`、`platform/liveactivity`、`platform/photos`（`.denied` を返します。写真や動画の選択は `device.pickMedia` でできます）、連絡先とカレンダーの読み取り、`platform/transcribe` の `file`、`platform/screen` の `preventCapture` と `screenshots()`。
+- Web では使えず、その旨のエラー（またはパッケージ独自の `notAvailable`）になるもの：`platform/review`、`platform/integrity`、`platform/agerange`、`platform/appleauth`、`platform/icloud`、`platform/periodic`、`platform/widget`、`platform/liveactivity`、`platform/photos`（`.denied` を返します。写真や動画の選択は `device.pickMedia` でできます）、連絡先とカレンダーの読み書き（「not allowed」を投げます。`changes` は何も返しません）、`platform/transcribe` の `file`、`platform/screen` の `preventCapture` と `screenshots()`。
 
 ## 通知と Web Push
 

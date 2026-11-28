@@ -6,7 +6,8 @@ import EventKitUI
 /// platform/calendar's module: "request" (u8 access: not asked, denied, write
 /// only, full), "calendars" and "events" (JSON: from, to in ms,
 /// calendars) answer JSON; "add" (an event's JSON) shows the event editor
-/// and answers u8 saved.
+/// and answers u8 saved. What writes without a form, and "nextChange", is
+/// CalendarStore.swift's (the Mac's too).
 @MainActor final class AsukaCalendar: NSObject, EKEventEditViewDelegate {
     static let shared = AsukaCalendar()
     private let store = EKEventStore()
@@ -29,14 +30,11 @@ import EventKitUI
         }
     }
 
-    static func hex(_ c: CGColor?) -> String {
-        guard let c = c?.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil),
-              let p = c.components, p.count >= 3 else { return "" }
-        return String(format: "#%02x%02x%02x", Int(p[0] * 255), Int(p[1] * 255), Int(p[2] * 255))
-    }
+    /// EKEventStoreChanged, once someone waits for it with full access.
+    private lazy var feed = AsukaEventKit.feed({ [unowned self] in self.store }, access: { Self.access() })
 
     func methods(_ rt: AsukaRuntime) -> [String: AsukaModuleMethod] {
-        [
+        var m: [String: AsukaModuleMethod] = [
             "request": { [unowned self] _, reply in
                 guard Self.access() != 3 else { reply(.success(Data([3]))); return }
                 let done: (Bool, Error?) -> Void = { _, _ in DispatchQueue.main.async { reply(.success(Data([Self.access()]))) } }
@@ -45,10 +43,7 @@ import EventKitUI
             },
             "calendars": { [unowned self] _, reply in
                 guard Self.access() == 3 else { reply(.failure(AsukaModuleError("not allowed"))); return }
-                let cs = self.store.calendars(for: .event).map { c -> [String: Any] in
-                    ["id": c.calendarIdentifier, "title": c.title, "color": Self.hex(c.cgColor),
-                     "source": c.source?.title ?? "", "writable": c.allowsContentModifications]
-                }
+                let cs = self.store.calendars(for: .event).map { AsukaEventKit.calendarJSON($0) }
                 reply(.success((try? JSONSerialization.data(withJSONObject: cs)) ?? Data("[]".utf8)))
             },
             "events": { [unowned self] args, reply in
@@ -68,7 +63,7 @@ import EventKitUI
                         for e in store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: cals)) {
                             // An event over a step's edge comes in both: once.
                             if e.startDate < start && start != from { continue }
-                            out.append(Self.json(e))
+                            out.append(AsukaEventKit.eventJSON(e))
                         }
                         start = end
                     }
@@ -81,27 +76,10 @@ import EventKitUI
                 let o = (try? JSONSerialization.jsonObject(with: args)) as? [String: Any] ?? [:]
                 let present = {
                     let e = EKEvent(eventStore: self.store)
-                    e.title = o["title"] as? String
-                    e.location = (o["location"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                    e.notes = (o["notes"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                    e.url = (o["url"] as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
-                    let all = o["allDay"] as? Bool ?? false
-                    e.isAllDay = all
-                    var start = Date(timeIntervalSince1970: (o["startMs"] as? Double ?? 0) / 1000)
-                    var end = Date(timeIntervalSince1970: (o["endMs"] as? Double ?? 0) / 1000)
-                    if all { // days in UTC, as the Go side sends them: the same days here
-                        var utc = Calendar(identifier: .gregorian)
-                        utc.timeZone = TimeZone(identifier: "UTC")!
-                        start = Calendar.current.date(from: utc.dateComponents([.year, .month, .day], from: start)) ?? start
-                        end = Calendar.current.date(from: utc.dateComponents([.year, .month, .day], from: end)) ?? end
-                    }
-                    if start.timeIntervalSince1970 > 0 {
-                        e.startDate = start
-                        if all { // the end day is exclusive here, inclusive in EventKit
-                            e.endDate = end > start ? end.addingTimeInterval(-1) : start
-                        } else {
-                            e.endDate = end > start ? end : start.addingTimeInterval(3600)
-                        }
+                    let f = AsukaEventKit.Fields(o)
+                    AsukaEventKit.apply(f, to: e, rules: true, .current)
+                    if f.startMs > 0 {
+                        (e.startDate, e.endDate) = AsukaEventKit.ekTimes(f.startMs, f.endMs, allDay: f.allDay, .current, now: Date())
                     }
                     if let id = o["calendarId"] as? String, !id.isEmpty, let c = self.store.calendar(withIdentifier: id) { e.calendar = c }
                     let vc = EKEventEditViewController()
@@ -120,25 +98,8 @@ import EventKitUI
                 }
             },
         ]
-    }
-
-    nonisolated static func json(_ e: EKEvent) -> [String: Any] {
-        // All-day: its days at UTC midnight, as Android keeps them.
-        func ms(_ d: Date) -> Int64 {
-            guard e.isAllDay else { return Int64(d.timeIntervalSince1970 * 1000) }
-            var utc = Calendar(identifier: .gregorian)
-            utc.timeZone = TimeZone(identifier: "UTC")!
-            let day = utc.date(from: Calendar.current.dateComponents([.year, .month, .day], from: d)) ?? d
-            return Int64(day.timeIntervalSince1970 * 1000)
-        }
-        // EventKit's all-day end is the last day's end: the next day's start, as Android's.
-        let end: Date = e.isAllDay ? (Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: e.endDate)) ?? e.endDate) : e.endDate
-        return [
-            "id": e.eventIdentifier ?? "", "calendarId": e.calendar?.calendarIdentifier ?? "",
-            "title": e.title ?? "", "location": e.location ?? "", "notes": e.notes ?? "", "url": e.url?.absoluteString ?? "",
-            "startMs": ms(e.startDate), "endMs": ms(end),
-            "allDay": e.isAllDay,
-        ]
+        m.merge(AsukaEventKit.methods({ [unowned self] in self.store }, access: { Self.access() }, feed: feed)) { a, _ in a }
+        return m
     }
 
     nonisolated func eventEditViewController(_ vc: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {

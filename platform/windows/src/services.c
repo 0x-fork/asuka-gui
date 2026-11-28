@@ -10,8 +10,12 @@
 //   - background: a Windows app keeps running out of sight; a task keeps
 //     the system from sleeping until the last one ends.
 //   - contacts, calendar: Windows gives the user's contacts and calendars
-//     to packaged apps only (denied); adding opens the contact's vCard or
-//     the event's iCalendar file in the user's app, where they save it.
+//     to packaged apps only (denied): reading and writing them (contact,
+//     event, create, update, delete, image, setImage, createCalendar,
+//     deleteCalendar) fail "not allowed", and nextChange waits for a
+//     change that never comes, till stop. Adding opens the contact's
+//     vCard or the event's iCalendar file in the user's app, where they
+//     save it.
 //   - library: files go to the user's Downloads, Videos, Music and
 //     Pictures folders.
 //   - compose: a mail through the mailto: app; with attachments, Simple
@@ -311,6 +315,29 @@ static void no_picker(wh_reply *r, const uint8_t *a, size_t n) {
 	wh_reply_fail(r, "no contact picker");
 }
 
+// The changes' waiting calls (contacts', calendar's): none comes; "stop"
+// ("nextChange") fails them with "stopped".
+static wh_replies contact_changes, calendar_changes;
+
+static void m_contacts_next_change(wh_reply *r, const uint8_t *a, size_t n) {
+	(void)a, (void)n;
+	wh_replies_add(&contact_changes, r);
+}
+
+static void m_calendar_next_change(wh_reply *r, const uint8_t *a, size_t n) {
+	(void)a, (void)n;
+	wh_replies_add(&calendar_changes, r);
+}
+
+static void stop_changes(wh_replies *q, wh_reply *r, const uint8_t *a, size_t n) {
+	if (n == strlen("nextChange") && !memcmp(a, "nextChange", n)) wh_replies_fail(q, "stopped");
+	wh_reply_nil(r);
+}
+
+static void m_contacts_stop(wh_reply *r, const uint8_t *a, size_t n) { stop_changes(&contact_changes, r, a, n); }
+
+static void m_calendar_stop(wh_reply *r, const uint8_t *a, size_t n) { stop_changes(&calendar_changes, r, a, n); }
+
 // open_for_saving writes a file for the user's app of its type (a vCard,
 // an iCalendar event) to the caches and opens it there: saved or not, the
 // app doesn't say.
@@ -397,7 +424,9 @@ static void m_contacts_add(wh_reply *r, const uint8_t *a, size_t n) {
 		free(fn);
 		fn = wh_strdup(org);
 	}
-	ak_buf_put(&b, "N:", 2), esc(&b, family), ak_buf_u8(&b, ';'), esc(&b, given), ak_buf_put(&b, ";;;\r\nFN:", 8), esc(&b, fn), ak_buf_put(&b, "\r\n", 2);
+	ak_buf_put(&b, "N:", 2), esc(&b, family), ak_buf_u8(&b, ';'), esc(&b, given), ak_buf_u8(&b, ';'), esc(&b, jstr(c, "middleName"));
+	ak_buf_put(&b, ";;\r\nFN:", 7), esc(&b, fn), ak_buf_put(&b, "\r\n", 2);
+	if (*jstr(c, "nickname")) ak_buf_put(&b, "NICKNAME:", 9), esc(&b, jstr(c, "nickname")), ak_buf_put(&b, "\r\n", 2);
 	if (*org) ak_buf_put(&b, "ORG:", 4), esc(&b, org), ak_buf_put(&b, "\r\n", 2);
 	if (*jstr(c, "jobTitle")) ak_buf_put(&b, "TITLE:", 6), esc(&b, jstr(c, "jobTitle")), ak_buf_put(&b, "\r\n", 2);
 	const char *kinds[2] = {"phones", "emails"};
@@ -410,6 +439,17 @@ static void m_contacts_add(wh_reply *r, const uint8_t *a, size_t n) {
 			esc(&b, jstr(it, "value"));
 			ak_buf_put(&b, "\r\n", 2);
 		}
+	}
+	const dsk_json *adrs = jget(c, "addresses");
+	for (size_t i = 0; adrs && adrs->type == DSK_JARR && i < adrs->n; i++) {
+		const dsk_json *it = &adrs->kids[i];
+		ak_buf_printf(&b, "ADR;TYPE=%s:;;", vcard_label(jstr(it, "label")));
+		static const char *const parts[] = {"street", "city", "region", "postalCode", "country"};
+		for (size_t k = 0; k < sizeof parts / sizeof *parts; k++) {
+			if (k) ak_buf_u8(&b, ';');
+			esc(&b, jstr(it, parts[k]));
+		}
+		ak_buf_put(&b, "\r\n", 2);
 	}
 	if (*jstr(c, "birthday")) ak_buf_printf(&b, "BDAY:%s\r\n", jstr(c, "birthday"));
 	if (*jstr(c, "note")) ak_buf_put(&b, "NOTE:", 5), esc(&b, jstr(c, "note")), ak_buf_put(&b, "\r\n", 2);
@@ -426,7 +466,19 @@ static void m_contacts_add(wh_reply *r, const uint8_t *a, size_t n) {
 }
 
 static const wh_method_def contacts_methods[] = {
-	{"request", denied}, {"list", not_allowed}, {"pick", no_picker}, {"add", m_contacts_add}, {NULL, NULL},
+	{"request", denied},
+	{"list", not_allowed},
+	{"contact", not_allowed},
+	{"pick", no_picker},
+	{"add", m_contacts_add},
+	{"create", not_allowed},
+	{"update", not_allowed},
+	{"delete", not_allowed},
+	{"image", not_allowed},
+	{"setImage", not_allowed},
+	{"nextChange", m_contacts_next_change},
+	{"stop", m_contacts_stop},
+	{NULL, NULL},
 };
 const wh_module_def wh_contacts_module = {"contacts", contacts_methods};
 
@@ -461,6 +513,17 @@ static void m_calendar_add(wh_reply *r, const uint8_t *a, size_t n) {
 	if (*location) ak_buf_put(&b, "LOCATION:", 9), esc(&b, location), ak_buf_put(&b, "\r\n", 2);
 	if (*notes) ak_buf_put(&b, "DESCRIPTION:", 12), esc(&b, notes), ak_buf_put(&b, "\r\n", 2);
 	if (*url) ak_buf_printf(&b, "URL:%s\r\n", url);
+	// The rule as the wire has it (RRULE's value), the alarms minutes
+	// before the start.
+	if (*jstr(e, "rrule")) ak_buf_printf(&b, "RRULE:%s\r\n", jstr(e, "rrule"));
+	const dsk_json *alarms = jget(e, "alarms");
+	for (size_t i = 0; alarms && alarms->type == DSK_JARR && i < alarms->n; i++) {
+		if (alarms->kids[i].type != DSK_JNUM) continue;
+		long long m = (long long)alarms->kids[i].num;
+		ak_buf_printf(&b, "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:");
+		esc(&b, title);
+		ak_buf_printf(&b, "\r\nTRIGGER:%sPT%lldM\r\nEND:VALARM\r\n", m >= 0 ? "-" : "", m >= 0 ? m : -m);
+	}
 	ak_buf_printf(&b, "END:VEVENT\r\nEND:VCALENDAR\r\n");
 	char *safe = wh_safe_file_name(title, "event");
 	char *name = wh_alloc(strlen(safe) + 8);
@@ -473,7 +536,19 @@ static void m_calendar_add(wh_reply *r, const uint8_t *a, size_t n) {
 }
 
 static const wh_method_def calendar_methods[] = {
-	{"request", denied}, {"calendars", not_allowed}, {"events", not_allowed}, {"add", m_calendar_add}, {NULL, NULL},
+	{"request", denied},
+	{"calendars", not_allowed},
+	{"events", not_allowed},
+	{"event", not_allowed},
+	{"add", m_calendar_add},
+	{"create", not_allowed},
+	{"update", not_allowed},
+	{"delete", not_allowed},
+	{"createCalendar", not_allowed},
+	{"deleteCalendar", not_allowed},
+	{"nextChange", m_calendar_next_change},
+	{"stop", m_calendar_stop},
+	{NULL, NULL},
 };
 const wh_module_def wh_calendar_module = {"calendar", calendar_methods};
 

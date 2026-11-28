@@ -163,7 +163,7 @@ Web 应用看到的环境（`environment()`）来自浏览器：
 - `platform/tracking`：浏览器发送了 Global Privacy Control 或 Do Not Track 时返回 `.denied`，否则返回 `.allowed`，不会弹出提示。
 - `platform/pay`：浏览器支持 Apple Pay 时（Safari）通过 Payment Request API 使用它，商户验证由应用的服务器完成（`onValidateMerchant`），网站的域名需要在 Apple 注册；其他浏览器通过 Google 的 Web API（从 pay.google.com 加载的 `pay.js`）使用 Google Pay；两者都使用各自的官方按钮。支付面板只在点击时显示。
 - `device.haptic` 使用 `navigator.vibrate`，前提是浏览器支持（Android 上的 Chrome）。
-- 以下功能在 Web 上不可用，调用时会抛出说明原因的错误（或返回包自己的 `notAvailable`）：`platform/review`、`platform/integrity`、`platform/agerange`、`platform/appleauth`、`platform/icloud`、`platform/periodic`、`platform/widget`、`platform/liveactivity`、`platform/photos`（返回 `.denied`，可以用 `device.pickMedia` 选择照片和视频）、读取通讯录和日历、`platform/transcribe` 的 `file`，以及 `platform/screen` 的 `preventCapture` 和 `screenshots()`。
+- 以下功能在 Web 上不可用，调用时会抛出说明原因的错误（或返回包自己的 `notAvailable`）：`platform/review`、`platform/integrity`、`platform/agerange`、`platform/appleauth`、`platform/icloud`、`platform/periodic`、`platform/widget`、`platform/liveactivity`、`platform/photos`（返回 `.denied`，可以用 `device.pickMedia` 选择照片和视频）、读写通讯录和日历（抛出“not allowed”；它们的 `changes` 不会给出任何变化）、`platform/transcribe` 的 `file`，以及 `platform/screen` 的 `preventCapture` 和 `screenshots()`。
 
 ## 通知与 Web Push
 

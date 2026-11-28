@@ -1,7 +1,9 @@
 // platform/contacts on a Mac, with the Contacts framework as on iOS:
 // "request" answers u8 access (not asked, denied, limited, full), "list"
 // (JSON: name, limit) and "pick" contacts as iOS's JSON, "add" (a
-// contact's JSON) u8 saved. macOS has no new-contact screen: "add" asks
+// contact's JSON) u8 saved; the methods that read and write without a
+// form, and "nextChange", are ContactsStore.swift's (iOS's too). macOS
+// has no new-contact screen: "add" asks
 // with an alert over the window (the contact's name, phones and emails)
 // and saves it on Add. "pick" is the system's CNContactPicker, a popover
 // from the top of the window. macOS asks for access once, with the app's
@@ -61,45 +63,14 @@ import ContactsUI
     // MARK: Contacts as JSON
 
     /// The keys a contact is fetched with.
-    nonisolated static var keys: [CNKeyDescriptor] {
-        [CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
-         CNContactGivenNameKey as CNKeyDescriptor, CNContactFamilyNameKey as CNKeyDescriptor,
-         CNContactOrganizationNameKey as CNKeyDescriptor, CNContactJobTitleKey as CNKeyDescriptor,
-         CNContactPhoneNumbersKey as CNKeyDescriptor, CNContactEmailAddressesKey as CNKeyDescriptor,
-         CNContactBirthdayKey as CNKeyDescriptor]
-    }
+    nonisolated static var keys: [CNKeyDescriptor] { AsukaContactKit.keys(note: AsukaContactKit.notes == true) }
 
-    /// A contact as iOS's JSON (the keys it doesn't have empty).
-    nonisolated static func json(_ c: CNContact) -> [String: Any] {
-        func has(_ k: String) -> Bool { c.isKeyAvailable(k) }
-        func label(_ l: String?) -> String { l.map { CNLabeledValue<NSString>.localizedString(forLabel: $0) } ?? "" }
-        var birthday = ""
-        if has(CNContactBirthdayKey), let b = c.birthday {
-            birthday = Self.birthday(b.year, b.month, b.day)
-        }
-        return [
-            "id": c.identifier,
-            "name": CNContactFormatter.string(from: c, style: .fullName) ?? "",
-            "givenName": has(CNContactGivenNameKey) ? c.givenName : "",
-            "familyName": has(CNContactFamilyNameKey) ? c.familyName : "",
-            "organization": has(CNContactOrganizationNameKey) ? c.organizationName : "",
-            "jobTitle": has(CNContactJobTitleKey) ? c.jobTitle : "",
-            "phones": has(CNContactPhoneNumbersKey) ? c.phoneNumbers.map { ["label": label($0.label), "value": $0.value.stringValue] } : [],
-            "emails": has(CNContactEmailAddressesKey) ? c.emailAddresses.map { ["label": label($0.label), "value": $0.value as String] } : [],
-            "birthday": birthday,
-            "note": "", // the note needs an entitlement Apple grants on request
-        ]
-    }
+    /// A contact as the wire's JSON (the keys it doesn't have empty).
+    nonisolated static func json(_ c: CNContact) -> [String: Any] { AsukaContactKit.json(c) }
 
-    /// A birthday as iOS's JSON has it: YYYY-MM-DD, or --MM-DD without a
+    /// A birthday as the wire has it: YYYY-MM-DD, or --MM-DD without a
     /// year; "" without a month or day.
-    nonisolated static func birthday(_ year: Int?, _ month: Int?, _ day: Int?) -> String {
-        let undefined = NSDateComponentUndefined
-        guard let month, let day, month != undefined, day != undefined, month > 0, day > 0 else { return "" }
-        var y = "-"
-        if let year, year != undefined, year > 0 { y = String(format: "%04d", year) }
-        return y + String(format: "-%02d-%02d", month, day)
-    }
+    nonisolated static func birthday(_ year: Int?, _ month: Int?, _ day: Int?) -> String { AsukaContactKit.birthday(year, month, day) }
 
     // MARK: Adding
 
@@ -108,9 +79,12 @@ import ContactsUI
         var name = "", givenName = "", familyName = "", organization = "", jobTitle = "", birthday = ""
         var phones: [(label: String, value: String)] = []
         var emails: [(label: String, value: String)] = []
+        /// The JSON's other fields (addresses, middle name, nickname, note).
+        var rest: [String: Any] = [:]
 
         init() {}
         init(_ o: [String: Any]) {
+            rest = o
             func s(_ k: String) -> String { o[k] as? String ?? "" }
             func items(_ k: String) -> [(label: String, value: String)] {
                 (o[k] as? [[String: Any]] ?? []).map { ($0["label"] as? String ?? "", $0["value"] as? String ?? "") }
@@ -119,40 +93,23 @@ import ContactsUI
             organization = s("organization"); jobTitle = s("jobTitle"); birthday = s("birthday")
             phones = items("phones"); emails = items("emails")
         }
+
+        /// As the wire's JSON.
+        var json: [String: Any] {
+            var o = rest
+            for (k, v) in ["name": name, "givenName": givenName, "familyName": familyName, "organization": organization,
+                           "jobTitle": jobTitle, "birthday": birthday] { o[k] = v }
+            o["phones"] = phones.map { ["label": $0.label, "value": $0.value] }
+            o["emails"] = emails.map { ["label": $0.label, "value": $0.value] }
+            return o
+        }
     }
 
     /// Reads YYYY-MM-DD or --MM-DD.
-    nonisolated static func parseBirthday(_ s: String) -> (year: Int, month: Int, day: Int)? {
-        let p = s.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) ?? 0 }
-        var y = 0, m = 0, d = 0
-        switch p.count {
-        case 3: (y, m, d) = (p[0], p[1], p[2])
-        case 4: (m, d) = (p[2], p[3]) // --MM-DD
-        default: return nil
-        }
-        return m > 0 && d > 0 ? (y, m, d) : nil
-    }
+    nonisolated static func parseBirthday(_ s: String) -> (year: Int, month: Int, day: Int)? { AsukaContactKit.parseBirthday(s) }
 
     /// A new contact of "add"'s JSON.
-    nonisolated static func build(_ o: Args) -> CNMutableContact {
-        let c = CNMutableContact()
-        var given = o.givenName
-        if given.isEmpty && o.familyName.isEmpty { given = o.name }
-        c.givenName = given
-        c.familyName = o.familyName
-        c.organizationName = o.organization
-        c.jobTitle = o.jobTitle
-        c.phoneNumbers = o.phones.map { CNLabeledValue(label: $0.label.isEmpty ? CNLabelPhoneNumberMobile : $0.label, value: CNPhoneNumber(stringValue: $0.value)) }
-        c.emailAddresses = o.emails.map { CNLabeledValue(label: $0.label.isEmpty ? CNLabelHome : $0.label, value: $0.value as NSString) }
-        if let b = parseBirthday(o.birthday) {
-            var dc = DateComponents()
-            if b.year > 0 { dc.year = b.year }
-            dc.month = b.month
-            dc.day = b.day
-            c.birthday = dc
-        }
-        return c
-    }
+    nonisolated static func build(_ o: Args) -> CNMutableContact { AsukaContactKit.build(o.json) }
 
     /// The add alert's message and informative text: the name, then the
     /// organization, phones and emails, a line each.
@@ -212,35 +169,17 @@ import ContactsUI
 
     // MARK: The module
 
+    /// CNContactStoreDidChange, once someone waits for it with access.
+    private lazy var feed = AsukaContactKit.feed(access: { Self.access() })
+
     func methods() -> [String: AsukaModuleMethod] {
-        [
+        var m: [String: AsukaModuleMethod] = [
             "request": { [unowned self] _, reply in
                 if Self.status() != 0 {
                     reply(.success(Data([Self.access()])))
                     return
                 }
                 self.request { reply(.success(Data([Self.access()]))) }
-            },
-            "list": { [unowned self] args, reply in
-                guard Self.access() >= 2 else { reply(.failure(asukaNotAllowed)); return }
-                let o = AsukaModules2Kit.object(args) ?? [:]
-                let name = o["name"] as? String ?? "", limit = o["limit"] as? Int ?? 0
-                let store = self.store
-                AsukaModules2Kit.offMain(reply) {
-                    let req = CNContactFetchRequest(keysToFetch: Self.keys)
-                    req.sortOrder = .userDefault
-                    if !name.isEmpty { req.predicate = CNContact.predicateForContacts(matchingName: name) }
-                    var out: [[String: Any]] = []
-                    do {
-                        try store.enumerateContacts(with: req) { c, stop in
-                            out.append(Self.json(c))
-                            if limit > 0 && out.count >= limit { stop.pointee = true }
-                        }
-                    } catch {
-                        throw AsukaModules2Kit.error(error, "couldn't read the contacts")
-                    }
-                    return try JSONSerialization.data(withJSONObject: out)
-                }
             },
             "pick": { [unowned self] _, reply in
                 if let p = self.picking { // one at a time
@@ -268,5 +207,7 @@ import ContactsUI
                 }
             },
         ]
+        m.merge(AsukaContactKit.methods({ [unowned self] in self.store }, access: { Self.access() }, feed: feed)) { a, _ in a }
+        return m
     }
 }

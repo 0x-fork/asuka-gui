@@ -143,6 +143,8 @@ func TestServices(t *testing.T) {
 		"login: 100",
 		"dock: attention 4",
 		"contacts: 1 not allowed",
+		"personal: 12 not allowed",
+		"changes: stopped stopped",
 		"widget: not available: widgets are iOS's and Android's",
 	})
 }

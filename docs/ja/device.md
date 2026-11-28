@@ -40,8 +40,8 @@ Asuka のパッケージを使うと、ビューの外にあるデバイスの�
 | `platform/periodic` | WorkManager | `fetch` と `processing` バックグラウンドモード。タスクの識別子 |
 | `platform/sensors` | `ACTIVITY_RECOGNITION`（歩数計） | `NSMotionUsageDescription`（歩数計） |
 | `platform/speech` | 音声合成エンジンの可視性（`<queries>`） | |
-| `platform/contacts` | `READ_CONTACTS`（`list` 用） | `NSContactsUsageDescription` |
-| `platform/calendar` | `READ_CALENDAR`、`WRITE_CALENDAR`（`calendars`、`events` 用） | `NSCalendarsFullAccessUsageDescription`、`NSCalendarsWriteOnlyAccessUsageDescription`、`NSCalendarsUsageDescription` |
+| `platform/contacts` | `READ_CONTACTS`、`WRITE_CONTACTS`（`list`、`contact`、`create`、`update`、`delete`、`image`、`setImage`、`changes` 用） | `NSContactsUsageDescription` |
+| `platform/calendar` | `READ_CALENDAR`、`WRITE_CALENDAR`（`calendars`、`events`、`event`、`create`、`update`、`delete`、`createCalendar`、`deleteCalendar`、`changes` 用） | `NSCalendarsFullAccessUsageDescription`、`NSCalendarsWriteOnlyAccessUsageDescription`、`NSCalendarsUsageDescription` |
 | `platform/compose` | `mailto:` と `smsto:` を扱うアプリの可視性（`<queries>`） | `LSApplicationQueriesSchemes` に `mailto` |
 | `platform/nfc` | `NFC`。`uses-feature android.hardware.nfc`（必須ではない）。asuka.toml の `nfc` のフィルター（[NFC タグ](nfc.md)） | `NFCReaderUsageDescription`。Core NFC のエンタイトルメント。asuka.toml の `nfc` の AID と FeliCa のシステムコード |
 | `platform/bluetooth` | `BLUETOOTH_SCAN`（`neverForLocation`）、`BLUETOOTH_CONNECT`、`BLUETOOTH_ADVERTISE`。`backgroundScan` のためのバックグラウンドスキャンのレシーバー（[Bluetooth](bluetooth.md#ビルドが加えるもの) を参照） | `NSBluetoothAlwaysUsageDescription`。`bluetooth.background` のための `bluetooth-central`、`bluetooth-peripheral`（`backgroundScan` には `bluetooth-central`）と、iOS が復元するマネージャーを作る起動クラス |
@@ -73,7 +73,7 @@ macOS でも各パッケージは iOS と同じフレームワーク（AVFoundat
 | `platform/camera` | `take()`：ウィンドウの上にシートを出し、ライブプレビューと「写真を撮る」「キャンセル」を表示します（AppKit にはカメラ画面がないため）。`camera.View` の「背面」は内蔵カメラ（Mac には背面カメラがないため）か、接続されたカメラです。そこでコードを読み取るには macOS 13 が必要です。ズームはデジタルで、写真モードのときに最大 4× です（プレビューを拡大し、写真とフレームは中央を切り出します）。Mac には露出補正がありません。ライト、フラッシュ、指定した位置へのフォーカスは、カメラが対応している場合（連係カメラとして使う iPhone など）にだけ使えます |
 | `platform/record` | オーディオセッションはありません。ほかのアプリの音は鳴り続けます。`background` は何も変えません。Mac アプリはどのみち見えていなくても録音できます |
 | `platform/nowplaying` | iOS と同じく `MPNowPlayingInfoCenter` と `MPRemoteCommandCenter` を使います。コントロールセンターとメニューバーの「再生中」、キーボードのメディアキー、AirPods で操作できます。Mac ではオーディオセッションもバックグラウンドモードも不要です |
-| `platform/contacts`、`platform/calendar` | `add` はウィンドウ上のアラートで確認してから保存します（macOS には新規連絡先や新規イベントの画面がないため）。保存の前にアクセスの許可を求めます |
+| `platform/contacts`、`platform/calendar` | `add` はウィンドウ上のアラートで確認してから保存します（macOS には新規連絡先や新規イベントの画面がないため）。保存の前にアクセスの許可を求めます。それ以外は iOS と同じく Contacts フレームワークと EventKit を使います |
 | `platform/photos` | iOS と同じく PhotoKit で、写真と動画、アルバム、削除（システムの確認付き）、ライブラリの変更に対応します。Mac には限定アクセスのライブラリがないので、`manageLimited` は何もしません |
 | `platform/library` | 写真とビデオは「写真」アプリに保存されます。`.downloads` と `.music` は、ユーザーの `~/Downloads` と `~/Music` の中の指定したフォルダーに保存されます |
 | `platform/biometric` | Touch ID のプロンプト、またはユーザーのパスワード（`noPasscode` のときを除く） |
@@ -119,7 +119,7 @@ Windows では、各パッケージは Windows 自身のサービス（Media Fou
 | `platform/passkey` | Windows の WebAuthn（webauthn.dll。Windows 10 1903 以降、x64 と ARM64）です。Windows Hello のパスキー、セキュリティキー、スマートフォンのパスキー（Windows 11）が使えます。クライアントデータの origin は `https://` と `rp.id` です。ドメイン側にアプリ用のファイルは要りません |
 | `platform/webauth` | アプリのウィンドウの上に、WebView2 を入れたウィンドウを開きます（アプリの Web プロファイルを使います。`ephemeral` では使い捨てのプロファイル） |
 | `platform/js` | 一度も表示されない WebView2 |
-| `platform/contacts`、`platform/calendar` | Windows はパッケージ化されたアプリにしか連絡先とカレンダーを渡しません。`request` は `.denied` と答えます。`add` は vCard かイベントのファイルを、ユーザーの連絡先アプリやカレンダーアプリで開き、false を返します（保存されたかどうかを Windows は知らせないため） |
+| `platform/contacts`、`platform/calendar` | Windows はパッケージ化されたアプリにしか連絡先とカレンダーを渡しません。`request` は `.denied` と答え、読み書きは「not allowed」を投げ、`changes` は何も返しません。`add` は vCard かイベントのファイルを、ユーザーの連絡先アプリやカレンダーアプリで開き、false を返します（保存されたかどうかを Windows は知らせないため） |
 | `platform/photos` | ピクチャフォルダーの写真とビデオフォルダーの動画です（求める権限はありません）。スクリーンショットは Screenshots フォルダーのものです。アルバムはピクチャ内のフォルダーで（Camera Roll と Screenshots はシステムのものです。すでに使われているタイトルは「Title (2)」になります）、アルバムへの追加はそこへのコピーです。`favorite` は星 5 つの評価です。`delete` は、エクスプローラーと同じく確認せずにファイルをごみ箱に移します（ユーザーが削除の確認をオンにしている場合を除きます）。`changes` は、Windows が知らせる場合にファイルを示します（一度に多くのファイルが変わったときは示しません） |
 | `platform/library` | ユーザーのダウンロード、ビデオ、ミュージック、ピクチャフォルダーの、指定したフォルダーに保存されます |
 | `platform/vision` | Windows の OCR（OCR がインストールされている言語のみ。「設定」の「時刻と言語」）と顔検出を使います。コードは `platform/scan` と同じ方法で読み取ります |
@@ -171,7 +171,7 @@ Linux では、Asuka はポータルがあればポータルを通じて、ほ�
 | `platform/screen` | `lock`、`setBars`、`preventCapture`、`setBrightness` は何もしません。`screenshots()` は何も知らせません |
 | `platform/appicon` | `set` は `notAvailable` を投げます。ランチャーは desktop ファイルのアイコンを表示します |
 | `platform/sensors` | iio-sensor-proxy（2-in-1 PC、タブレット）を使います。照度センサーをルクス単位で、加速度センサーの向きを、上を向いている軸に沿った 1 g として、向きが変わるたびに伝えます。ほかのセンサーはないので、`available` は false で、ストリームと `steps` は `SensorError.notAvailable` を投げます |
-| `platform/contacts`、`platform/calendar` | Evolution Data Server のアドレス帳とカレンダー（GNOME Contacts、GNOME Calendar、オンラインアカウントのもの）を使います。アドレス帳やカレンダーがあれば、アクセスは `.allowed`（カレンダーは `.full`）です。`pick` は検索欄付きの連絡先のダイアログです。`add` は確認してから、既定のアドレス帳またはイベントのカレンダーに保存します。Evolution Data Server がない場合、連絡先のアクセスは `.denied`、カレンダーのアクセスは `.writeOnly` です。`add` は vCard か iCalendar のファイルをユーザーの連絡先アプリやカレンダーアプリで開いて false を返し、`contacts.pick` はエラーを投げます |
+| `platform/contacts`、`platform/calendar` | Evolution Data Server のアドレス帳とカレンダー（GNOME Contacts、GNOME Calendar、オンラインアカウントのもの）を使います。アドレス帳やカレンダーがあれば、アクセスは `.allowed`（カレンダーは `.full`）です。`pick` は検索欄付きの連絡先のダイアログです。`add` は確認してから、既定のアドレス帳またはイベントのカレンダーに保存します。`create`、`update`、`delete`、繰り返しイベントの span、アラームと出席者、`createCalendar`（このコンピューター上に Evolution 自身のカレンダーを作ります）と `deleteCalendar`（アカウントが削除を許すもの）、`changes`（各アドレス帳とカレンダーの Evolution のビュー）はスマートフォンと同じです。連絡先の写真は一つのサイズだけで保存されます。Evolution Data Server がない場合、連絡先のアクセスは `.denied`、カレンダーのアクセスは `.writeOnly` です。読み書きは「not allowed」を投げ、`changes` は何も返しません。`add` は vCard か iCalendar のファイルをユーザーの連絡先アプリやカレンダーアプリで開いて false を返し、`contacts.pick` はエラーを投げます |
 | `platform/photos` のライブラリ、`platform/appleauth`、`platform/widget`、`platform/liveactivity` | Linux にはありません。ライブラリのアクセスは `.denied` です。`appleauth.available()` は false で、そのボタンは何も表示しません。`liveactivity.start` は「liveactivity: not available」を投げます。`widget.set` は何もせず、`actions()` も何も渡しません。`platform/splash` には保持しておく起動画面がありません |
 | `platform/purchase` | ストアはありません。`available()` は false で、ほかの呼び出しは `PurchaseError.notAvailable` を投げます |
 | `platform/icloud` | iCloud はありません。「icloud: not available」になります |
@@ -207,7 +207,7 @@ Linux では、Asuka はポータルがあればポータルを通じて、ほ�
 | `platform/passkey` | WebAuthn の `navigator.credentials` で、シートはブラウザーのものです。`rp.id` はページのサイトか、その上位のドメインにします（`asuka.toml` の `passkeys` は要りません） |
 | `platform/webauth` | ポップアップを開き、アプリと同じオリジンのページに戻ってきたら完了です（カスタムスキームではページを開けないため） |
 | `platform/js` | 非表示の、サンドボックス化された frame |
-| `platform/contacts`、`platform/calendar` | `contacts.pick` はブラウザーに Contact Picker がある場合（Android の Chrome）に使えます。`add` は vCard か `.ics` ファイルをダウンロードします。Web では連絡先やカレンダーを読み取れません |
+| `platform/contacts`、`platform/calendar` | `contacts.pick` はブラウザーに Contact Picker がある場合（Android の Chrome）に使えます。`add` は vCard か `.ics` ファイルをダウンロードします。連絡先とカレンダーの読み書きは「not allowed」を投げ、`changes` は何も返しません |
 | `platform/screen` | `lock` はフルスクリーンかインストールしたアプリでのみ使えます。バーを隠すとフルスクリーンになります。`preventCapture`、`screenshots()`、`setBrightness` はありません |
 | `platform/appicon` | `set` はページ（タブ）のアイコンを変え、次に開いたときにも変えます。インストールした Web アプリはマニフェストのアイコンのままです |
 | `platform/background` | ページは開いているあいだ動き続けます。タスクを作っても何も変わらず、通知も出ません |
@@ -2898,9 +2898,45 @@ component Invite {
 
 - `contacts.pick()` は、システムの連絡先ピッカーを表示します。ユーザーが一件を選び、アプリにはその連絡先だけが見えます。権限は求めません（Android では、権限がなければ名前だけを取得できます）。ユーザーがキャンセルした場合は none を返します。
 - `contacts.add(contact)` は、内容を入力済みにしたシステムの新規連絡先画面を表示し、ユーザーがそこで保存します。保存したかどうかを返します。権限は求めません。
-- `contacts.request()` はアクセスの許可を求め（`.notAsked`、`.denied`、`.limited`、`.allowed`）、`contacts.list(name:, limit:)` はアドレス帳を読みます（名前で検索し、上限の件数まで）。各 `Contact` の名前、`organization` と `jobTitle`、ラベル付きの `phones` と `emails`、`birthday`、`note` を読めます。iOS 18 の限定アクセスでは、ユーザーが選んだ連絡先だけが返ります。アクセスが許可されていなければ、`list` は「contacts: not allowed」を投げます。
+- `contacts.request()` はアクセスの許可を求め（`.notAsked`、`.denied`、`.limited`、`.allowed`）、`contacts.list(name:, limit:)` はアドレス帳を読みます（名前で検索し、上限の件数まで）。iOS 18 の限定アクセスでは、ユーザーが選んだ連絡先だけが返ります。アクセスが許可されていなければ、以下の呼び出しは「contacts: not allowed」を投げます。
+- `Contact` には、プラットフォームが表示する名前 `name`、`givenName`、`middleName`、`familyName`、`nickname`、`organization`、`jobTitle` があります。`phones` と `emails` は `Item`（"mobile"、"work" のような `label` と `value`）、`addresses` は `Address`（`label`、`street`、`city`、`region`、`postalCode`、`country`）です。`birthday` は "yyyy-MM-dd"（年がなければ "--MM-dd"）で、ほかに `note` と `hasImage` があります。
+- アクセスが許可されていれば、`contacts.contact(id)` で ID から一件を読めます（削除済みなら none）。`create(contact)` はフォームを出さずに既定のアカウントへ新しい連絡先を保存し、その ID を返します。`update(contact)` は、その `Contact` の内容を同じ ID の連絡先に保存します（名前、組織、役職、電話番号、メールアドレス、住所、誕生日、メモ。書かれていない項目は消えます）。`delete(id)` はその連絡先を削除します。連絡先がもう存在しなければ「contacts: no such contact」を投げます。
+- `contacts.image(id, thumbnail:)` は連絡先の写真をアプリのキャッシュのファイルに書き出し、そのパスを返します（写真がなければ ""）。`setImage(id, path)` は画像ファイルから写真を設定します（"" を渡すと写真を外します）。
+- `contacts.changes()` はストリームで、アドレス帳が変わるたびに `Change` を返します。このアプリでの変更でも、ほかのアプリでの変更でも、アカウントの同期によるものでも同じです。何が変わったかはプラットフォームが教えないので、読み直してください。
 
-Mac では Contacts フレームワークを使います。`pick` はシステムのピッカーで、ウィンドウの上端からポップオーバーで表示されます。`add` はウィンドウの上のアラートで確認してから保存します（macOS には新規連絡先画面がないためです）。Linux では、[Linux の場合](#linux-の場合)で説明しているとおり、Evolution Data Server のアドレス帳を読み書きします。Windows はパッケージ化されたアプリにしか連絡先を渡さないので、`request` は `.denied` を返し、`pick` はエラーを投げ、`add` は vCard をユーザーの連絡先アプリで開きます。ブラウザーでは、Contact Picker がある環境（Android の Chrome）なら一件を選べ、`add` は vCard をダウンロードします。
+```asuka check
+import platform/contacts
+
+component Colleague(id: string) {
+  state who = ""
+
+  Column {
+    Text(who)
+    Button("Promote") {
+      on press {
+        if var c = try await contacts.contact(id) {
+          c.jobTitle = "Lead engineer"
+          c.emails = c.emails + [contacts.Item(label: "work", value: "ada@example.com")]
+          try await contacts.update(c)
+        }
+      }
+    }
+  }
+
+  task {
+    who = (try? await contacts.contact(id))?.name ?? ""
+    for await _ in contacts.changes() {
+      who = (try? await contacts.contact(id))?.name ?? "(deleted)"
+    }
+  }
+}
+
+app { Colleague(id: "") }
+```
+
+iOS と Mac で連絡先の `note` を読み書きするには、Apple の専用のエンタイトルメント（`com.apple.developer.contacts.notes`。Apple に申請して付与されます）が必要です。これがなければ `note` は "" と読め、書き込まれもしません。Android では連絡先の ID は lookup key で、Android がほかの連絡先と統合したあとでも同じ連絡先を見つけられます。`update` は、アプリが変更できる最初の raw contact に内容を書きます。写真は Android でも iOS や Mac と同じく二つのサイズ（`thumbnail`）で保存され、Linux では一つだけです。
+
+Mac では Contacts フレームワークを使います。`pick` はシステムのピッカーで、ウィンドウの上端からポップオーバーで表示されます。`add` はウィンドウの上のアラートで確認してから保存します（macOS には新規連絡先画面がないためです）。Linux では、[Linux の場合](#linux-の場合)で説明しているとおり、Evolution Data Server のアドレス帳を読み書きします。Windows はパッケージ化されたアプリにしか連絡先を渡さないので、`request` は `.denied` を返し、`pick` はエラーを投げ、連絡先の読み書きは「contacts: not allowed」を投げ、`changes` は何も返さず、`add` は vCard をユーザーの連絡先アプリで開きます。ブラウザーでは、Contact Picker がある環境（Android の Chrome）なら一件を選べ、`add` は vCard をダウンロードします。それ以外は Windows と同じです。
 
 ## カレンダー：platform/calendar
 
@@ -2917,8 +2953,46 @@ async fn addDemo() throws -> bool {
 - `calendar.add(event)` は、内容を入力済みにしたシステムのイベントエディターを表示し、ユーザーがそこでイベントを保存します。保存したかどうかを返します。権限は求めません（iOS 17 以降）。iOS は保存されたかどうかを伝えますが、Android のカレンダーアプリは伝えません。
 - `calendar.request()` はアクセスの許可を求めます（`.notAsked`、`.denied`、`.writeOnly`、`.full`）。`.full` なら、`calendar.calendars()` でカレンダーの一覧を、`calendar.events(from:, to:, calendars:)` で二つの時刻のあいだのイベントを取得できます。繰り返しイベントは、発生ごとに一件ずつ返ります。`.full` でなければ、これらは「calendar: not allowed」を投げます。
 - イベントの `start` と `end` は `time.Time` です。終日イベントでは日付を表し、それぞれ初日の UTC の午前 0 時と、最終日の翌日の UTC の午前 0 時です。
+- フルアクセスがあれば、`calendar.event(id)` で ID から一件を読めます（繰り返しイベントなら最初の発生、削除済みなら none）。`create(event)` はフォームを出さずに `calendarId` のカレンダー（空なら既定のカレンダー）へ新しいイベントを保存し、その ID を返します（iOS 17 の書き込みのみのアクセスでも使えます）。`update(event, span:)` はタイトル、時刻、場所、メモ、リンク、繰り返しのルール、アラームを保存し、`delete(event, span:)` はイベントを削除します。イベントがもう存在しなければ「calendar: no such event」を投げます。
+- イベントの `recurrence` は、RFC 5545 の RRULE と同じ意味で繰り返し方を表します。`frequency`（`.daily`、`.weekly`、`.monthly`、`.yearly`）、`interval`（2 週ごとなど）、曜日（`days`：`Day(weekday: .monday)`、あるいは月の最終金曜日を表す `Day(weekday: .friday, nth: -1)`）、月の中の日（`monthDays`）と月（`months`）、そして終わり方（`count` 回の発生のあと、または `until` まで）です。`events` が返す各発生には、そのシリーズのルールと `occurrence`（シリーズ上での本来の開始時刻）が付いています。
+- `span` は、繰り返しイベントの変更や削除がどの発生に及ぶかを決めます。`.this` はそのイベントの発生だけです（それだけを移動・変更します）。`.future` はその発生と以降のすべてです（変更すると、そのイベントの繰り返しのルールを持つ別のシリーズになります）。`.all` はシリーズ全体です（変更すると、その発生が本来の時刻から動いた分だけシリーズ全体が動きます）。
+- `alarms` は、それぞれのリマインダーが開始の何分前に鳴るかです（`0s` は開始時刻）。`attendees` は招待された人で、`role`、`response`、そしてユーザー本人かどうか（`me`）を持ちます。これは読み取り専用で、招待状はカレンダーのアカウントが送ります。
+- `calendar.createCalendar(title, color:)` はアプリ専用のカレンダーを作ってそれを返し、`deleteCalendar(id)` はカレンダーとそのイベントを削除します。削除できるのは、そのアカウントがアプリに削除を許している場合です。
+- `calendar.changes()` はストリームで、イベントやカレンダーが変わるたびに `Change` を返します。このアプリでの変更でも、ほかのアプリでの変更でも、アカウントの同期によるものでも同じです。何が変わったかはプラットフォームが教えないので、読み直してください。
 
-Mac では EventKit を使います。`add` はウィンドウの上のアラートで確認してから保存します（macOS にはアプリ用のイベントエディターがないためです）。Linux では Evolution Data Server のカレンダーを読み書きします。Windows はパッケージ化されたアプリにしかカレンダーを渡さないので、`request` は `.denied` を返し、`add` は iCalendar ファイルをユーザーのカレンダーアプリで開きます（Windows は保存されたかどうかを伝えないので、false を返します）。ブラウザーはカレンダーを読めず、`add` は `.ics` ファイルをダウンロードします。
+```asuka check
+import platform/calendar
+import std/time
+
+/// 月曜と水曜の週次スタンドアップを 10 回、開始 10 分前のリマインダー付きで作り、
+/// 次の回を 1 時間ずらしてから、その回以降でシリーズを打ち切ります。
+async fn plan() throws {
+  if try await calendar.request() != .full {
+    return
+  }
+  let start = time.date(2026, 12, 7, hour: 9)
+  let id = try await calendar.create(calendar.Event(
+    title: "Standup", start: start, end: start + 15min,
+    recurrence: calendar.Recurrence(frequency: .weekly, days: [calendar.Day(weekday: .monday), calendar.Day(weekday: .wednesday)], count: 10),
+    alarms: [10min],
+  ))
+  let week = try await calendar.events(from: start, to: start + 7 * 24h)
+  if var next = week.find(e => e.id == id && e.start.isAfter(start)) {
+    next.start = next.start + 1h
+    next.end = next.end + 1h
+    try await calendar.update(next, span: .this)
+    try await calendar.delete(next, span: .future)
+  }
+}
+
+app {
+  Button("Plan") { on press { try await plan() } }
+}
+```
+
+iOS と Mac では EventKit を使います。EventKit では、曜日を指定できるのは毎週・毎月・毎年のルールだけ、月の中の日を指定できるのは毎月・毎年のルールだけ、月を指定できるのは毎年のルールだけです。`createCalendar` は新しいイベントの既定のアカウント（iCloud、またはこのデバイス）にカレンダーを作り、`deleteCalendar` はアカウントが削除を許すカレンダーだけを削除します。Android の Calendar Provider では、アプリのカレンダーはデバイス上のローカルアカウントに置かれ、`deleteCalendar` が対象にするのはそれらです（アカウント自身のカレンダーはそのアカウントが管理します）。アラームは、EventKit のアラーム、Android のリマインダー、Evolution の通知になります。
+
+Mac では、`add` はウィンドウの上のアラートで確認してから保存します（macOS にはアプリ用のイベントエディターがないためです）。Linux では Evolution Data Server のカレンダーを読み書きし、`createCalendar` は Evolution 自身のローカルカレンダーを作ります。Windows はパッケージ化されたアプリにしかカレンダーを渡さないので、`request` は `.denied` を返し、カレンダーの読み書きは「calendar: not allowed」を投げ、`changes` は何も返しません。`add` は iCalendar ファイル（繰り返しのルールとアラームを含む）をユーザーのカレンダーアプリで開き、false を返します（Windows は保存されたかどうかを伝えないためです）。ブラウザーも Windows と同じで、その `add` は `.ics` ファイルをダウンロードします。
 
 ## ホーム画面ウィジェット：platform/widget
 

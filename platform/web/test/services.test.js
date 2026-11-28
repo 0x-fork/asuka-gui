@@ -12,6 +12,33 @@ test("contacts.add's vCard and calendar.add's iCalendar", () => {
   assert.match(ics, /UID:x@asuka\r\nDTSTAMP:20260101T000000Z/);
 });
 
+test("the vCard's middle name, nickname and addresses; the event's rule and alarms", () => {
+  const v = vCard({ givenName: "Ada", middleName: "King", familyName: "Lovelace", nickname: "Countess",
+    addresses: [{ label: "home", street: "12 St James's Sq", city: "London", region: "", postalCode: "SW1Y", country: "UK" }] });
+  assert.match(v, /\r\nN:Lovelace;Ada;King;;\r\nFN:Ada Lovelace\r\nNICKNAME:Countess\r\n/);
+  assert.match(v, /\r\nADR;TYPE=HOME:;;12 St James's Sq;London;;SW1Y;UK\r\n/);
+  const ics = iCalendar({ title: "Standup", startMs: Date.UTC(2026, 0, 5, 9), endMs: Date.UTC(2026, 0, 5, 9, 15), rrule: "FREQ=WEEKLY;BYDAY=MO,WE", alarms: [10, 0] }, "s@asuka", 0);
+  assert.match(ics, /\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Standup\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\n/);
+  assert.match(ics, /TRIGGER:-PT0M\r\nEND:VALARM\r\nEND:VEVENT/);
+});
+
+test("contacts' and calendars' reading and writing: not allowed; their changes wait till stop", async () => {
+  const m = modules();
+  const enc = (s) => new TextEncoder().encode(s);
+  for (const k of ["list", "contact", "create", "update", "delete", "image", "setImage"]) assert.throws(() => m.contacts[k](enc("{}")), { message: "not allowed" }, k);
+  for (const k of ["calendars", "events", "event", "create", "update", "delete", "createCalendar", "deleteCalendar"]) assert.throws(() => m.calendar[k](enc("{}")), { message: "not allowed" }, k);
+  for (const mod of [m.contacts, m.calendar]) {
+    const next = mod.nextChange();
+    let settled = false;
+    next.catch(() => {}).finally(() => { settled = true; });
+    mod.stop(enc("somethingElse"));
+    await Promise.resolve();
+    assert.equal(settled, false);
+    mod.stop(enc("nextChange"));
+    await assert.rejects(next, { message: "stopped" });
+  }
+});
+
 test("what the web hasn't, and background's tasks", async () => {
   const m = modules();
   assert.equal(m.photoLibrary.current(), "denied");

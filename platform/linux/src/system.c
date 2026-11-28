@@ -548,30 +548,38 @@ static const dsk_json *jget(const dsk_json *j, const char *k) {
 	return NULL;
 }
 
-// lx_vcard appends a contact (platform/contacts' JSON) as a vCard (3.0).
-void lx_vcard(ak_buf *b, const dsk_json *c) {
-	const char *given = jstr(c, "givenName"), *family = jstr(c, "familyName"), *name = jstr(c, "name");
-	char *full = *name ? g_strdup(name) : g_strstrip(g_strdup_printf("%s %s", given, family));
-	if (!*given && !*family) given = name;
-	ak_buf_printf(b, "BEGIN:VCARD\r\nVERSION:3.0\r\nN:");
+// v_line appends a property whose value is text, if it has some.
+static void v_line(ak_buf *b, const char *name, const char *v) {
+	if (!*v) return;
+	ak_buf_printf(b, "%s:", name);
+	lx_v_escape(b, v);
+	ak_buf_printf(b, "\r\n");
+}
+
+// lx_vcard_props appends a contact's properties (platform/contacts' JSON)
+// as vCard 3.0's: N, FN, NICKNAME, ORG, TITLE, TEL, EMAIL, ADR, BDAY and
+// NOTE, what update replaces.
+void lx_vcard_props(ak_buf *b, const dsk_json *c) {
+	const char *given = jstr(c, "givenName"), *middle = jstr(c, "middleName"), *family = jstr(c, "familyName"), *name = jstr(c, "name");
+	char *full = g_strstrip(g_strdup_printf("%s%s%s%s%s", given, *middle ? " " : "", middle, *family ? " " : "", family));
+	if (!*full) {
+		g_free(full);
+		full = g_strdup(*name ? name : *jstr(c, "nickname") ? jstr(c, "nickname") : jstr(c, "organization"));
+	}
+	if (!*given && !*family && !*middle) given = name;
+	ak_buf_printf(b, "N:");
 	lx_v_escape(b, family);
 	ak_buf_u8(b, ';');
 	lx_v_escape(b, given);
-	ak_buf_printf(b, ";;;\r\nFN:");
+	ak_buf_u8(b, ';');
+	lx_v_escape(b, middle);
+	ak_buf_printf(b, ";;\r\nFN:");
 	lx_v_escape(b, full);
 	ak_buf_printf(b, "\r\n");
 	g_free(full);
-	const char *org = jstr(c, "organization"), *job = jstr(c, "jobTitle"), *bday = jstr(c, "birthday"), *note = jstr(c, "note");
-	if (*org) {
-		ak_buf_printf(b, "ORG:");
-		lx_v_escape(b, org);
-		ak_buf_printf(b, "\r\n");
-	}
-	if (*job) {
-		ak_buf_printf(b, "TITLE:");
-		lx_v_escape(b, job);
-		ak_buf_printf(b, "\r\n");
-	}
+	v_line(b, "NICKNAME", jstr(c, "nickname"));
+	v_line(b, "ORG", jstr(c, "organization"));
+	v_line(b, "TITLE", jstr(c, "jobTitle"));
 	static const char *const kinds[][2] = {{"phones", "TEL"}, {"emails", "EMAIL"}};
 	for (int k = 0; k < 2; k++) {
 		const dsk_json *l = jget(c, kinds[k][0]);
@@ -581,61 +589,107 @@ void lx_vcard(ak_buf *b, const dsk_json *c) {
 			ak_buf_printf(b, "\r\n");
 		}
 	}
-	if (*bday) ak_buf_printf(b, "BDAY:%s\r\n", bday);
-	if (*note) {
-		ak_buf_printf(b, "NOTE:");
-		lx_v_escape(b, note);
+	// ADR: the post office box, the extended address, then the street,
+	// city, region, postal code and country.
+	const dsk_json *adrs = jget(c, "addresses");
+	for (size_t i = 0; adrs && adrs->type == DSK_JARR && i < adrs->n; i++) {
+		const dsk_json *a = &adrs->kids[i];
+		const char *label = jstr(a, "label");
+		ak_buf_printf(b, "ADR%s:;;", !g_ascii_strcasecmp(label, "home") ? ";TYPE=HOME" : !g_ascii_strcasecmp(label, "work") ? ";TYPE=WORK" : "");
+		static const char *const parts[] = {"street", "city", "region", "postalCode", "country"};
+		for (size_t k = 0; k < AK_LEN(parts); k++) {
+			if (k) ak_buf_u8(b, ';');
+			lx_v_escape(b, jstr(a, parts[k]));
+		}
 		ak_buf_printf(b, "\r\n");
 	}
+	const char *bday = jstr(c, "birthday");
+	if (*bday) ak_buf_printf(b, "BDAY:%s\r\n", bday);
+	v_line(b, "NOTE", jstr(c, "note"));
+}
+
+// lx_vcard appends a contact (platform/contacts' JSON) as a vCard (3.0).
+void lx_vcard(ak_buf *b, const dsk_json *c) {
+	ak_buf_printf(b, "BEGIN:VCARD\r\nVERSION:3.0\r\n");
+	lx_vcard_props(b, c);
 	ak_buf_printf(b, "END:VCARD\r\n");
 }
 
-// lx_vevent appends an event as an iCalendar VEVENT: times in UTC, an
-// all-day one's days (UTC on the wire) dates, its end the day after the
-// last.
-void lx_vevent(ak_buf *b, const char *uid, const dsk_json *e) {
-	time_t now = time(NULL), start = (time_t)(dsk_json_num(e, "startMs", 0) / 1000), end = (time_t)(dsk_json_num(e, "endMs", 0) / 1000);
-	struct tm tn, ts, te;
-	gmtime_r(&now, &tn);
-	gmtime_r(&start, &ts);
-	gmtime_r(&end, &te);
-	char sn[32], ss[32], se[32];
-	strftime(sn, sizeof sn, "%Y%m%dT%H%M%SZ", &tn);
+// v_time appends a VEVENT's time property: an all-day one's date (its
+// UTC day), a time in tzid's zone (the device's: its wall clock) or UTC.
+static void v_time(ak_buf *b, const char *name, int64_t ms, bool all_day, const char *tzid) {
+	time_t t = (time_t)(ms / 1000);
+	struct tm tm;
+	char s[32];
+	if (all_day) {
+		gmtime_r(&t, &tm);
+		strftime(s, sizeof s, "%Y%m%d", &tm);
+		ak_buf_printf(b, "%s;VALUE=DATE:%s\r\n", name, s);
+	} else if (tzid && *tzid) {
+		localtime_r(&t, &tm);
+		strftime(s, sizeof s, "%Y%m%dT%H%M%S", &tm);
+		ak_buf_printf(b, "%s;TZID=%s:%s\r\n", name, tzid, s);
+	} else {
+		gmtime_r(&t, &tm);
+		strftime(s, sizeof s, "%Y%m%dT%H%M%SZ", &tm);
+		ak_buf_printf(b, "%s:%s\r\n", name, s);
+	}
+}
+
+// lx_vevent_props appends an event's properties (platform/calendar's
+// JSON) as a VEVENT's, from start to end (ms): its times (all-day: dates,
+// the end the day after the last; tzid NULL: UTC, else the device's zone,
+// so a repeating event keeps its wall clock), SUMMARY, LOCATION,
+// DESCRIPTION, URL, its RRULE if rule, and a VALARM for each alarm
+// (minutes before the start).
+void lx_vevent_props(ak_buf *b, const dsk_json *e, int64_t start, int64_t end, const char *tzid, bool rule) {
 	bool all_day = dsk_json_bool(e, "allDay", false);
-	strftime(ss, sizeof ss, all_day ? "%Y%m%d" : "%Y%m%dT%H%M%SZ", &ts);
-	strftime(se, sizeof se, all_day ? "%Y%m%d" : "%Y%m%dT%H%M%SZ", &te);
-	ak_buf_printf(b, "BEGIN:VEVENT\r\nUID:%s\r\nDTSTAMP:%s\r\n", uid, sn);
-	if (all_day)
-		ak_buf_printf(b, "DTSTART;VALUE=DATE:%s\r\nDTEND;VALUE=DATE:%s\r\n", ss, se);
-	else
-		ak_buf_printf(b, "DTSTART:%s\r\nDTEND:%s\r\n", ss, se);
+	v_time(b, "DTSTART", start, all_day, tzid);
+	v_time(b, "DTEND", end, all_day, tzid);
+	const char *title = jstr(e, "title");
 	ak_buf_printf(b, "SUMMARY:");
-	lx_v_escape(b, jstr(e, "title"));
+	lx_v_escape(b, title);
 	ak_buf_printf(b, "\r\n");
-	const char *loc = jstr(e, "location"), *notes = jstr(e, "notes"), *url = jstr(e, "url");
-	if (*loc) {
-		ak_buf_printf(b, "LOCATION:");
-		lx_v_escape(b, loc);
-		ak_buf_printf(b, "\r\n");
-	}
-	if (*notes) {
-		ak_buf_printf(b, "DESCRIPTION:");
-		lx_v_escape(b, notes);
-		ak_buf_printf(b, "\r\n");
-	}
+	v_line(b, "LOCATION", jstr(e, "location"));
+	v_line(b, "DESCRIPTION", jstr(e, "notes"));
+	const char *url = jstr(e, "url"), *rrule = jstr(e, "rrule");
 	if (*url) ak_buf_printf(b, "URL:%s\r\n", url);
+	if (rule && *rrule) ak_buf_printf(b, "RRULE:%s\r\n", rrule);
+	const dsk_json *alarms = jget(e, "alarms");
+	for (size_t i = 0; alarms && alarms->type == DSK_JARR && i < alarms->n; i++) {
+		if (alarms->kids[i].type != DSK_JNUM) continue;
+		long long m = (long long)alarms->kids[i].num;
+		ak_buf_printf(b, "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:");
+		lx_v_escape(b, title);
+		ak_buf_printf(b, "\r\nTRIGGER:%sPT%lldM\r\nEND:VALARM\r\n", m >= 0 ? "-" : "", m >= 0 ? m : -m);
+	}
+}
+
+// lx_vevent appends an event as an iCalendar VEVENT (tzid: as
+// lx_vevent_props has it).
+void lx_vevent(ak_buf *b, const char *uid, const dsk_json *e, const char *tzid) {
+	time_t now = time(NULL);
+	struct tm tn;
+	gmtime_r(&now, &tn);
+	char sn[32];
+	strftime(sn, sizeof sn, "%Y%m%dT%H%M%SZ", &tn);
+	ak_buf_printf(b, "BEGIN:VEVENT\r\nUID:%s\r\nDTSTAMP:%s\r\n", uid, sn);
+	lx_vevent_props(b, e, (int64_t)dsk_json_num(e, "startMs", 0), (int64_t)dsk_json_num(e, "endMs", 0), tzid, true);
 	ak_buf_printf(b, "END:VEVENT\r\n");
 }
 
 // ---- Contacts and calendars without EDS ----
 //
-// No address book, no contact picker: access is granted but listing fails
-// "not allowed", picking "not available". Adding a contact opens it, as a
-// vCard, in the user's contacts app (GNOME Contacts imports it), which
-// says nothing back. Calendars: an app may add events but not read them,
-// as iOS's write-only access ("request" answers write only, reading fails
-// "not allowed"); adding opens it as an iCalendar file in the user's
-// calendar app.
+// No address book, no contact picker: access is denied, listing, reading
+// and writing contacts (contact, create, update, delete, image, setImage:
+// lx_contacts_list's answer) fail "not allowed", picking "not available".
+// Adding a contact opens it, as a vCard, in the user's contacts app (GNOME
+// Contacts imports it), which says nothing back. Calendars: an app may add
+// events but not read them, as iOS's write-only access ("request" answers
+// write only; reading and writing them, event, create, update, delete,
+// createCalendar, deleteCalendar, fail "not allowed"); adding opens it as
+// an iCalendar file in the user's calendar app. Nothing changes for the
+// app to hear: eds.c's nextChange waits till stop.
 
 void lx_contacts_request(ak_span args, reply *r) {
 	(void)args;
@@ -685,7 +739,7 @@ void lx_calendar_add(ak_span args, reply *r) {
 	snprintf(uid, sizeof uid, "%s@asuka", name);
 	ak_buf b = {0};
 	ak_buf_printf(&b, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Asuka//EN\r\n");
-	lx_vevent(&b, uid, e);
+	lx_vevent(&b, uid, e, NULL);
 	ak_buf_printf(&b, "END:VCALENDAR\r\n");
 	lx_open_document(".ics", lx_buf_cstr(&b), r);
 	ak_buf_free(&b);

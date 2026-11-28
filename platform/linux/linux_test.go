@@ -483,15 +483,21 @@ func TestServices(t *testing.T) {
 	d := script(t, dir, exe, "wait:5s", "snap:done")
 	dump := d["done"]
 	t.Logf("%s", dump)
-	shows(t, dump, "the services", []string{
+	want := []string{
 		"toast: enabled:1 shown:1 Hello after:0",
 		"hotkey: registered",
 		"recent: true []",
 		"login: 100",
 		"dock: attention 4",
-		"contacts: 1 not allowed",
+		"changes: stopped stopped",
 		"widget: not available: widgets are iOS's and Android's",
-	})
+	}
+	// Without Evolution Data Server, contacts and calendars can't be read
+	// or written (with it, TestEDS reads and writes them).
+	if !hasEDS() {
+		want = append(want, "contacts: 1 not allowed", "personal: 12 not allowed")
+	}
+	shows(t, dump, "the services", want)
 	notified := false
 	for _, l := range logLines(t, log) {
 		notified = notified || strings.Contains(l, "notify ") && strings.Contains(l, "Hello From the test")

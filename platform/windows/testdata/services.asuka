@@ -1,7 +1,8 @@
 // More of the host's modules (modules_test.go's TestServices): a toast
 // shown and found in the notification center, a global hot key, recent
 // documents, start at login, the taskbar's progress and badge, and what
-// Windows hasn't (contacts' access, widgets).
+// Windows hasn't (contacts' and calendars' access, their reading and
+// writing, their changes; widgets).
 import std/json
 import platform/host
 
@@ -20,6 +21,37 @@ struct Shown {
 
 fn text(b: bytes) -> string = b.string()
 
+// The personal data's reading and writing: each method's error, the
+// same ones counted; and nextChange, which waits till stop fails it.
+async fn personalCalls() -> string {
+  let calls = [["contacts", "contact"], ["contacts", "create"], ["contacts", "update"], ["contacts", "delete"], ["contacts", "image"], ["contacts", "setImage"],
+    ["calendar", "event"], ["calendar", "create"], ["calendar", "update"], ["calendar", "delete"], ["calendar", "createCalendar"], ["calendar", "deleteCalendar"]]
+  var errs: [string] = []
+  for c in calls {
+    do {
+      let _ = try await host.call(c[0], c[1], "\{}".bytes())
+      errs.push("ok")
+    } catch e {
+      errs.push(e.message)
+    }
+  }
+  return errs.unique().map(m => "{errs.count(where: x => x == m)} {m}").joined(", ")
+}
+
+async fn waitChange(module: string) -> string {
+  do {
+    let _ = try await host.call(module, "nextChange", bytes())
+    return "changed"
+  } catch e {
+    return e.message
+  }
+}
+
+async fn stopChange(module: string) {
+  await sleep(300ms)
+  let _ = try? await host.call(module, "stop", "nextChange".bytes())
+}
+
 component Services(file: string) {
   state toast = "?"
   state hotkey = "?"
@@ -28,6 +60,8 @@ component Services(file: string) {
   state dock = "?"
   state contacts = "?"
   state widget = "?"
+  state personal = "?"
+  state changes = "?"
   Column {
     gap: 4; padding: 8
     Text("toast: {toast}")
@@ -37,6 +71,8 @@ component Services(file: string) {
     Text("dock: {dock}")
     Text("contacts: {contacts}")
     Text("widget: {widget}")
+    Text("personal: {personal}")
+    Text("changes: {changes}")
   }
 
   task {
@@ -114,6 +150,12 @@ component Services(file: string) {
     } catch e {
       widget = e.message
     }
+  }
+  task {
+    personal = await personalCalls()
+    let (c, _) = await all(waitChange("contacts"), stopChange("contacts"))
+    let (k, _) = await all(waitChange("calendar"), stopChange("calendar"))
+    changes = "{c} {k}"
   }
 }
 

@@ -1,8 +1,17 @@
 // Package platform/calendar is the user's calendars: EventKit on iOS and
-// macOS, the Calendar Provider on Android. Adding an event shows the
-// system's own form, which needs no access; reading needs it (request).
+// macOS, the Calendar Provider on Android, Evolution Data Server on
+// Linux. Adding an event through the system's own form needs no access;
+// reading, and writing without the form, need it (request).
 //
-//   let saved = try await calendar.add(calendar.Event(title: "Demo", start: start, end: start + 30 * 60_000))
+//   let saved = try await calendar.add(calendar.Event(title: "Demo", start: start, end: start + 30min))
+//
+// With full access an app reads the events (events, event), writes them
+// (create, update, delete: a repeating one's span, this occurrence, those
+// after it or all of them), keeps calendars of its own (createCalendar,
+// deleteCalendar) and hears what changes (changes).
+//
+// Tests fake the calendars: calendar.fake() gives a FakeCalendar whose
+// calendars and events the calls read and change.
 
 import platform/host
 import std/json
@@ -28,6 +37,79 @@ pub struct Calendar {
   writable: bool = false
 }
 
+/// How often an event repeats.
+pub enum Frequency {
+  daily
+  weekly
+  monthly
+  yearly
+}
+
+/// A weekday a recurrence falls on: every one of the week, or the
+/// month's (a yearly one without months: the year's) nth.
+pub struct Day {
+  weekday: time.Weekday
+  /// 0: every one; 1 the first, 2 the second...; -1 the last, -2 the
+  /// one before it.
+  nth: int = 0
+}
+
+/// How an event repeats, as RFC 5545's RRULE says it (EventKit's
+/// EKRecurrenceRule, the Calendar Provider's and Evolution's RRULE): every
+/// interval days, weeks, months or years, on the days, month days and
+/// months it names (none: the first start's), until count occurrences or
+/// a time.
+pub struct Recurrence {
+  frequency: Frequency = .weekly
+  /// Every interval days, weeks, months or years (1: each).
+  interval: int = 1
+  /// On these weekdays: weekly, each of them; monthly and yearly, those
+  /// of the month (the first Monday: Day(weekday: .monday, nth: 1)).
+  days: [Day] = []
+  /// On these days of the month, 1 to 31 (-1: the last).
+  monthDays: [int] = []
+  /// In these months, 1 to 12 (yearly).
+  months: [int] = []
+  /// After this many occurrences, the first included (0: no count).
+  count: int = 0
+  /// None after this time (none: no end, or count's).
+  until: time.Time? = none
+}
+
+/// What an attendee is to the event.
+pub enum Role {
+  unknown
+  required
+  optional
+  /// The one who chairs it.
+  chair
+  /// Told, not expected (a room, a resource).
+  nonParticipant
+}
+
+/// What an attendee answered.
+pub enum Response {
+  unknown
+  /// Not yet.
+  pending
+  accepted
+  declined
+  tentative
+  /// They sent someone else.
+  delegated
+}
+
+/// Someone invited to an event, as its calendar's account says (read
+/// only: the account's server sends the invitations).
+pub struct Attendee {
+  name: string = ""
+  email: string = ""
+  role: Role = .unknown
+  response: Response = .unknown
+  /// The user.
+  me: bool = false
+}
+
 /// An event, from start to end (std/time's Times);
 /// an all-day event's are days, in UTC.
 pub struct Event {
@@ -40,6 +122,42 @@ pub struct Event {
   start: time.Time = time.unix(0)
   end: time.Time = time.unix(0)
   allDay: bool = false
+  /// How it repeats: none, once. Each occurrence events() gives has its
+  /// series' rule.
+  recurrence: Recurrence? = none
+  /// Its reminders: how long before the start each goes off (0s: at
+  /// the start; less than 0s: after it), read the earliest first.
+  alarms: [Duration] = []
+  /// Who's invited (read only: create and update leave them).
+  attendees: [Attendee] = []
+  /// Which occurrence of a repeating event this is: its start as the
+  /// series has it (one moved on its own starts elsewhere), what update
+  /// and delete name with a span. An event that doesn't repeat: its
+  /// start. time.unix(0): the start.
+  occurrence: time.Time = time.unix(0)
+}
+
+/// Which occurrences of a repeating event an update or a delete changes
+/// (one that doesn't repeat: itself, whichever).
+pub enum Span {
+  /// This occurrence only (the event's occurrence).
+  this
+  /// This occurrence and those after it.
+  future
+  /// Every one: the series.
+  all
+}
+
+/// Something changed in the calendars (in this app or another, or as an
+/// account synced): the platforms don't say what. Read again.
+pub struct Change {}
+
+struct WireAttendee {
+  name: string = ""
+  email: string = ""
+  role: string = ""
+  response: string = ""
+  me: bool = false
 }
 
 struct WireEvent {
@@ -52,12 +170,68 @@ struct WireEvent {
   startMs: int = 0
   endMs: int = 0
   allDay: bool = false
+  /// The occurrence's start as the series has it (ms).
+  occurrenceMs: int = 0
+  /// RFC 5545's RRULE value ("FREQ=WEEKLY;BYDAY=MO"), "" for none.
+  rrule: string = ""
+  /// Minutes before the start.
+  alarms: [int] = []
+  attendees: [WireAttendee] = []
 }
 
-fn notAllowed(e: Error) -> Error = if e.message == "not allowed" { Error("calendar: not allowed") } else { e }
+fn notAllowed(e: Error) -> Error = if e.message == "not allowed" { Error("calendar: not allowed") } else if e.message == "no such event" || e.message == "no such calendar" { Error("calendar: {e.message}") } else { e }
+
+fn roleOf(s: string) -> Role = match s {
+  "required" => .required
+  "optional" => .optional
+  "chair" => .chair
+  "nonParticipant" => .nonParticipant
+  _ => .unknown
+}
+
+fn responseOf(s: string) -> Response = match s {
+  "pending" => .pending
+  "accepted" => .accepted
+  "declined" => .declined
+  "tentative" => .tentative
+  "delegated" => .delegated
+  _ => .unknown
+}
+
+fn occurrenceMs(e: Event) -> int = if e.occurrence.unixMilli() == 0 { e.start.unixMilli() } else { e.occurrence.unixMilli() }
+
+fn wire(e: Event) -> WireEvent = WireEvent(id: e.id, calendarId: e.calendarId, title: e.title, location: e.location, notes: e.notes,
+  url: e.url, startMs: e.start.unixMilli(), endMs: e.end.unixMilli(), allDay: e.allDay, occurrenceMs: occurrenceMs(e),
+  rrule: if let r = e.recurrence { rrule(r, allDay: e.allDay) } else { "" },
+  alarms: e.alarms.map(d => d.nanoseconds() / 60_000_000_000))
+
+fn eventOf(w: WireEvent) -> Event {
+  let start = time.unixMilli(w.startMs)
+  return Event(id: w.id, calendarId: w.calendarId, title: w.title, location: w.location, notes: w.notes, url: w.url,
+    start: start, end: time.unixMilli(w.endMs), allDay: w.allDay, recurrence: recurrenceOf(w.rrule),
+    alarms: earliestFirst(w.alarms.map(m => m * 1min)),
+    attendees: w.attendees.map(a => Attendee(name: a.name, email: a.email, role: roleOf(a.role), response: responseOf(a.response), me: a.me)),
+    occurrence: if w.occurrenceMs == 0 { start } else { time.unixMilli(w.occurrenceMs) })
+}
+
+/// Alarms the earliest first, as every platform reads them (EventKit
+/// keeps them in no order).
+fn earliestFirst(alarms: [Duration]) -> [Duration] = alarms.sorted(key: d => -d.nanoseconds())
+
+fn spanName(s: Span) -> string = match s {
+  .this => "this"
+  .future => "future"
+  .all => "all"
+}
 
 /// Asks the user for access the first time, and answers what they allow.
 pub async fn request() throws -> Access {
+  if let f = faked {
+    if f.access == .notAsked {
+      f.access = f.answer
+    }
+    return f.access
+  }
   let b = try await host.call("calendar", "request", bytes())
   return match host.readU8(b, 0) {
     1 => .denied
@@ -69,6 +243,10 @@ pub async fn request() throws -> Access {
 
 /// The user's calendars (full access).
 pub async fn calendars() throws -> [Calendar] {
+  if let f = faked {
+    try f.readable()
+    return f.calendars
+  }
   do {
     let b = try await host.call("calendar", "calendars", bytes())
     return try json.decode(b.string())
@@ -83,14 +261,36 @@ struct Range {
   calendars: [string]
 }
 
-/// The events between from and to, of
-/// calendars ([]: all), by their start (full access).
+/// The events between from and to, of calendars ([]: all), by their
+/// start (full access): each occurrence of a repeating one.
 pub async fn events(from: time.Time, to: time.Time, calendars: [string] = []) throws -> [Event] {
+  if let f = faked {
+    try f.readable()
+    return f.between(from, to, calendars)
+  }
   do {
     let b = try await host.call("calendar", "events", json.encode(Range(from: from.unixMilli(), to: to.unixMilli(), calendars: calendars)).bytes())
     let ws: [WireEvent] = try json.decode(b.string())
-    return ws.map(w => Event(id: w.id, calendarId: w.calendarId, title: w.title, location: w.location, notes: w.notes,
-      url: w.url, start: time.unixMilli(w.startMs), end: time.unixMilli(w.endMs), allDay: w.allDay))
+    return ws.map(w => eventOf(w))
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+/// The event with that id (full access), or none: a repeating one's
+/// first occurrence, with its recurrence.
+pub async fn event(id: string) throws -> Event? {
+  if let f = faked {
+    try f.readable()
+    return f.first(id)
+  }
+  do {
+    let b = try await host.call("calendar", "event", json.encode(["id": id]).bytes())
+    if b.isEmpty() {
+      return none
+    }
+    let w: WireEvent = try json.decode(b.string())
+    return eventOf(w)
   } catch e {
     throw notAllowed(e)
   }
@@ -99,12 +299,567 @@ pub async fn events(from: time.Time, to: time.Time, calendars: [string] = []) th
 /// Shows the system's new event form with e filled in: whether the user
 /// saved it.
 pub async fn add(e: Event) throws -> bool {
-  let w = WireEvent(title: e.title, location: e.location, notes: e.notes, url: e.url, calendarId: e.calendarId,
-    startMs: e.start.unixMilli(), endMs: e.end.unixMilli(), allDay: e.allDay)
+  if let f = faked {
+    f.added = f.added + [e]
+    if f.saves {
+      let _ = f.insert(e)
+    }
+    return f.saves
+  }
   do {
-    let b = try await host.call("calendar", "add", json.encode(w).bytes())
+    let b = try await host.call("calendar", "add", json.encode(wire(e)).bytes())
     return host.readU8(b, 0) == 1
   } catch err {
     throw notAllowed(err)
   }
+}
+
+/// Saves e as a new event, without a form, in its calendar (none: the
+/// default for new events): its id. Full access (iOS 17's write only
+/// does too).
+pub async fn create(e: Event) throws -> string {
+  if let f = faked {
+    try f.writable()
+    return f.insert(e)
+  }
+  do {
+    let b = try await host.call("calendar", "create", json.encode(wire(e)).bytes())
+    return b.string()
+  } catch err {
+    throw notAllowed(err)
+  }
+}
+
+struct Updating {
+  event: WireEvent
+  span: string
+}
+
+/// Saves what e says in the event of its id (its title, times, place,
+/// notes, recurrence, alarms; its calendar stays). Of a repeating
+/// event, span says which occurrences: .this, e's occurrence alone
+/// (moved and changed on its own); .future, from it on, a series of its
+/// own with e's recurrence; .all, the series, moved by as much as e's
+/// start moved from its occurrence. Full access.
+pub async fn update(e: Event, span: Span = .all) throws {
+  if let f = faked {
+    try f.writable()
+    var x = e
+    x.alarms = earliestFirst(e.alarms)
+    try f.update(x, span)
+    return
+  }
+  do {
+    let _ = try await host.call("calendar", "update", json.encode(Updating(event: wire(e), span: spanName(span))).bytes())
+  } catch err {
+    throw notAllowed(err)
+  }
+}
+
+struct Deleting {
+  id: string
+  occurrenceMs: int
+  startMs: int
+  span: string
+}
+
+/// Deletes the event of e's id: of a repeating one, e's occurrence
+/// (.this), it and those after it (.future), or the series (.all). Full
+/// access.
+pub async fn delete(e: Event, span: Span = .all) throws {
+  if let f = faked {
+    try f.writable()
+    try f.delete(e, span)
+    return
+  }
+  do {
+    let d = Deleting(id: e.id, occurrenceMs: occurrenceMs(e), startMs: e.start.unixMilli(), span: spanName(span))
+    let _ = try await host.call("calendar", "delete", json.encode(d).bytes())
+  } catch err {
+    throw notAllowed(err)
+  }
+}
+
+struct NewCalendar {
+  title: string
+  color: string
+}
+
+/// Makes a calendar of the app's own, titled, of color ("#rrggbb"; "":
+/// the platform's): in the account new events go to (iCloud, the
+/// device's), on Android the device's own, on Linux a local one. Full
+/// access.
+pub async fn createCalendar(title: string, color: string = "") throws -> Calendar {
+  if let f = faked {
+    try f.writable()
+    f.made += 1
+    let c = Calendar(id: "calendar-{f.made}", title: title, color: color, source: "Local", writable: true)
+    f.calendars = f.calendars + [c]
+    f.changed()
+    return c
+  }
+  do {
+    let b = try await host.call("calendar", "createCalendar", json.encode(NewCalendar(title: title, color: color)).bytes())
+    return try json.decode(b.string())
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+/// Deletes a calendar and its events (full access): one the account
+/// lets the app delete (on Android, one createCalendar made).
+pub async fn deleteCalendar(id: string) throws {
+  if let f = faked {
+    try f.writable()
+    if !f.calendars.any(c => c.id == id) {
+      throw Error("calendar: no such calendar")
+    }
+    f.calendars = f.calendars.filter(c => c.id != id)
+    f.events = f.events.filter(e => e.calendarId != id)
+    f.changed()
+    return
+  }
+  do {
+    let _ = try await host.call("calendar", "deleteCalendar", json.encode(["id": id]).bytes())
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+/// What changes in the calendars while the stream is read (full
+/// access): an event or a calendar added, changed or deleted, here or
+/// in another app, or synced. What comes while nobody reads is one
+/// change. Read again at each.
+pub fn changes() -> Stream<Change> = Stream(give => {
+  if let f = faked {
+    for await c in f.feed() {
+      give(c)
+    }
+    return
+  }
+  for await _ in host.next("calendar", "nextChange") {
+    give(Change())
+  }
+})
+
+// ---------------------------------------------------------------------
+// RRULE
+
+let weekdayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
+let weekdayList: [time.Weekday] = [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
+
+fn weekdayIndex(w: time.Weekday) -> int = match w {
+  .sunday => 0
+  .monday => 1
+  .tuesday => 2
+  .wednesday => 3
+  .thursday => 4
+  .friday => 5
+  .saturday => 6
+}
+
+fn two(n: int) -> string = "{n}".padStart(2, with: "0")
+
+/// UNTIL's value: an all-day event's a date (its UTC day), else a UTC time.
+fn untilText(u: time.Time, allDay: bool) -> string {
+  let t = u.utc()
+  let day = "{t.year()}{two(t.month())}{two(t.day())}"
+  return if allDay { day } else { "{day}T{two(t.hour())}{two(t.minute())}{two(t.second())}Z" }
+}
+
+/// r as RFC 5545's RRULE value.
+fn rrule(r: Recurrence, allDay: bool) -> string {
+  var parts = ["FREQ=" + match r.frequency {
+    .daily => "DAILY"
+    .weekly => "WEEKLY"
+    .monthly => "MONTHLY"
+    .yearly => "YEARLY"
+  }]
+  if r.interval > 1 {
+    parts.push("INTERVAL={r.interval}")
+  }
+  if !r.days.isEmpty() {
+    parts.push("BYDAY=" + r.days.map(d => (if d.nth == 0 { "" } else { "{d.nth}" }) + weekdayCodes[weekdayIndex(d.weekday)]).joined(","))
+  }
+  if !r.monthDays.isEmpty() {
+    parts.push("BYMONTHDAY=" + r.monthDays.map(d => "{d}").joined(","))
+  }
+  if !r.months.isEmpty() {
+    parts.push("BYMONTH=" + r.months.map(m => "{m}").joined(","))
+  }
+  if r.count > 0 {
+    parts.push("COUNT={r.count}")
+  } else if let u = r.until {
+    parts.push("UNTIL=" + untilText(u, allDay))
+  }
+  return parts.joined(";")
+}
+
+fn ints(s: string) -> [int] = s.split(",").compactMap(x => x.trim().toInt())
+
+/// UNTIL's time: a date is its UTC day's end... its start, as the
+/// platforms keep it (the last occurrence starts on it); a time without
+/// Z the device's.
+fn untilOf(s: string) -> time.Time? {
+  let d = s.trimSuffix("Z")
+  if d.count() < 8 {
+    return none
+  }
+  let y = d.slice(0, 4).toInt() ?? 0
+  let mo = d.slice(4, 6).toInt() ?? 0
+  let day = d.slice(6, 8).toInt() ?? 0
+  if y == 0 || mo == 0 || day == 0 {
+    return none
+  }
+  if d.count() < 15 {
+    return time.date(y, mo, day, zone: .utc)
+  }
+  let h = d.slice(9, 11).toInt() ?? 0
+  let mi = d.slice(11, 13).toInt() ?? 0
+  let sec = d.slice(13, 15).toInt() ?? 0
+  return time.date(y, mo, day, hour: h, minute: mi, second: sec, zone: if s.hasSuffix("Z") { .utc } else { .local })
+}
+
+fn dayOf(s: string) -> Day? {
+  let t = s.trim().upper()
+  if t.count() < 2 {
+    return none
+  }
+  let code = t.slice(t.count() - 2)
+  let at = weekdayCodes.index(c => c == code)
+  if at == none {
+    return none
+  }
+  let lead = t.slice(0, t.count() - 2)
+  let nth = if lead.isEmpty() { 0 } else { lead.toInt() ?? 0 }
+  return Day(weekday: weekdayList[at!], nth: nth)
+}
+
+/// An RRULE value as a Recurrence ("RRULE:" before it or not); none for
+/// "" or a frequency the platforms don't repeat by (hourly...).
+fn recurrenceOf(text: string) -> Recurrence? {
+  let s = text.trim().trimPrefix("RRULE:")
+  if s.isEmpty() {
+    return none
+  }
+  var r = Recurrence()
+  var freq = false
+  for part in s.split(";") {
+    let kv = part.split("=", count: 2)
+    if kv.count() != 2 {
+      continue
+    }
+    let v = kv[1].trim()
+    match kv[0].trim().upper() {
+      "FREQ" => {
+        freq = true
+        match v.upper() {
+          "DAILY" => { r.frequency = .daily }
+          "WEEKLY" => { r.frequency = .weekly }
+          "MONTHLY" => { r.frequency = .monthly }
+          "YEARLY" => { r.frequency = .yearly }
+          _ => { return none }
+        }
+      }
+      "INTERVAL" => { r.interval = v.toInt() ?? 1 }
+      "COUNT" => { r.count = v.toInt() ?? 0 }
+      "UNTIL" => { r.until = untilOf(v) }
+      "BYDAY" => { r.days = v.split(",").compactMap(d => dayOf(d)) }
+      "BYMONTHDAY" => { r.monthDays = ints(v) }
+      "BYMONTH" => { r.months = ints(v) }
+      _ => {}
+    }
+  }
+  if !freq {
+    return none
+  }
+  if r.interval < 1 {
+    r.interval = 1
+  }
+  return r
+}
+
+// ---------------------------------------------------------------------
+// Testing
+
+state faked: FakeCalendar? = none
+
+/// An occurrence of a fake repeating event changed or deleted on its
+/// own.
+struct Detached {
+  id: string
+  occurrence: int
+  /// None: deleted.
+  event: Event? = none
+}
+
+/// The fake calendars fake() makes, which a test sets and reads.
+pub store FakeCalendar {
+  /// What the calls find: request() answers it.
+  pub state access: Access = .full
+  /// What request() makes access, when it's notAsked.
+  pub state answer: Access = .full
+  /// The calendars: one, Home, to begin with.
+  pub state calendars: [Calendar] = [Calendar(id: "home", title: "Home", color: "#1e88e5", source: "Local", writable: true)]
+  /// The events, a repeating one once: its first occurrence and its
+  /// recurrence.
+  pub state events: [Event] = []
+  /// The user saves the system's form (add).
+  pub state saves = true
+  /// What add showed, in order.
+  pub state added: [Event] = []
+  /// How many events and calendars the calls made.
+  pub state made = 0
+  state detached: [Detached] = []
+  state sent = 0
+
+  fn readable() throws {
+    if access != .full {
+      throw Error("calendar: not allowed")
+    }
+  }
+
+  fn writable() throws {
+    if access != .full && access != .writeOnly {
+      throw Error("calendar: not allowed")
+    }
+  }
+
+  fn changed() {
+    sent += 1
+  }
+
+  /// Something changed, as another app would: the changes() streams
+  /// give it.
+  pub fn send() {
+    changed()
+  }
+
+  fn feed() -> Stream<Change> = Stream(give => {
+    var at = sent
+    while true {
+      if at < sent {
+        at = sent
+        give(Change())
+      }
+      await sleep(10ms)
+    }
+  })
+
+  fn insert(e: Event) -> string {
+    made += 1
+    var n = e
+    n.id = "event-{made}"
+    n.alarms = earliestFirst(n.alarms)
+    if n.calendarId.isEmpty() {
+      n.calendarId = calendars.find(c => c.writable)?.id ?? ""
+    }
+    n.occurrence = n.start
+    n.attendees = []
+    events = events + [n]
+    changed()
+    return n.id
+  }
+
+  fn series(id: string) throws -> Event {
+    if let e = events.find(e => e.id == id) {
+      return e
+    }
+    throw Error("calendar: no such event")
+  }
+
+  fn first(id: string) -> Event? {
+    if let e = events.find(e => e.id == id) {
+      var f = e
+      f.occurrence = e.start
+      return f
+    }
+    return none
+  }
+
+  fn replace(e: Event) {
+    events = events.map(x => if x.id == e.id { e } else { x })
+  }
+
+  /// The series' occurrences from its start up to before, as starts.
+  fn starts(e: Event, before: time.Time) -> [time.Time] = occurrences(e, time.unix(0), before)
+
+  /// s cut before occurrence at: its recurrence until just before it.
+  fn truncate(s: Event, at: time.Time) {
+    var r = s.recurrence!
+    r.count = 0
+    r.until = at - 1s
+    var t = s
+    t.recurrence = r
+    replace(t)
+    detached = detached.filter(d => d.id != s.id || d.occurrence < at.unixMilli())
+  }
+
+  fn update(e: Event, span: Span) throws {
+    let s = try series(e.id)
+    let occ = time.unixMilli(occurrenceMs(e))
+    let repeats = s.recurrence != none
+    if repeats && span == .this {
+      var d = e
+      d.calendarId = s.calendarId
+      d.recurrence = s.recurrence
+      d.attendees = s.attendees
+      d.occurrence = occ
+      detached = detached.filter(x => x.id != e.id || x.occurrence != occ.unixMilli()) + [Detached(id: e.id, occurrence: occ.unixMilli(), event: d)]
+      changed()
+      return
+    }
+    if repeats && span == .future && occ.isAfter(s.start) {
+      truncate(s, occ)
+      made += 1
+      var n = e
+      n.id = "event-{made}"
+      n.calendarId = s.calendarId
+      n.attendees = s.attendees
+      n.occurrence = n.start
+      events = events + [n]
+      changed()
+      return
+    }
+    // The series, moved by as much as e's start from its occurrence.
+    var n = e
+    n.calendarId = s.calendarId
+    n.attendees = s.attendees
+    n.start = s.start + (e.start.sub(occ))
+    n.end = n.start + e.end.sub(e.start)
+    n.occurrence = n.start
+    replace(n)
+    changed()
+  }
+
+  fn delete(e: Event, span: Span) throws {
+    let s = try series(e.id)
+    let occ = time.unixMilli(occurrenceMs(e))
+    let repeats = s.recurrence != none
+    if repeats && span == .this {
+      detached = detached.filter(x => x.id != e.id || x.occurrence != occ.unixMilli()) + [Detached(id: e.id, occurrence: occ.unixMilli())]
+    } else if repeats && span == .future && occ.isAfter(s.start) {
+      truncate(s, occ)
+    } else {
+      events = events.filter(x => x.id != e.id)
+      detached = detached.filter(x => x.id != e.id)
+    }
+    changed()
+  }
+
+  fn between(from: time.Time, to: time.Time, cals: [string]) -> [Event] {
+    var out: [Event] = []
+    for s in events {
+      if !cals.isEmpty() && !cals.contains(s.calendarId) {
+        continue
+      }
+      let length = s.end.sub(s.start)
+      for t in occurrences(s, from - length, to) {
+        if let d = detached.find(x => x.id == s.id && x.occurrence == t.unixMilli()) {
+          if let de = d.event {
+            if de.start.isBefore(to) && de.end.isAfter(from) {
+              out.push(de)
+            }
+          }
+          continue
+        }
+        let end = t + length
+        if t.isBefore(to) && (end.isAfter(from) || (length == 0s && !t.isBefore(from))) {
+          var o = s
+          o.start = t
+          o.end = end
+          o.occurrence = t
+          out.push(o)
+        }
+      }
+      // Detached ones moved into the range from outside it.
+      for d in detached {
+        if d.id == s.id, let de = d.event, de.start.isBefore(to) && de.end.isAfter(from) && !out.any(o => o.id == s.id && o.occurrence.unixMilli() == d.occurrence) {
+          out.push(de)
+        }
+      }
+    }
+    return out.sorted(key: e => e.start.unixMilli())
+  }
+}
+
+/// Fakes the calendars for an app's tests: its calls read and change
+/// the fake's calendars and events, and changes() gives what they and
+/// send change.
+pub fn fake() -> FakeCalendar {
+  let f = FakeCalendar()
+  faked = f
+  return f
+}
+
+// The fake's recurrence: each day from the first start, as RFC 5545
+// counts it (the first start is the first occurrence).
+
+fn civilDay(t: time.Time) -> int = time.date(t.year(), t.month(), t.day(), zone: .utc).unix() / 86400
+
+/// Monday's civil day of t's week (RFC 5545's weeks start on Monday).
+fn weekStart(t: time.Time) -> int = civilDay(t) - (weekdayIndex(t.weekday()) + 6) % 7
+
+fn dayMatches(d: Day, t: time.Time, ofYear: bool) -> bool {
+  if d.weekday != t.weekday() {
+    return false
+  }
+  if d.nth == 0 {
+    return true
+  }
+  if ofYear {
+    let doy = civilDay(t) - civilDay(time.date(t.year(), 1, 1, zone: .utc))
+    let days = if time.daysIn(2, year: t.year()) == 29 { 366 } else { 365 }
+    return if d.nth > 0 { doy / 7 + 1 == d.nth } else { (days - 1 - doy) / 7 + 1 == -d.nth }
+  }
+  return if d.nth > 0 { (t.day() - 1) / 7 + 1 == d.nth } else { (t.daysInMonth() - t.day()) / 7 + 1 == -d.nth }
+}
+
+fn monthDayMatches(days: [int], t: time.Time) -> bool = days.any(d => d == t.day() || (d < 0 && t.daysInMonth() + d + 1 == t.day()))
+
+fn ruleMatches(r: Recurrence, first: time.Time, t: time.Time) -> bool {
+  let every = if r.interval < 1 { 1 } else { r.interval }
+  if !r.months.isEmpty() && !r.months.contains(t.month()) {
+    return false
+  }
+  return match r.frequency {
+    .daily => (civilDay(t) - civilDay(first)) % every == 0 && (r.days.isEmpty() || r.days.any(d => d.weekday == t.weekday())) && (r.monthDays.isEmpty() || monthDayMatches(r.monthDays, t))
+    .weekly => ((weekStart(t) - weekStart(first)) / 7) % every == 0 && (if r.days.isEmpty() { t.weekday() == first.weekday() } else { r.days.any(d => d.weekday == t.weekday()) })
+    .monthly => ((t.year() - first.year()) * 12 + t.month() - first.month()) % every == 0 && (if !r.monthDays.isEmpty() { monthDayMatches(r.monthDays, t) } else if !r.days.isEmpty() { r.days.any(d => dayMatches(d, t, false)) } else { t.day() == first.day() })
+    .yearly => (t.year() - first.year()) % every == 0 && (if !r.monthDays.isEmpty() { monthDayMatches(r.monthDays, t) && (!r.months.isEmpty() || t.month() == first.month()) } else if !r.days.isEmpty() { r.days.any(d => dayMatches(d, t, r.months.isEmpty())) } else { t.day() == first.day() && (!r.months.isEmpty() || t.month() == first.month()) })
+  }
+}
+
+/// The starts of e's occurrences before to, from those starting at
+/// from on.
+fn occurrences(e: Event, from: time.Time, to: time.Time) -> [time.Time] {
+  let r = e.recurrence ?? Recurrence()
+  if e.recurrence == none {
+    return if e.start.isBefore(to) && !e.start.isBefore(from) { [e.start] } else { [] }
+  }
+  let first = if e.allDay { e.start.utc() } else { e.start.local() }
+  var out: [time.Time] = []
+  var n = 0
+  var day = 0
+  while day < 366 * 200 {
+    let t = first.addDate(days: day)
+    day += 1
+    if !t.isBefore(to) {
+      break
+    }
+    if let u = r.until, t.isAfter(u) {
+      break
+    }
+    if day != 1 && !ruleMatches(r, first, t) {
+      continue
+    }
+    n += 1
+    if r.count > 0 && n > r.count {
+      break
+    }
+    if !t.isBefore(from) {
+      out.push(t)
+    }
+  }
+  return out
 }

@@ -3,6 +3,13 @@
 // new one, added through the system's own form.
 //
 //   if let c = try await contacts.pick() { Text("{c.name}, {c.phones.count()} phones") }
+//
+// With access an app reads one by its id (contact), writes them without
+// a form (create, update, delete), reads and sets their pictures (image,
+// setImage) and hears what changes (changes).
+//
+// Tests fake the address book: contacts.fake() gives a FakeContacts
+// whose contacts the calls read and change.
 
 import platform/host
 import std/json
@@ -13,20 +20,39 @@ pub struct Item {
   value: string = ""
 }
 
+/// A postal address, with what it is ("home", "work").
+pub struct Address {
+  label: string = ""
+  /// Its street lines, "\n" between.
+  street: string = ""
+  city: string = ""
+  /// The state, the province.
+  region: string = ""
+  postalCode: string = ""
+  country: string = ""
+}
+
 /// A contact.
 pub struct Contact {
   id: string = ""
   /// As the platform shows it.
   name: string = ""
   givenName: string = ""
+  middleName: string = ""
   familyName: string = ""
+  nickname: string = ""
   organization: string = ""
   jobTitle: string = ""
   phones: [Item] = []
   emails: [Item] = []
+  addresses: [Address] = []
   /// "yyyy-MM-dd", or "--MM-dd" without a year.
   birthday: string = ""
+  /// Android's and Linux's; on iOS and the Mac the app's entitlement
+  /// for notes (com.apple.developer.contacts.notes) reads and writes it.
   note: string = ""
+  /// It has a picture: image reads it.
+  hasImage: bool = false
 }
 
 /// The app's access to the contacts.
@@ -38,6 +64,10 @@ pub enum Access {
   allowed
 }
 
+/// Something changed in the address book (here, in another app, or as
+/// an account synced): the platforms don't say what. Read again.
+pub struct Change {}
+
 fn accessOf(b: bytes) -> Access = match host.readU8(b, 0) {
   1 => .denied
   2 => .limited
@@ -45,10 +75,16 @@ fn accessOf(b: bytes) -> Access = match host.readU8(b, 0) {
   _ => .notAsked
 }
 
-fn notAllowed(e: Error) -> Error = if e.message == "not allowed" { Error("contacts: not allowed") } else { e }
+fn notAllowed(e: Error) -> Error = if e.message == "not allowed" || e.message == "no such contact" { Error("contacts: {e.message}") } else { e }
 
 /// Asks the user for access the first time, and answers what they allow.
 pub async fn request() throws -> Access {
+  if let f = faked {
+    if f.access == .notAsked {
+      f.access = f.answer
+    }
+    return f.access
+  }
   let b = try await host.call("contacts", "request", bytes())
   if b.isEmpty() {
     return .notAsked
@@ -64,6 +100,11 @@ struct Query {
 /// The contacts whose name has name ("": all), at most limit (0: no
 /// limit). Without access: "contacts: not allowed".
 pub async fn list(name: string = "", limit: int = 0) throws -> [Contact] {
+  if let f = faked {
+    try f.readable()
+    let found = f.contacts.filter(c => name.isEmpty() || c.name.contains(name, ignoreCase: true) || c.givenName.contains(name, ignoreCase: true) || c.familyName.contains(name, ignoreCase: true))
+    return if limit > 0 { found.prefix(limit) } else { found }
+  }
   do {
     let b = try await host.call("contacts", "list", json.encode(Query(name: name, limit: limit)).bytes())
     return try json.decode(b.string())
@@ -72,8 +113,29 @@ pub async fn list(name: string = "", limit: int = 0) throws -> [Contact] {
   }
 }
 
+/// The contact with that id (with access), or none.
+pub async fn contact(id: string) throws -> Contact? {
+  if let f = faked {
+    try f.readable()
+    return f.contacts.find(c => c.id == id)
+  }
+  do {
+    let b = try await host.call("contacts", "contact", json.encode(["id": id]).bytes())
+    if b.isEmpty() {
+      return none
+    }
+    let c: Contact = try json.decode(b.string())
+    return c
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
 /// Shows the system's contact picker: the contact picked, or none.
 pub async fn pick() throws -> Contact? {
+  if let f = faked {
+    return f.picks
+  }
   let b = try await host.call("contacts", "pick", bytes())
   if b.isEmpty() {
     return none
@@ -85,6 +147,227 @@ pub async fn pick() throws -> Contact? {
 /// Shows the system's new contact form with c filled in: whether the
 /// user saved it.
 pub async fn add(c: Contact) throws -> bool {
+  if let f = faked {
+    f.added = f.added + [c]
+    if f.saves {
+      let _ = f.insert(c)
+    }
+    return f.saves
+  }
   let b = try await host.call("contacts", "add", json.encode(c).bytes())
   return host.readU8(b, 0) == 1
+}
+
+/// Saves c as a new contact, without a form, in the default account:
+/// its id (with access).
+pub async fn create(c: Contact) throws -> string {
+  if let f = faked {
+    try f.readable()
+    return f.insert(c)
+  }
+  do {
+    let b = try await host.call("contacts", "create", json.encode(c).bytes())
+    return b.string()
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+/// Saves what c says in the contact of its id: its names,
+/// organization, job title, phones, emails, addresses, birthday and
+/// note become c's (its picture stays: setImage). With access.
+pub async fn update(c: Contact) throws {
+  if let f = faked {
+    try f.readable()
+    let old = try f.find(c.id)
+    var n = c
+    n.name = displayName(c)
+    n.hasImage = old.hasImage
+    f.contacts = f.contacts.map(x => if x.id == c.id { n } else { x })
+    f.changed()
+    return
+  }
+  do {
+    let _ = try await host.call("contacts", "update", json.encode(c).bytes())
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+/// Deletes the contact with that id (with access).
+pub async fn delete(id: string) throws {
+  if let f = faked {
+    try f.readable()
+    let _ = try f.find(id)
+    f.contacts = f.contacts.filter(c => c.id != id)
+    f.images = f.images.filter(i => i.id != id)
+    f.changed()
+    return
+  }
+  do {
+    let _ = try await host.call("contacts", "delete", json.encode(["id": id]).bytes())
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+struct ImageQuery {
+  id: string
+  thumbnail: bool
+}
+
+/// The contact's picture as a file in the app's caches (JPEG or PNG, as
+/// it was saved), or "" if it has none: its thumbnail, or the whole
+/// image. With access.
+pub async fn image(id: string, thumbnail: bool = true) throws -> string {
+  if let f = faked {
+    try f.readable()
+    let _ = try f.find(id)
+    return f.images.find(i => i.id == id)?.path ?? ""
+  }
+  do {
+    let b = try await host.call("contacts", "image", json.encode(ImageQuery(id: id, thumbnail: thumbnail)).bytes())
+    return b.string()
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+struct SettingImage {
+  id: string
+  path: string
+}
+
+/// Sets the contact's picture to an image file's (JPEG, PNG, HEIC: what
+/// the platform reads), or takes it away ("" for path). With access.
+pub async fn setImage(id: string, path: string) throws {
+  if let f = faked {
+    try f.readable()
+    let c = try f.find(id)
+    f.images = f.images.filter(i => i.id != id) + (if path.isEmpty() { [] } else { [FakeImage(id: id, path: path)] })
+    var n = c
+    n.hasImage = !path.isEmpty()
+    f.contacts = f.contacts.map(x => if x.id == id { n } else { x })
+    f.changed()
+    return
+  }
+  do {
+    let _ = try await host.call("contacts", "setImage", json.encode(SettingImage(id: id, path: path)).bytes())
+  } catch e {
+    throw notAllowed(e)
+  }
+}
+
+/// What changes in the address book while the stream is read (with
+/// access): a contact added, changed or deleted, here or in another app,
+/// or synced. What comes while nobody reads is one change. Read again
+/// at each.
+pub fn changes() -> Stream<Change> = Stream(give => {
+  if let f = faked {
+    for await c in f.feed() {
+      give(c)
+    }
+    return
+  }
+  for await _ in host.next("contacts", "nextChange") {
+    give(Change())
+  }
+})
+
+/// A contact's name as the platforms show one: its names, else its
+/// nickname, its organization.
+fn displayName(c: Contact) -> string {
+  let n = [c.givenName, c.middleName, c.familyName].filter(s => !s.isEmpty()).joined(" ")
+  if !n.isEmpty() {
+    return n
+  }
+  if !c.name.isEmpty() {
+    return c.name
+  }
+  return if c.nickname.isEmpty() { c.organization } else { c.nickname }
+}
+
+// ---------------------------------------------------------------------
+// Testing
+
+state faked: FakeContacts? = none
+
+/// A fake contact's picture: its file.
+pub struct FakeImage {
+  id: string
+  path: string
+}
+
+/// The fake address book fake() makes, which a test sets and reads.
+pub store FakeContacts {
+  /// What the calls find: request() answers it.
+  pub state access: Access = .allowed
+  /// What request() makes access, when it's notAsked.
+  pub state answer: Access = .allowed
+  /// The address book.
+  pub state contacts: [Contact] = []
+  /// Their pictures.
+  pub state images: [FakeImage] = []
+  /// What pick() answers (none: the user cancelled).
+  pub state picks: Contact? = none
+  /// The user saves the system's form (add).
+  pub state saves = true
+  /// What add showed, in order.
+  pub state added: [Contact] = []
+  /// How many contacts the calls made.
+  pub state made = 0
+  state sent = 0
+
+  fn readable() throws {
+    if access != .allowed && access != .limited {
+      throw Error("contacts: not allowed")
+    }
+  }
+
+  fn find(id: string) throws -> Contact {
+    if let c = contacts.find(c => c.id == id) {
+      return c
+    }
+    throw Error("contacts: no such contact")
+  }
+
+  fn changed() {
+    sent += 1
+  }
+
+  /// Something changed, as another app would: the changes() streams
+  /// give it.
+  pub fn send() {
+    changed()
+  }
+
+  fn insert(c: Contact) -> string {
+    made += 1
+    var n = c
+    n.id = "contact-{made}"
+    n.name = displayName(c)
+    n.hasImage = false
+    contacts = contacts + [n]
+    changed()
+    return n.id
+  }
+
+  fn feed() -> Stream<Change> = Stream(give => {
+    var at = sent
+    while true {
+      if at < sent {
+        at = sent
+        give(Change())
+      }
+      await sleep(10ms)
+    }
+  })
+}
+
+/// Fakes the address book for an app's tests: its calls read and change
+/// the fake's contacts, and changes() gives what they and send change.
+pub fn fake() -> FakeContacts {
+  let f = FakeContacts()
+  faked = f
+  return f
 }

@@ -1,0 +1,94 @@
+import std/json
+
+fn book() -> FakeContacts {
+  let f = fake()
+  f.contacts = [
+    Contact(id: "1", name: "Ana Lima", givenName: "Ana", familyName: "Lima", phones: [Item(label: "mobile", value: "+1 555 0100")]),
+    Contact(id: "2", name: "Bo Chen", givenName: "Bo", familyName: "Chen", organization: "Acme"),
+  ]
+  return f
+}
+
+test "the fake: listed, one by its id" {
+  let _ = book()
+  expect((try await list()).map(c => c.id) == ["1", "2"])
+  expect((try await list(name: "lim")).map(c => c.id) == ["1"])
+  expect((try await list(limit: 1)).count() == 1)
+  expect((try await contact("2"))!.organization == "Acme")
+  expect(try await contact("9") == none)
+}
+
+test "the fake: created, updated, deleted" {
+  let f = book()
+  let id = try await create(Contact(givenName: "Cy", familyName: "Dee", addresses: [Address(label: "home", street: "1 Main St", city: "Springfield", country: "USA")]))
+  var c = (try await contact(id))!
+  expect(c.name == "Cy Dee" && c.addresses[0].city == "Springfield")
+  c.middleName = "J"
+  c.emails = [Item(label: "work", value: "cy@example.com")]
+  c.birthday = "--04-01"
+  try await update(c)
+  let u = (try await contact(id))!
+  expect(u.name == "Cy J Dee" && u.emails[0].value == "cy@example.com" && u.birthday == "--04-01")
+  try await setImage(id, "/tmp/cy.jpg")
+  expect((try await contact(id))!.hasImage)
+  expect(try await image(id) == "/tmp/cy.jpg")
+  try await update(u)
+  expect((try await contact(id))!.hasImage) // update leaves the picture
+  try await setImage(id, "")
+  expect(try await image(id) == "")
+  try await delete("1")
+  expect(f.contacts.map(c => c.id) == ["2", id])
+  var missing = false
+  do {
+    try await delete("1")
+  } catch e {
+    missing = e.message == "contacts: no such contact"
+  }
+  expect(missing)
+}
+
+test "the fake: no access, the form, the picker" {
+  let f = book()
+  f.access = .notAsked
+  f.answer = .denied
+  expect(try await request() == .denied)
+  var failed = false
+  do {
+    let _ = try await create(Contact(givenName: "X"))
+  } catch e {
+    failed = e.message == "contacts: not allowed"
+  }
+  expect(failed)
+  // The form and the picker need no access.
+  f.saves = false
+  expect(!(try await add(Contact(givenName: "Asked"))))
+  expect(f.added.count() == 1 && f.contacts.count() == 2)
+  expect(try await pick() == none)
+  f.picks = f.contacts[0]
+  expect((try await pick())!.id == "1")
+}
+
+test "the wire: a host's contact without the new fields reads" {
+  let c: Contact = try json.decode("\{\"id\":\"7\",\"name\":\"Old\",\"phones\":[]}")
+  expect(c.id == "7" && c.addresses.isEmpty() && !c.hasImage && c.middleName == "")
+}
+
+test "the fake: changes" {
+  let f = book()
+  let (n, _) = try await all(firstChange(), poke(f))
+  expect(n == 1)
+}
+
+async fn firstChange() throws -> int {
+  var n = 0
+  for await _ in changes() {
+    n += 1
+    break
+  }
+  return n
+}
+
+async fn poke(f: FakeContacts) {
+  await sleep(20ms)
+  let _ = try? await create(Contact(givenName: "New"))
+}

@@ -174,8 +174,8 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 语音转文字 | Speech（`SFSpeechRecognizer`） | 社区方案（`expo-speech-recognition`） | ✓ `platform/transcribe`（识别一段录音，只在设备上进行：iOS 和 macOS 上用 Speech，Android 的设备端识别器（录音要 13 及以上，听写要 12 及以上），浏览器在设备上运行的识别器（Chrome 139 及以上）；Windows 的桌面语音识别器（SAPI），Linux 上发行版提供的 PocketSphinx（英语）；`transcribe.listen`：从麦克风边说边识别的听写） |
 | 照片图库 | PhotoKit | `expo-media-library` | ✓ `platform/photos`：权限、照片和视频（分页、计数、带时长）、缩略图、原始文件、相册（列出、创建、添加）、经系统确认后删除、变化（iOS 和 Mac 上用 PhotoKit，MediaStore，Windows 的“图片”和“视频”文件夹） |
 | 文字转语音 | `AVSpeechSynthesizer` | `expo-speech` | ✓ `platform/speech`（队列、声音、音调、语速、暂停；AVSpeechSynthesizer、TextToSpeech、SAPI、Speech Dispatcher、`speechSynthesis`） |
-| 通讯录 | Contacts、ContactsUI | `expo-contacts` | ✓ `platform/contacts`（`pick()` 和新建联系人界面不需要权限；访问通讯录需要权限） |
-| 日历 | EventKit、EventKitUI | `expo-calendar` | ✓ `platform/calendar`（事件编辑界面不需要权限；读取日历和事件需要权限；EventKit、Calendar Provider） |
+| 通讯录 | Contacts、ContactsUI | `expo-contacts` | ✓ `platform/contacts`（`pick()` 和新建联系人界面不需要权限；有权限时可以访问通讯录：按 id 读取、`create`、`update`、`delete`，带标签的电话和邮箱、邮寄地址、生日、组织和职位、备注、昵称、中间名、头像，以及 `changes()`；Contacts、ContactsContract、Evolution Data Server；Windows 和 Web 上只有选择器和表单） |
+| 日历 | EventKit、EventKitUI | `expo-calendar` | ✓ `platform/calendar`（事件编辑界面不需要权限；有权限时可以访问日历和事件：按 id 读取、`create`、`update`、`delete`，读写重复规则，修改重复事件时可以选择范围（仅这一次、这一次及以后、全部），提醒，参与者（只读），`createCalendar`、`deleteCalendar`、`changes()`；EventKit、Calendar Provider、Evolution Data Server；Windows 和 Web 上只有表单） |
 | 主屏幕小组件 | WidgetKit | `expo-widgets` | ✓ `platform/widget` 和 `asuka.toml` 的 `widgets`（每种尺寸一个模板，iOS 上还有锁屏小组件，或者应用自己的布局：列、行、层、文字、符号、图片、进度条、仪表、计时器、链接；时间线、倒计时、点按打开 URL；不打开应用就能运行应用代码的按钮和开关，基于 App Intent（iOS 17）和广播；可配置的小组件，参数写在 `asuka.toml` 里，可以是选项或应用自己的东西，对应 iOS 17 的“编辑小组件”和 Android 的配置界面；iOS 和 Android） |
 | 实时活动 | ActivityKit | `expo-live-activity` | ✓ `platform/liveactivity`（iOS：锁屏和灵动岛；Android 16 的 Live Update；倒计时、进度、提醒，以及供服务端推送更新用的推送 token） |
 | App Intents、快捷指令 | App Intents、App Shortcuts | — | ✓ `asuka.toml` 的 `shortcuts`（iOS：带 Siri 短语的 App Shortcuts，出现在聚焦搜索和快捷指令里，可以带参数：文字、数字、开关、选项，以及应用自己的数据（`platform/shortcuts` 的实体），短语里可以引用选项和实体；Android：启动器快捷方式，每项数据一个） |

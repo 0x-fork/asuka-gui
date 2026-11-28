@@ -40,8 +40,8 @@ Asuka 提供了一系列包，让应用用上视图之外的设备能力：相�
 | `platform/periodic` | WorkManager | `fetch` 和 `processing` 后台模式；各任务的标识符 |
 | `platform/sensors` | `ACTIVITY_RECOGNITION`（计步器） | `NSMotionUsageDescription`（计步器） |
 | `platform/speech` | 文字转语音引擎的可见性声明（`<queries>`） | |
-| `platform/contacts` | `READ_CONTACTS`（用于 `list`） | `NSContactsUsageDescription` |
-| `platform/calendar` | `READ_CALENDAR`、`WRITE_CALENDAR`（用于 `calendars`、`events`） | `NSCalendarsFullAccessUsageDescription`、`NSCalendarsWriteOnlyAccessUsageDescription`、`NSCalendarsUsageDescription` |
+| `platform/contacts` | `READ_CONTACTS`、`WRITE_CONTACTS`（用于 `list`、`contact`、`create`、`update`、`delete`、`image`、`setImage`、`changes`） | `NSContactsUsageDescription` |
+| `platform/calendar` | `READ_CALENDAR`、`WRITE_CALENDAR`（用于 `calendars`、`events`、`event`、`create`、`update`、`delete`、`createCalendar`、`deleteCalendar`、`changes`） | `NSCalendarsFullAccessUsageDescription`、`NSCalendarsWriteOnlyAccessUsageDescription`、`NSCalendarsUsageDescription` |
 | `platform/compose` | 处理 `mailto:` 和 `smsto:` 的应用的可见性声明（`<queries>`） | `LSApplicationQueriesSchemes` 中的 `mailto` |
 | `platform/nfc` | `NFC`；`uses-feature android.hardware.nfc`（非必需）；`asuka.toml` 中 `nfc` 的过滤器（见 [NFC 标签](nfc.md)） | `NFCReaderUsageDescription`；Core NFC 的 entitlement；`asuka.toml` 中 `nfc` 的 AID 和 FeliCa 系统代码 |
 | `platform/bluetooth` | `BLUETOOTH_SCAN`（`neverForLocation`）、`BLUETOOTH_CONNECT`、`BLUETOOTH_ADVERTISE`；调用了 `backgroundScan` 时还有后台扫描的接收器（见[蓝牙](bluetooth.md#构建时添加的内容)） | `NSBluetoothAlwaysUsageDescription`；声明了 `bluetooth.background` 时还有 `bluetooth-central`、`bluetooth-peripheral`（调用了 `backgroundScan` 时有 `bluetooth-central`），以及创建 iOS 要恢复的管理器的启动类 |
@@ -73,7 +73,7 @@ Mac 应用（无论是 `asuka dev` 还是 `asuka build` 生成的）的 Info.pli
 | `platform/camera` | `take()`：在窗口上弹出一个面板，带实时预览、“拍照”和“取消”按钮（AppKit 没有相机界面）。`camera.View` 的“后置”摄像头就是内置摄像头（Mac 没有后置摄像头），或者外接的那个；在其中扫码需要 macOS 13。它的缩放是数码变焦，仅限拍照模式，最高 4×（放大预览，照片和画面裁取中间部分）；Mac 没有曝光补偿，手电筒、闪光灯和指定点对焦只在摄像头本身支持时才有（例如用作连续互通相机的 iPhone） |
 | `platform/record` | 没有音频会话：其他应用的声音会照常播放；`background` 不起作用，因为 Mac 应用在后台本来就能录音 |
 | `platform/nowplaying` | 和 iOS 一样使用 `MPNowPlayingInfoCenter` 和 `MPRemoteCommandCenter`：对应控制中心和菜单栏里的“正在播放”、键盘上的媒体键以及 AirPods。Mac 不需要音频会话，也不需要后台模式 |
-| `platform/contacts`、`platform/calendar` | `add` 会在窗口上弹出一个警告框来确认（macOS 没有新建联系人或日程的界面），然后保存；保存前会先请求访问权限 |
+| `platform/contacts`、`platform/calendar` | `add` 会在窗口上弹出一个警告框来确认（macOS 没有新建联系人或日程的界面），然后保存；保存前会先请求访问权限；其余和 iOS 一样，用的是 Contacts 框架和 EventKit |
 | `platform/photos` | 和 iOS 一样使用 PhotoKit：照片和视频、相册、删除（会弹出系统的确认框）以及变化；Mac 没有“有限访问”的照片库，所以 `manageLimited` 什么也不做 |
 | `platform/library` | 照片和视频存入“照片”App；`.downloads` 和 `.music` 分别存到用户的 `~/Downloads` 和 `~/Music` 下指定的文件夹 |
 | `platform/biometric` | Touch ID 的提示框，或者输入用户密码（设置了 `noPasscode` 时除外） |
@@ -119,7 +119,7 @@ Windows 应用不需要声明任何东西：`asuka build --platform windows` 不
 | `platform/passkey` | Windows 的 WebAuthn（webauthn.dll，Windows 10 1903 及以后，x64 和 ARM64）：Windows Hello 的通行密钥、安全密钥，以及手机上的通行密钥（Windows 11）。客户端数据中的 origin 是 `https://` 加上 `rp.id`；域名不需要为应用提供任何文件 |
 | `platform/webauth` | 在应用窗口之上打开一个内嵌 WebView2 的窗口（使用应用的 Web 配置文件；设置 `ephemeral` 时使用一个用完即弃的配置文件） |
 | `platform/js` | 一个从不显示的 WebView2 |
-| `platform/contacts`、`platform/calendar` | Windows 只向打包（packaged）应用开放通讯录和日历：`request` 返回 `.denied`；`add` 会在用户的联系人或日历应用中打开一个 vCard 或日程文件，并返回 false（Windows 不会告知是否已保存） |
+| `platform/contacts`、`platform/calendar` | Windows 只向打包（packaged）应用开放通讯录和日历：`request` 返回 `.denied`，读写它们会抛出“not allowed”，`changes` 不会给出任何变化；`add` 会在用户的联系人或日历应用中打开一个 vCard 或日程文件，并返回 false（Windows 不会告知是否已保存） |
 | `platform/photos` | “图片”文件夹里的照片和“视频”文件夹里的视频（无需申请权限）；截图就是“屏幕截图”文件夹里的图片。相册是“图片”下的文件夹（“本机照片”和“屏幕截图”是系统的；标题已被占用时会变成“标题 (2)”），添加到相册就是复制进去；`favorite` 对应五星评级。`delete` 像资源管理器一样，不询问就把文件移到回收站（除非用户打开了回收站的删除确认）。`changes` 在 Windows 告知时列出变化的文件（大量文件同时变化时不列出） |
 | `platform/library` | 用户的“下载”“视频”“音乐”和“图片”文件夹下指定的文件夹 |
 | `platform/vision` | Windows 的 OCR（支持哪些语言取决于“设置 > 时间和语言”中安装了哪些 OCR 语言）及其人脸检测器；条码的识别方式与 `platform/scan` 相同 |
@@ -171,7 +171,7 @@ Linux 应用同样不需要声明任何东西。凡是 Asuka 通过 XDG 桌面�
 | `platform/screen` | `lock`、`setBars`、`preventCapture` 和 `setBrightness` 什么也不做；`screenshots()` 不会报告任何截图 |
 | `platform/appicon` | `set` 抛出 `notAvailable`：启动器显示的是 desktop 文件里的图标 |
 | `platform/sensors` | iio-sensor-proxy（适用于二合一设备、平板）：光线传感器（单位为 lux），以及由加速度计得出的方向，表示为沿朝上那条轴的 1 g，随设备转动而变化。没有其他传感器：`available` 为 false，各个流和 `steps` 都会抛出 `SensorError.notAvailable` |
-| `platform/contacts`、`platform/calendar` | Evolution Data Server 中的通讯录和日历（来自 GNOME 通讯录、GNOME 日历和在线账户）：有它时访问权限为 `.allowed`（日历为 `.full`）；`pick` 是一个带搜索框的联系人对话框；`add` 先确认，再保存到默认通讯录或该日程所属的日历。没有它时：通讯录的访问权限为 `.denied`，日历为 `.writeOnly`；`add` 会在用户的联系人或日历应用中打开一个 vCard 或 iCalendar 文件，并返回 false；`contacts.pick` 会抛出错误 |
+| `platform/contacts`、`platform/calendar` | Evolution Data Server 中的通讯录和日历（来自 GNOME 通讯录、GNOME 日历和在线账户）：有它时访问权限为 `.allowed`（日历为 `.full`）；`pick` 是一个带搜索框的联系人对话框；`add` 先确认，再保存到默认通讯录或该日程所属的日历；`create`、`update` 和 `delete`、重复日程的 span、提醒和参与者、`createCalendar`（在这台电脑上新建一个 Evolution 自己的日历）和 `deleteCalendar`（删除账户允许删除的日历），以及 `changes`（Evolution 对每个通讯录和日历的 view）都和手机上一样；联系人头像只保存一种尺寸。没有它时：通讯录的访问权限为 `.denied`，日历为 `.writeOnly`；读写它们会抛出“not allowed”，`changes` 不会给出任何变化；`add` 会在用户的联系人或日历应用中打开一个 vCard 或 iCalendar 文件，并返回 false；`contacts.pick` 会抛出错误 |
 | `platform/photos` 的照片库、`platform/appleauth`、`platform/widget`、`platform/liveactivity` | Linux 上都没有：照片库的访问权限为 `.denied`；`appleauth.available()` 为 false，它的按钮什么也不显示；`liveactivity.start` 抛出 "liveactivity: not available"；`widget.set` 什么也不做，`actions()` 也不会给出任何东西。`platform/splash` 也没有启动屏可以保持 |
 | `platform/purchase` | 没有应用商店：`available()` 为 false，其余调用抛出 `PurchaseError.notAvailable` |
 | `platform/icloud` | 没有 iCloud："icloud: not available" |
@@ -207,7 +207,7 @@ Linux 应用同样不需要声明任何东西。凡是 Asuka 通过 XDG 桌面�
 | `platform/passkey` | WebAuthn 的 `navigator.credentials`，界面是浏览器自己的面板：`rp.id` 必须是页面所在的站点，或者它的上级域名（不需要 `asuka.toml` 的 `passkeys`） |
 | `platform/webauth` | 一个弹出窗口，回到与应用同源的页面时即完成（自定义 scheme 无法打开页面） |
 | `platform/js` | 一个隐藏的沙盒 iframe |
-| `platform/contacts`、`platform/calendar` | 浏览器支持 Contact Picker 时（Android 上的 Chrome）可以用 `contacts.pick`；`add` 会下载一个 vCard 或 `.ics` 文件；Web 上无法读取通讯录和日历 |
+| `platform/contacts`、`platform/calendar` | 浏览器支持 Contact Picker 时（Android 上的 Chrome）可以用 `contacts.pick`；`add` 会下载一个 vCard 或 `.ics` 文件；读写通讯录和日历会抛出“not allowed”，`changes` 不会给出任何变化 |
 | `platform/screen` | `lock` 只在全屏时或已安装的应用中有效；隐藏系统栏就是进入全屏；没有 `preventCapture`、`screenshots()` 和 `setBrightness` |
 | `platform/appicon` | `set` 更换页面（标签页）的图标，下次访问时也会换上；已安装的 Web 应用仍用清单里的图标 |
 | `platform/background` | 页面打开期间一直在运行；任务不会带来额外效果，也没有通知 |
@@ -2898,9 +2898,45 @@ component Invite {
 
 - `contacts.pick()` 显示系统的联系人选择器：用户选中一位联系人，应用只能看到这一位，不需要请求任何权限（在 Android 上，没有权限时只能拿到姓名）。用户取消时它返回 none。
 - `contacts.add(contact)` 显示系统的新建联系人界面，并预先填好信息，由用户来保存，然后返回用户是否保存了；不需要请求权限。
-- `contacts.request()` 请求访问权限（结果是 `.notAsked`、`.denied`、`.limited` 或 `.allowed`），`contacts.list(name:, limit:)` 读取通讯录（可以按姓名查找，有数量上限）：每个 `Contact` 的姓名、`organization` 和 `jobTitle`、带标签的 `phones` 和 `emails`、`birthday` 以及 `note`。在 iOS 18 的有限访问模式下，只会列出用户选择共享的联系人。没有访问权限时，`list` 会抛出“contacts: not allowed”。
+- `contacts.request()` 请求访问权限（结果是 `.notAsked`、`.denied`、`.limited` 或 `.allowed`），`contacts.list(name:, limit:)` 读取通讯录（可以按姓名查找，有数量上限）。在 iOS 18 的有限访问模式下，只会列出用户选择共享的联系人。没有访问权限时，下面这些调用都会抛出“contacts: not allowed”。
+- 一个 `Contact` 包括平台显示的姓名 `name`，以及 `givenName`、`middleName`、`familyName`、`nickname`、`organization`、`jobTitle`；`phones` 和 `emails` 是 `Item`（一个 `label`，如 "mobile"、"work"，和一个 `value`）；`addresses` 是 `Address`（`label`、`street`、`city`、`region`、`postalCode`、`country`）；`birthday` 写作 "yyyy-MM-dd"，没有年份时写作 "--MM-dd"；还有 `note` 和 `hasImage`。
+- 有访问权限时，`contacts.contact(id)` 按 id 读取一位联系人（已被删除时返回 none）；`create(contact)` 不经过表单，直接在默认账户中新建一位联系人，并返回它的 id；`update(contact)` 把这个 `Contact` 的内容保存到同一 id 的联系人上（姓名、组织、职位、电话、邮箱、地址、生日和备注；没写的部分会被清掉）；`delete(id)` 删除它。联系人已不存在时，会抛出“contacts: no such contact”。
+- `contacts.image(id, thumbnail:)` 把联系人的头像写到应用缓存目录里的一个文件，并返回它的路径（没有头像时返回 ""）；`setImage(id, path)` 用一个图片文件设置头像（传 "" 则去掉头像）。
+- `contacts.changes()` 是一个 stream：每当通讯录发生变化时（无论是本应用、其他应用改的，还是账户同步带来的）给出一个 `Change`。平台不会告诉你具体改了什么，需要重新读取。
 
-在 Mac 上用的是 Contacts 框架：`pick` 是系统的选择器，以弹出框的形式从窗口顶部弹出；`add` 则在窗口上方弹出一个警告框征求用户同意（macOS 没有新建联系人界面），然后再保存。Linux 读写 Evolution Data Server 的通讯录，详见[在 Linux 上](#在-linux-上)。Windows 只向打包应用开放联系人：`request` 返回 `.denied`，`pick` 会抛出错误，`add` 会在用户的联系人应用中打开一个 vCard。浏览器在支持 Contact Picker 的地方（Android 上的 Chrome）可以选择一位联系人，`add` 会下载一个 vCard。
+```asuka check
+import platform/contacts
+
+component Colleague(id: string) {
+  state who = ""
+
+  Column {
+    Text(who)
+    Button("Promote") {
+      on press {
+        if var c = try await contacts.contact(id) {
+          c.jobTitle = "Lead engineer"
+          c.emails = c.emails + [contacts.Item(label: "work", value: "ada@example.com")]
+          try await contacts.update(c)
+        }
+      }
+    }
+  }
+
+  task {
+    who = (try? await contacts.contact(id))?.name ?? ""
+    for await _ in contacts.changes() {
+      who = (try? await contacts.contact(id))?.name ?? "(deleted)"
+    }
+  }
+}
+
+app { Colleague(id: "") }
+```
+
+在 iOS 和 Mac 上，读写联系人的 `note` 需要 Apple 的专用 entitlement（`com.apple.developer.contacts.notes`，需要向 Apple 申请）：没有它时，`note` 读出来是 ""，也不会被写入。在 Android 上，联系人的 id 是它的 lookup key，即使 Android 把它和另一位联系人合并，也还能找到它；`update` 会把内容写进它第一个应用可以修改的 raw contact。头像在 Android 上和 iOS、Mac 上一样保存两种尺寸（`thumbnail`），Linux 上只有一种。
+
+在 Mac 上用的是 Contacts 框架：`pick` 是系统的选择器，以弹出框的形式从窗口顶部弹出；`add` 则在窗口上方弹出一个警告框征求用户同意（macOS 没有新建联系人界面），然后再保存。Linux 读写 Evolution Data Server 的通讯录，详见[在 Linux 上](#在-linux-上)。Windows 只向打包应用开放联系人：`request` 返回 `.denied`，`pick` 会抛出错误，读写联系人会抛出“contacts: not allowed”，`changes` 不会给出任何变化，`add` 会在用户的联系人应用中打开一个 vCard。浏览器在支持 Contact Picker 的地方（Android 上的 Chrome）可以选择一位联系人，`add` 会下载一个 vCard；其余和 Windows 一样。
 
 ## 日历：platform/calendar
 
@@ -2917,8 +2953,46 @@ async fn addDemo() throws -> bool {
 - `calendar.add(event)` 显示系统的事件编辑器，并预先填好信息，由用户来保存事件，然后返回用户是否保存了；不需要请求权限（iOS 17 及以上）。iOS 会告诉你事件是否已保存，Android 的日历应用则不会。
 - `calendar.request()` 请求访问权限（结果是 `.notAsked`、`.denied`、`.writeOnly` 或 `.full`）；拿到 `.full` 后，`calendar.calendars()` 列出所有日历，`calendar.events(from:, to:, calendars:)` 列出两个时间点之间的事件，重复事件的每一次都会单独列出。没有 `.full` 时，它们会抛出“calendar: not allowed”。
 - 事件的 `start` 和 `end` 是 `time.Time`。全天事件的则以天为单位：分别是第一天的 UTC 零点，以及最后一天的次日 UTC 零点。
+- 拿到完整访问权限后，`calendar.event(id)` 按 id 读取一个事件（重复事件返回它的第一次，已被删除时返回 none）；`create(event)` 不经过表单，直接把事件保存到 `calendarId` 指定的日历（为空时用默认日历），并返回它的 id（iOS 17 的只写权限也可以这样做）；`update(event, span:)` 保存它的标题、时间、地点、备注、链接、重复规则和提醒；`delete(event, span:)` 删除它。事件已不存在时，会抛出“calendar: no such event”。
+- 事件的 `recurrence` 描述它如何重复，含义与 RFC 5545 的 RRULE 相同：`frequency`（`.daily`、`.weekly`、`.monthly`、`.yearly`）、`interval`（比如每 2 周）、星期几（`days`：`Day(weekday: .monday)`，或者 `Day(weekday: .friday, nth: -1)`，即每月最后一个星期五）、每月的哪几天（`monthDays`）和哪几个月（`months`），以及何时结束：重复 `count` 次后，或到 `until` 为止。`events` 给出的每一次都带着所属系列的规则，以及它的 `occurrence`：这一次在系列中原本的开始时间。
+- `span` 决定修改或删除重复事件时影响哪几次：`.this` 只影响这一次（单独移动或修改它）；`.future` 影响这一次和之后的所有次（修改时，它们会成为一个新的系列，使用这个事件的重复规则）；`.all` 影响整个系列（修改时，整个系列平移的距离等于这一次相对原定时间移动的距离）。
+- `alarms` 是每个提醒在开始前多久响起（`0s` 表示开始时）。`attendees` 是受邀的人，带有他们的 `role`、`response`，以及是否是用户本人（`me`）；它们是只读的：邀请由日历所属的账户发送。
+- `calendar.createCalendar(title, color:)` 新建一个应用自己的日历并返回它；`deleteCalendar(id)` 删除一个日历及其中的事件，前提是它所属的账户允许应用这样做。
+- `calendar.changes()` 是一个 stream：每当事件或日历发生变化时（无论是本应用、其他应用改的，还是账户同步带来的）给出一个 `Change`。平台不会告诉你具体改了什么，需要重新读取。
 
-在 Mac 上用的是 EventKit：`add` 在窗口上方弹出一个警告框征求用户同意（macOS 没有供应用使用的事件编辑器），然后再保存。Linux 读写 Evolution Data Server 的日历。Windows 只向打包应用开放日历：`request` 返回 `.denied`，`add` 会在用户的日历应用中打开一个 iCalendar 文件（并返回 false，因为 Windows 不会告诉应用是否保存了）。浏览器无法读取日历；`add` 会下载一个 `.ics` 文件。
+```asuka check
+import platform/calendar
+import std/time
+
+/// 每周一和周三的站会，共十次，开始前 10 分钟提醒；
+/// 然后把下一次推迟一小时，并从那一次起截断系列。
+async fn plan() throws {
+  if try await calendar.request() != .full {
+    return
+  }
+  let start = time.date(2026, 12, 7, hour: 9)
+  let id = try await calendar.create(calendar.Event(
+    title: "Standup", start: start, end: start + 15min,
+    recurrence: calendar.Recurrence(frequency: .weekly, days: [calendar.Day(weekday: .monday), calendar.Day(weekday: .wednesday)], count: 10),
+    alarms: [10min],
+  ))
+  let week = try await calendar.events(from: start, to: start + 7 * 24h)
+  if var next = week.find(e => e.id == id && e.start.isAfter(start)) {
+    next.start = next.start + 1h
+    next.end = next.end + 1h
+    try await calendar.update(next, span: .this)
+    try await calendar.delete(next, span: .future)
+  }
+}
+
+app {
+  Button("Plan") { on press { try await plan() } }
+}
+```
+
+在 iOS 和 Mac 上用的是 EventKit：只有每周、每月或每年重复的规则才能指定星期几，只有每月或每年重复的规则才能指定每月的哪几天，只有每年重复的规则才能指定月份；`createCalendar` 把日历建在新事件默认所在的账户里（iCloud 或本机），`deleteCalendar` 只能删除账户允许删除的日历。Android 的 Calendar Provider 把应用的日历放在设备上的一个本地账户里，`deleteCalendar` 删的就是这些（其他账户自己的日历由账户管理）。提醒对应的是 EventKit 的 alarm、Android 的 reminder 和 Evolution 的提醒。
+
+在 Mac 上，`add` 在窗口上方弹出一个警告框征求用户同意（macOS 没有供应用使用的事件编辑器），然后再保存。Linux 读写 Evolution Data Server 的日历，`createCalendar` 新建的是 Evolution 自己的本地日历。Windows 只向打包应用开放日历：`request` 返回 `.denied`，读写日历会抛出“calendar: not allowed”，`changes` 不会给出任何变化，`add` 会在用户的日历应用中打开一个 iCalendar 文件（带上重复规则和提醒），并返回 false，因为 Windows 不会告诉应用是否保存了。浏览器和 Windows 一样，它的 `add` 会下载一个 `.ics` 文件。
 
 ## 主屏幕小组件：platform/widget
 

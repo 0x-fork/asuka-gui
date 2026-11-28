@@ -997,6 +997,8 @@ typedef struct _EVCard EVCard;
 typedef struct _ICalComponent ICalComponent;
 typedef struct _ICalTime ICalTime;
 typedef struct _ICalTimezone ICalTimezone;
+typedef struct _EBookClientView EBookClientView;
+typedef struct _ECalClientView ECalClientView;
 typedef gboolean (*ECalRecurInstanceCb)(ICalComponent *comp, ICalTime *start, ICalTime *end, gpointer data, GCancellable *cancellable, GError **error);
 
 typedef enum { ADW_DIALOG_AUTO, ADW_DIALOG_FLOATING, ADW_DIALOG_BOTTOM_SHEET } AdwDialogPresentationMode;

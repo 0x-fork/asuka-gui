@@ -110,6 +110,15 @@ async fn run(work: async fn() throws -> string) {
   }
 }
 
+/// The demo's contacts.
+async fn adas() throws -> [contacts.Contact] = (try await contacts.list(name: "Asuka")).filter(c => c.givenName == "Ada" && c.familyName == "Asuka")
+
+/// The demo's repeating event's occurrences in the coming week.
+async fn standups() throws -> [calendar.Event] {
+  let now = time.now()
+  return (try await calendar.events(from: now, to: now + 8 * 24h)).filter(e => e.title.hasPrefix("Asuka standup"))
+}
+
 /// The live activity started last, and when its trip ends.
 state trip: liveactivity.Activity? = none
 state tripEnd = time.now()
@@ -420,6 +429,86 @@ screen Services {
               "{e.title} {e.start.format("HH:mm")}–{e.end.format("HH:mm")} {e.location}"
             })
             return "{es.count()} events around now: {lines.joined("; ")}"
+          })
+        }
+      }
+      Item("Add a repeating event") {
+        on press {
+          await run(() => {
+            if try await calendar.request() != .full { return "calendar access: not full" }
+            let start = (time.now() + 24h).truncate(1h)
+            let id = try await calendar.create(calendar.Event(
+              title: "Asuka standup", location: "Online", start: start, end: start + 15min,
+              recurrence: calendar.Recurrence(frequency: .daily, count: 5), alarms: [10min],
+            ))
+            let found = try await standups()
+            return "added {id}: {found.count()} occurrences, {found.map(e => e.start.format("MMM d HH:mm")).joined(", ")}"
+          })
+        }
+      }
+      Item("Move its second occurrence") {
+        on press {
+          await run(() => {
+            let found = try await standups()
+            if found.count() < 2 { return "add the repeating event first" }
+            var second = found[1]
+            second.title = "Asuka standup (moved)"
+            second.start = second.start + 1h
+            second.end = second.end + 1h
+            try await calendar.update(second, span: .this)
+            let after = try await standups()
+            return "moved: {after.map(e => "{e.title} {e.start.format("MMM d HH:mm")}").joined("; ")}"
+          })
+        }
+      }
+      Item("Delete the series") {
+        on press {
+          await run(() => {
+            let found = try await standups()
+            if found.isEmpty() { return "no repeating event" }
+            try await calendar.delete(found[0], span: .all)
+            return "deleted: {(try await standups()).count()} occurrences left"
+          })
+        }
+      }
+      Item("Create a contact") {
+        on press {
+          await run(() => {
+            if try await contacts.request() == .denied { return "contacts access: denied" }
+            let id = try await contacts.create(contacts.Contact(
+              givenName: "Ada", familyName: "Asuka", organization: "Asuka", jobTitle: "Tester",
+              phones: [contacts.Item(label: "mobile", value: "+1 555 0100")],
+              emails: [contacts.Item(label: "work", value: "ada@example.com")],
+            ))
+            return "created {id}"
+          })
+        }
+      }
+      Item("Edit the contact") {
+        on press {
+          await run(() => {
+            let found = try await adas()
+            if found.isEmpty() { return "create the contact first" }
+            var c = found[0]
+            c.middleName = "Lovelace"
+            c.jobTitle = "Engineer"
+            c.phones = c.phones + [contacts.Item(label: "home", value: "+1 555 0101")]
+            c.addresses = [contacts.Address(label: "work", street: "1 Infinite Loop", city: "Cupertino", region: "CA", postalCode: "95014", country: "USA")]
+            c.birthday = "1815-12-10"
+            try await contacts.update(c)
+            let after = (try await contacts.contact(c.id))!
+            return "edited {after.name}: {after.jobTitle}, {after.phones.count()} phones, {after.addresses.map(a => a.city).joined(", ")}, born {after.birthday}"
+          })
+        }
+      }
+      Item("Delete the contact") {
+        on press {
+          await run(() => {
+            let found = try await adas()
+            for c in found {
+              try await contacts.delete(c.id)
+            }
+            return "deleted {found.count()} contacts"
           })
         }
       }

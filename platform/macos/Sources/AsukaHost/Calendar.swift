@@ -1,10 +1,12 @@
 // platform/calendar on a Mac, with EventKit as on iOS: "request" answers u8
 // access (not asked, denied, write only, full), "calendars" and "events"
 // (JSON: from, to in ms, calendars) JSON, "add" (an event's JSON) u8
-// saved. macOS has no event editor for apps (EventKitUI is iOS's): "add"
-// asks with an alert over the window (the title, its dates, its place)
-// and saves it on Add, which needs only write access (macOS 14). macOS
-// asks once, with the app's NSCalendarsFullAccessUsageDescription
+// saved; the methods that write without a form, and "nextChange", are
+// CalendarStore.swift's (iOS's too). macOS has no event editor for apps
+// (EventKitUI is iOS's): "add" asks with an alert over the window (the
+// title, its dates, its place) and saves it on Add, which needs only
+// write access (macOS 14). macOS asks once, with the app's
+// NSCalendarsFullAccessUsageDescription
 // (NSCalendarsWriteOnlyAccessUsageDescription for adding only).
 import AppKit
 import EventKit
@@ -58,17 +60,7 @@ import EventKit
     /// days at UTC midnight (as Android keeps them), their end the day
     /// after the last (EventKit's is the last day's end).
     nonisolated static func eventMs(_ start: Date, _ end: Date, allDay: Bool, _ tz: TimeZone) -> (Int64, Int64) {
-        func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded(.down)) }
-        guard allDay else { return (ms(start), ms(end)) }
-        var local = Calendar(identifier: .gregorian)
-        local.timeZone = tz
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        func day(_ d: Date) -> Date {
-            let c = local.dateComponents([.year, .month, .day], from: d)
-            return utc.date(from: DateComponents(year: c.year, month: c.month, day: c.day))!
-        }
-        return (ms(day(start)), ms(utc.date(byAdding: .day, value: 1, to: day(end))!))
+        AsukaEventKit.wireMs(start, end, allDay: allDay, tz)
     }
 
     /// "add"'s start and end as EventKit takes them: all-day days (UTC on
@@ -76,27 +68,7 @@ import EventKit
     /// the start an hour after it (the start's day, all day). No start:
     /// the next hour.
     nonisolated static func addTimes(_ startMs: Int64, _ endMs: Int64, allDay: Bool, _ tz: TimeZone, now: Date) -> (Date, Date) {
-        var local = Calendar(identifier: .gregorian)
-        local.timeZone = tz
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        var start = Date(timeIntervalSince1970: Double(startMs) / 1000), end = Date(timeIntervalSince1970: Double(endMs) / 1000)
-        if startMs <= 0 {
-            start = local.dateInterval(of: .hour, for: now)!.start.addingTimeInterval(3600)
-            end = start
-        }
-        if allDay {
-            func midnight(_ c: DateComponents) -> Date { local.date(from: DateComponents(year: c.year, month: c.month, day: c.day))! }
-            if startMs > 0 {
-                start = midnight(utc.dateComponents([.year, .month, .day], from: start))
-                end = midnight(utc.dateComponents([.year, .month, .day], from: end))
-            } else {
-                start = midnight(local.dateComponents([.year, .month, .day], from: now))
-                end = start
-            }
-            return end > start ? (start, end.addingTimeInterval(-1)) : (start, start)
-        }
-        return end > start ? (start, end) : (start, start.addingTimeInterval(3600))
+        AsukaEventKit.ekTimes(startMs, endMs, allDay: allDay, tz, now: now)
     }
 
     /// "add"'s JSON.
@@ -104,9 +76,11 @@ import EventKit
         var title = "", location = "", notes = "", url = "", calendarID = ""
         var startMs: Int64 = 0, endMs: Int64 = 0
         var allDay = false
+        var json: [String: Any] = [:]
 
         init() {}
         init(_ o: [String: Any]) {
+            json = o
             func s(_ k: String) -> String { o[k] as? String ?? "" }
             title = s("title"); location = s("location"); notes = s("notes"); url = s("url"); calendarID = s("calendarId")
             startMs = (o["startMs"] as? NSNumber)?.int64Value ?? 0
@@ -134,14 +108,7 @@ import EventKit
         return String(format: "#%02x%02x%02x", ch(c.redComponent), ch(c.greenComponent), ch(c.blueComponent))
     }
 
-    nonisolated static func eventJSON(_ e: EKEvent) -> [String: Any] {
-        let (s, en) = eventMs(e.startDate, e.endDate, allDay: e.isAllDay, TimeZone.current)
-        return [
-            "id": e.eventIdentifier ?? "", "calendarId": e.calendar?.calendarIdentifier ?? "",
-            "title": e.title ?? "", "location": e.location ?? "", "notes": e.notes ?? "", "url": e.url?.absoluteString ?? "",
-            "startMs": s, "endMs": en, "allDay": e.isAllDay,
-        ]
-    }
+    nonisolated static func eventJSON(_ e: EKEvent) -> [String: Any] { AsukaEventKit.eventJSON(e) }
 
     /// Saves the event, once the user said Add: write access is enough.
     func save(_ o: Args, _ start: Date, _ end: Date, _ reply: @escaping (Result<Data, Error>) -> Void) {
@@ -149,11 +116,8 @@ import EventKit
             guard Self.access() >= 2 else { reply(.failure(asukaNotAllowed)); return }
             let s = self.store
             let e = EKEvent(eventStore: s)
+            AsukaEventKit.apply(AsukaEventKit.Fields(o.json), to: e, rules: true, .current)
             e.title = o.title
-            if !o.location.isEmpty { e.location = o.location }
-            if !o.notes.isEmpty { e.notes = o.notes }
-            if !o.url.isEmpty, let u = URL(string: o.url) { e.url = u }
-            e.isAllDay = o.allDay
             e.startDate = start
             e.endDate = end
             var c: EKCalendar?
@@ -177,8 +141,11 @@ import EventKit
 
     // MARK: The module
 
+    /// EKEventStoreChanged, once someone waits for it with full access.
+    private lazy var feed = AsukaEventKit.feed({ [unowned self] in self.store }, access: { Self.access() })
+
     func methods() -> [String: AsukaModuleMethod] {
-        [
+        var m: [String: AsukaModuleMethod] = [
             "request": { [unowned self] _, reply in
                 if Self.access() == 3 {
                     reply(.success(Data([3])))
@@ -188,10 +155,7 @@ import EventKit
             },
             "calendars": { [unowned self] _, reply in
                 guard Self.access() == 3 else { reply(.failure(asukaNotAllowed)); return }
-                let out: [[String: Any]] = self.store.calendars(for: .event).map { c in
-                    ["id": c.calendarIdentifier, "title": c.title, "color": Self.hex(c.color),
-                     "source": c.source?.title ?? "", "writable": c.allowsContentModifications]
-                }
+                let out: [[String: Any]] = self.store.calendars(for: .event).map { AsukaEventKit.calendarJSON($0) }
                 reply(Result { try JSONSerialization.data(withJSONObject: out) })
             },
             "events": { [unowned self] args, reply in
@@ -242,5 +206,7 @@ import EventKit
                 }
             },
         ]
+        m.merge(AsukaEventKit.methods({ [unowned self] in self.store }, access: { Self.access() }, feed: feed)) { a, _ in a }
+        return m
     }
 }

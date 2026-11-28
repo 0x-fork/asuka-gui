@@ -440,7 +440,7 @@ browser:
   `notAvailable`): `platform/review`, `platform/integrity`, `platform/agerange`,
   `platform/appleauth`, `platform/icloud`, `platform/periodic`, `platform/widget`,
   `platform/liveactivity`, `platform/photos` (`.denied`: `device.pickMedia`
-  picks photos and videos), reading contacts and calendars, `platform/transcribe`'s
+  picks photos and videos), reading and writing contacts and calendars ("not allowed"; their `changes` give nothing), `platform/transcribe`'s
   `file`, `platform/screen`'s `preventCapture` and `screenshots()`.
 
 ## Notifications and Web Push

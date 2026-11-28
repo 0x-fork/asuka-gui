@@ -62,8 +62,8 @@ web need nothing declared (see each one's section below).
 | `platform/periodic` | WorkManager | `fetch` and `processing` background modes; the task identifiers |
 | `platform/sensors` | `ACTIVITY_RECOGNITION` (the pedometer) | `NSMotionUsageDescription` (the pedometer) |
 | `platform/speech` | the text-to-speech engine's visibility (`<queries>`) | |
-| `platform/contacts` | `READ_CONTACTS` (for `list`) | `NSContactsUsageDescription` |
-| `platform/calendar` | `READ_CALENDAR`, `WRITE_CALENDAR` (for `calendars`, `events`) | `NSCalendarsFullAccessUsageDescription`, `NSCalendarsWriteOnlyAccessUsageDescription`, `NSCalendarsUsageDescription` |
+| `platform/contacts` | `READ_CONTACTS`, `WRITE_CONTACTS` (for `list`, `contact`, `create`, `update`, `delete`, `image`, `setImage`, `changes`) | `NSContactsUsageDescription` |
+| `platform/calendar` | `READ_CALENDAR`, `WRITE_CALENDAR` (for `calendars`, `events`, `event`, `create`, `update`, `delete`, `createCalendar`, `deleteCalendar`, `changes`) | `NSCalendarsFullAccessUsageDescription`, `NSCalendarsWriteOnlyAccessUsageDescription`, `NSCalendarsUsageDescription` |
 | `platform/compose` | the visibility of the apps for `mailto:` and `smsto:` (`<queries>`) | `mailto` in `LSApplicationQueriesSchemes` |
 | `platform/nfc` | `NFC`; `uses-feature android.hardware.nfc` (not required); asuka.toml's `nfc` filters ([NFC tags](nfc.md)) | `NFCReaderUsageDescription`; Core NFC's entitlement; asuka.toml's `nfc` AIDs and FeliCa system codes |
 | `platform/bluetooth` | `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`; the background scan's receiver (for `backgroundScan`; see [Bluetooth](bluetooth.md#what-the-build-adds)) | `NSBluetoothAlwaysUsageDescription`; `bluetooth-central`, `bluetooth-peripheral` for `bluetooth.background` (`bluetooth-central` for `backgroundScan`), and the launch class that makes the managers iOS restores |
@@ -122,7 +122,7 @@ UserNotifications, AuthenticationServices), except where a Mac differs:
 | `platform/camera` | `take()`: a sheet over the window with a live preview, Take Photo and Cancel (AppKit has no camera screen). `camera.View`'s "back" is the built-in camera (a Mac has no back one), or the one plugged in; scanning codes in it needs macOS 13. Its zoom is digital, in photo mode, up to 4Ã (the preview scaled, photos and frames cropped to the middle); a Mac has no exposure bias, and the torch, the flash and focusing at a point are there only where the camera has them (an iPhone as a Continuity Camera) |
 | `platform/record` | No audio session: other apps' sound plays on; `background` changes nothing, a Mac app records out of sight anyway |
 | `platform/nowplaying` | `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter`, as on iOS: Control Center's and the menu bar's Now Playing, the keyboard's media keys, AirPods. A Mac needs no audio session or background mode |
-| `platform/contacts`, `platform/calendar` | `add` asks in an alert over the window (macOS has no new contact or event screen), then saves, asking for access first |
+| `platform/contacts`, `platform/calendar` | `add` asks in an alert over the window (macOS has no new contact or event screen), then saves, asking for access first; the rest is as on iOS: the Contacts framework and EventKit |
 | `platform/photos` | PhotoKit, as on iOS: photos and videos, albums, deleting (with the system's question) and changes; a Mac has no limited library: `manageLimited` does nothing |
 | `platform/library` | Photos and videos go to Photos; `.downloads` and `.music` to the user's `~/Downloads` and `~/Music`, in the folder asked |
 | `platform/biometric` | Touch ID's prompt, or the user's password (not with `noPasscode`) |
@@ -176,7 +176,7 @@ device without it:
 | `platform/passkey` | Windows' WebAuthn (webauthn.dll, Windows 10 1903 and later, x64 and ARM64): Windows Hello's passkeys, a security key, a phone's (Windows 11). The client data's origin is `https://` and the `rp.id`; the domain needs no file for the app |
 | `platform/webauth` | A window over the app's with WebView2 in it (the app's web profile; `ephemeral`: a throwaway one) |
 | `platform/js` | A WebView2 that's never shown |
-| `platform/contacts`, `platform/calendar` | Windows gives the contacts and calendars to packaged apps only: `request` says `.denied`; `add` opens a vCard or an event file in the user's contacts or calendar app, and answers false (Windows doesn't say whether it was saved) |
+| `platform/contacts`, `platform/calendar` | Windows gives the contacts and calendars to packaged apps only: `request` says `.denied`, reading and writing them throws "not allowed", `changes` gives nothing; `add` opens a vCard or an event file in the user's contacts or calendar app, and answers false (Windows doesn't say whether it was saved) |
 | `platform/photos` | The Pictures folder's photos and the Videos folder's videos (no permission to ask); screenshots are the Screenshots folder's. Albums are Pictures' folders (Camera Roll and Screenshots the system's; a title already taken becomes "Title (2)"), and adding copies into them; `favorite` is a five-star rating. `delete` moves the files to the Recycle Bin without asking, as Explorer does (unless the user turned its confirmation on). `changes` names the files where Windows says (none when many change at once) |
 | `platform/library` | The user's Downloads, Videos, Music and Pictures folders, in the folder asked |
 | `platform/vision` | Windows's OCR, in the languages whose OCR is installed (Settings, Time & language), and its face detector; codes as `platform/scan` reads them |
@@ -247,7 +247,7 @@ names what's missing.
 | `platform/screen` | `lock`, `setBars`, `preventCapture` and `setBrightness` do nothing; `screenshots()` says nothing |
 | `platform/appicon` | `set` throws `notAvailable`: the launcher shows the desktop file's icon |
 | `platform/sensors` | iio-sensor-proxy (convertibles, tablets): the light sensor, in lux, and the accelerometer's orientation as 1 g along the axis that's up, as it turns. No others: `available` is false, and the streams and `steps` throw `SensorError.notAvailable` |
-| `platform/contacts`, `platform/calendar` | Evolution Data Server's address books and calendars (GNOME Contacts', GNOME Calendar's, the online accounts'): access is `.allowed` (calendars' `.full`) when it has one; `pick` is a dialog of the contacts with a search field; `add` asks, then saves in the default address book or the event's calendar. Without it: contacts' access is `.denied`, calendars' `.writeOnly`; `add` opens a vCard or an iCalendar file in the user's contacts or calendar app, and answers false; `contacts.pick` throws |
+| `platform/contacts`, `platform/calendar` | Evolution Data Server's address books and calendars (GNOME Contacts', GNOME Calendar's, the online accounts'): access is `.allowed` (calendars' `.full`) when it has one; `pick` is a dialog of the contacts with a search field; `add` asks, then saves in the default address book or the event's calendar; `create`, `update` and `delete`, repeating events' spans, alarms and attendees, `createCalendar` (a calendar on the computer, Evolution's own) and `deleteCalendar` (one its account lets go), and `changes` (Evolution's views of each address book and calendar) are as on the phones; a contact's picture is kept at one size. Without it: contacts' access is `.denied`, calendars' `.writeOnly`; reading and writing them throws "not allowed", `changes` gives nothing; `add` opens a vCard or an iCalendar file in the user's contacts or calendar app, and answers false; `contacts.pick` throws |
 | `platform/photos`' library, `platform/appleauth`, `platform/widget`, `platform/liveactivity` | None on Linux: the library's access is `.denied`; `appleauth.available()` is false and its button shows nothing; `liveactivity.start` "liveactivity: not available"; `widget.set` does nothing, and `actions()` gives nothing. `platform/splash` has nothing to hold |
 | `platform/purchase` | No store: `available()` is false, the rest throw `PurchaseError.notAvailable` |
 | `platform/icloud` | No iCloud: "icloud: not available" |
@@ -288,7 +288,7 @@ and its service worker for notifications and Web Push.
 | `platform/passkey` | WebAuthn's `navigator.credentials`, the browser's sheet: the `rp.id` is the page's site, or a domain it's under (`asuka.toml`'s `passkeys` isn't needed) |
 | `platform/webauth` | A popup, done when it comes back to a page of the app's own origin (a custom scheme can't open a page) |
 | `platform/js` | A hidden, sandboxed frame |
-| `platform/contacts`, `platform/calendar` | `contacts.pick` where the browser has the Contact Picker (Chrome on Android); `add` downloads a vCard or an `.ics` file; reading them isn't on the web |
+| `platform/contacts`, `platform/calendar` | `contacts.pick` where the browser has the Contact Picker (Chrome on Android); `add` downloads a vCard or an `.ics` file; reading and writing them throws "not allowed", and `changes` gives nothing |
 | `platform/screen` | `lock` only full screen or in an installed app; hiding the bars is full screen; no `preventCapture`, `screenshots()` or `setBrightness` |
 | `platform/appicon` | `set` changes the page's icon (its tab's), and again on the next visit; an installed web app keeps the manifest's |
 | `platform/background` | The page runs while it's open; a task adds nothing, and has no notification |
@@ -4339,19 +4339,77 @@ component Invite {
   permission asked.
 - `contacts.request()` asks for access (`.notAsked`, `.denied`,
   `.limited`, `.allowed`), and `contacts.list(name:, limit:)` reads the
-  address book (by name, up to a limit): each `Contact`'s names,
-  `organization` and `jobTitle`, `phones` and `emails` with their
-  labels, `birthday`, `note`. iOS 18's limited access lists the contacts
-  the user chose. Without access, `list` throws "contacts: not allowed".
+  address book (by name, up to a limit). iOS 18's limited access lists
+  the contacts the user chose. Without access, the calls below throw
+  "contacts: not allowed".
+- A `Contact` has its `name` as the platform shows it, `givenName`,
+  `middleName`, `familyName`, `nickname`, `organization`, `jobTitle`,
+  `phones` and `emails` (`Item`s: a `label`, "mobile", "work", and a
+  `value`), `addresses` (`Address`: `label`, `street`, `city`, `region`,
+  `postalCode`, `country`), `birthday` ("yyyy-MM-dd", or "--MM-dd"
+  without a year), `note` and `hasImage`.
+- With access, `contacts.contact(id)` reads one by its id (none if it's
+  gone); `create(contact)` saves a new one in the default account,
+  without a form, and answers its id; `update(contact)` saves what the
+  contact says in the one of its id (its names, organization, job
+  title, phones, emails, addresses, birthday and note: what it doesn't
+  say is taken away); `delete(id)` deletes it. A contact that's gone
+  throws "contacts: no such contact".
+- `contacts.image(id, thumbnail:)` writes the contact's picture to a
+  file in the app's caches and answers its path ("" without one), and
+  `setImage(id, path)` sets it from an image file ("" takes it away).
+- `contacts.changes()` is a stream that gives a `Change` each time the
+  address book changes, here or in another app or as an account syncs.
+  The platforms don't say what changed: read again.
+
+```asuka check
+import platform/contacts
+
+component Colleague(id: string) {
+  state who = ""
+
+  Column {
+    Text(who)
+    Button("Promote") {
+      on press {
+        if var c = try await contacts.contact(id) {
+          c.jobTitle = "Lead engineer"
+          c.emails = c.emails + [contacts.Item(label: "work", value: "ada@example.com")]
+          try await contacts.update(c)
+        }
+      }
+    }
+  }
+
+  task {
+    who = (try? await contacts.contact(id))?.name ?? ""
+    for await _ in contacts.changes() {
+      who = (try? await contacts.contact(id))?.name ?? "(deleted)"
+    }
+  }
+}
+
+app { Colleague(id: "") }
+```
+
+On iOS and the Mac a contact's `note` needs Apple's entitlement for it
+(`com.apple.developer.contacts.notes`, which Apple grants on request):
+without it, `note` reads "" and isn't written. On Android a contact's id
+is its lookup key, which still finds it after Android joins it with
+another; `update` writes the details in its first raw contact the app
+may change, and the picture is kept at two sizes (`thumbnail`), as on
+iOS and the Mac; Linux keeps one.
 
 On a Mac it's the Contacts framework: `pick` is the system's picker, a
 popover from the window's top, and `add` asks in an alert over the
 window (macOS has no new contact screen), then saves. Linux reads and
 writes Evolution Data Server's address books, as [On Linux](#on-linux)
 says. Windows gives the contacts to packaged apps only: `request` says
-`.denied`, `pick` throws, and `add` opens a vCard in the user's contacts
-app. A browser picks one where it has the Contact Picker (Chrome on
-Android), and `add` downloads a vCard.
+`.denied`, `pick` throws, the reading and writing throw "contacts: not
+allowed", `changes` gives nothing, and `add` opens a vCard in the user's
+contacts app. A browser picks one where it has the Contact Picker
+(Chrome on Android), and `add` downloads a vCard; the rest are as on
+Windows.
 
 ## Calendars: platform/calendar
 
@@ -4376,14 +4434,86 @@ async fn addDemo() throws -> bool {
   they throw "calendar: not allowed".
 - An event's `start` and `end` are `time.Time`s. An all-day event's
   are days: midnight UTC of the first, and of the day after the last.
+- With full access, `calendar.event(id)` reads one by its id (a
+  repeating one's first occurrence, none if it's gone); `create(event)`
+  saves a new one in its `calendarId`'s calendar (none: the default),
+  without a form, and answers its id (iOS 17's write-only access may
+  too); `update(event, span:)` saves its title, times, place, notes,
+  link, recurrence and alarms; `delete(event, span:)` deletes it. An
+  event that's gone throws "calendar: no such event".
+- An event's `recurrence` says how it repeats, as RFC 5545's RRULE does:
+  `frequency` (`.daily`, `.weekly`, `.monthly`, `.yearly`), `interval`
+  (every 2 weeks), the weekdays (`days`: `Day(weekday: .monday)`, or
+  `Day(weekday: .friday, nth: -1)`, the month's last Friday), the days of
+  the month (`monthDays`) and the months (`months`), and its end: after
+  `count` occurrences or at `until`. Each occurrence `events` gives has
+  its series' rule, and its `occurrence`: its start as the series has it.
+- `span` says which occurrences of a repeating event an update or a
+  delete changes: `.this`, the event's occurrence alone (moved or
+  changed on its own); `.future`, it and those after it (an update makes
+  them a series of their own, with the event's recurrence); `.all`, the
+  series (an update moves it by as much as the event moved from its
+  occurrence).
+- `alarms` are how long before the start each reminder goes off (`0s`:
+  at the start). `attendees` are who's invited, with their `role` and
+  `response` and whether one is the user (`me`); they're read only: the
+  calendar's account sends the invitations.
+- `calendar.createCalendar(title, color:)` makes a calendar of the
+  app's own and answers it; `deleteCalendar(id)` deletes one and its
+  events, where its account lets the app.
+- `calendar.changes()` is a stream that gives a `Change` each time an
+  event or a calendar changes, here or in another app or as an account
+  syncs. The platforms don't say what changed: read again.
 
-On a Mac it's EventKit: `add` asks in an alert over the window (macOS
-has no event editor for apps), then saves. Linux reads and writes
-Evolution Data Server's calendars. Windows gives the calendars to
-packaged apps only: `request` says `.denied`, and `add` opens an
-iCalendar file in the user's calendar app (and answers false: Windows
-doesn't say). A browser can't read calendars; `add` downloads an `.ics`
-file.
+```asuka check
+import platform/calendar
+import std/time
+
+/// A weekly standup on Mondays and Wednesdays, ten times, with a
+/// reminder 10 minutes before; then the next one moved by an hour, and
+/// the series cut after it.
+async fn plan() throws {
+  if try await calendar.request() != .full {
+    return
+  }
+  let start = time.date(2026, 12, 7, hour: 9)
+  let id = try await calendar.create(calendar.Event(
+    title: "Standup", start: start, end: start + 15min,
+    recurrence: calendar.Recurrence(frequency: .weekly, days: [calendar.Day(weekday: .monday), calendar.Day(weekday: .wednesday)], count: 10),
+    alarms: [10min],
+  ))
+  let week = try await calendar.events(from: start, to: start + 7 * 24h)
+  if var next = week.find(e => e.id == id && e.start.isAfter(start)) {
+    next.start = next.start + 1h
+    next.end = next.end + 1h
+    try await calendar.update(next, span: .this)
+    try await calendar.delete(next, span: .future)
+  }
+}
+
+app {
+  Button("Plan") { on press { try await plan() } }
+}
+```
+
+On iOS and the Mac it's EventKit, which takes a weekday only for a
+weekly, monthly or yearly rule, a month day only for a monthly or yearly
+one, and months only for a yearly one; `createCalendar` makes the
+calendar in the account new events go to (iCloud, or the device's), and
+`deleteCalendar` deletes one the account lets go. Android's Calendar
+Provider keeps the app's calendars in a local account on the device,
+the ones `deleteCalendar` is for (an account's own calendars are its to
+keep). Alarms are EventKit's alarms, Android's reminders and
+Evolution's alerts.
+
+On a Mac `add` asks in an alert over the window (macOS has no event
+editor for apps), then saves. Linux reads and writes Evolution Data
+Server's calendars, its own local ones for `createCalendar`. Windows
+gives the calendars to packaged apps only: `request` says `.denied`, the
+reading and writing throw "calendar: not allowed", `changes` gives
+nothing, and `add` opens an iCalendar file (with the rule and the
+alarms) in the user's calendar app, and answers false: Windows doesn't
+say. A browser is as Windows, and its `add` downloads an `.ics` file.
 
 ## Home screen widgets: platform/widget
 
