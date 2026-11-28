@@ -273,6 +273,8 @@ var elementFlags = map[string]string{
 	"WebView": "ASUKA_WEBVIEW",
 	"Video":   "ASUKA_VIDEO",
 	"Shader":  "ASUKA_SHADER",
+	// A shader effect (the effect style key's value) draws with Metal too.
+	"ShaderEffect": "ASUKA_SHADER",
 }
 
 // allFeatures is every flag: the player runs any app.
@@ -293,7 +295,7 @@ func allFeatures() []string {
 func usedFeatures(app *asukaApp, cfg *appConfig) []string {
 	var used []string
 	for _, el := range manifestKeys(elementFlags) {
-		if app.refs("", el) {
+		if app.refs("", el) && !slices.Contains(used, elementFlags[el]) {
 			used = append(used, elementFlags[el])
 		}
 	}

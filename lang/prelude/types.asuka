@@ -645,6 +645,17 @@ struct Uniform {
   value: [float]
 }
 
+/// A shader's effect on a view's content, set as its effect: what calling
+/// a shader whose entry is color, distort or layer makes, its program
+/// and its uniforms' values. A change of the values draws the view again
+/// with the same program; animated runs its time, drawn again every frame
+/// the display draws.
+struct ShaderEffect {
+  program: bytes
+  uniforms: [Uniform] = []
+  animated: bool = false
+}
+
 // ---- Languages ----
 
 /// The user's regional formats: the locale of the formats (which may be

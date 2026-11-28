@@ -1,0 +1,67 @@
+// What the Linux host draws for effects and materials (TestEffects): a
+// color effect grays a red card (half as much once halved, not at all
+// once turned off), a distortion waves stripes as time runs, a layer
+// effect cuts a gradient into cells, and materials blur the stripes under
+// them, one turned and stretched.
+
+shader Gray(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+shader Wave(amplitude: float) {
+  fn distort(pos: vec2) -> vec2 = pos + vec2(sin(pos.y / 6 + time * 4) * amplitude, 0)
+}
+
+shader Cells(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+component Stripes {
+  Row {
+    absolute: true; top: 0; bottom: 0; left: 0; right: 0
+    for c in [#ff0000, #0000ff, #ff0000, #0000ff, #ff0000, #0000ff, #ff0000, #0000ff] {
+      View { grow: 1; background: c }
+    }
+  }
+}
+
+component Effects {
+  state on = true
+  state amount = 1.0
+  Column {
+    padding: 16; gap: 12; align: .start; background: #ffffff
+    Row {
+      gap: 16
+      // Where the window's points are in the capture.
+      View { width: 40; height: 40; background: #00ff00 }
+      View {
+        effect: if on { Gray(amount: amount) } else { none }
+        View { width: 120; height: 40; background: #ff0000 }
+      }
+      View { width: 120; height: 40; background: #ff0000 }
+    }
+    View {
+      width: 160; height: 40
+      effect: Wave(amplitude: 8, animated: true)
+      Stripes()
+    }
+    View {
+      effect: Cells(cell: 20)
+      View { width: 160; height: 40; gradient: Gradient(stops: [Stop(color: #000000, at: 0), Stop(color: #ffffff, at: 1)], endX: 1, endY: 0) }
+    }
+    View {
+      width: 320; height: 120
+      Stripes()
+      View { absolute: true; top: 0; left: 0; right: 0; height: 60; material: .thin }
+      // Turned and stretched: what's behind it turned back.
+      View { absolute: true; top: 72; left: 200; width: 100; height: 36; material: .regular; transform: Transform(rotation: 20, scaleX: 1.2) }
+    }
+    Button("Half gray") { on press { amount = 0.5 } }
+    Button("Effects off") { on press { on = false } }
+  }
+}
+
+app { Effects() }

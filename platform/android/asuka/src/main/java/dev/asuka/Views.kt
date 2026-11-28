@@ -105,6 +105,10 @@ class AsukaNode(val id: Int, val kind: Int, var view: View) {
     var backgroundAnimator: android.animation.Animator? = null
     var gradient: AsukaGradient? = null
     var material = 0 // Style.Material
+    /** Its material's blur of what's behind it (Android 12 and later). */
+    var backdrop: AsukaBackdrop? = null
+    /** Its Effect: a shader on what it draws (Android 13 and later). */
+    var effect: AsukaEffect? = null
     var transition: AsukaTransition? = null
     var match: String? = null // Style.Match's key
     var targetX = Int.MIN_VALUE // the frame's place set last (px), which an animation may still be on its way to
@@ -209,6 +213,11 @@ open class AsukaContainer(context: Context) : ViewGroup(context) {
     // What overflows shows, as on iOS (and React Native's views): only
     // Style.Clip clips.
     init { clipChildren = false }
+
+    /** Draws child as this view draws it (its RenderNode, transform and shadow) on c: a material's backdrop's (Backdrop.kt). */
+    fun drawChildInto(c: android.graphics.Canvas, child: View) {
+        drawChild(c, child, drawingTime)
+    }
 
     /** Reports its pressed state as it changes (a View listening for Pressed). */
     var onPressedChange: ((Boolean) -> Unit)? = null

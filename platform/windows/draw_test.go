@@ -133,3 +133,81 @@ func (s snapshot) at(x, y int) (r, g, b int) {
 	c := color.NRGBAModel.Convert(s.img.At(s.dx+x, s.dy+y)).(color.NRGBA)
 	return int(c.R), int(c.G), int(c.B)
 }
+
+func (s snapshot) px(x, y int) [3]int {
+	r, g, b := s.at(x, y)
+	return [3]int{r, g, b}
+}
+
+// Effects on what views draw (testdata/effects.asuka), each looked at in
+// the window's picture beside a twin without one: a color effect grays
+// its red view, a layer effect cuts its gradient into cells, an animated
+// distortion waves its gradient (two pictures apart differ); a button in
+// a view with an effect takes a click through it; with the effects off
+// every view shows as its twin.
+func TestEffects(t *testing.T) {
+	w := onWindows(t)
+	local, guest := w.job(t)
+	src, err := os.ReadFile(filepath.Join("testdata", "effects.asuka"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buildApp(t, w, string(src), local)
+	d := script(t, w, local, guest, "app.exe", "wait:1500ms", "snap:on", "wait:300ms", "snap:later", "click:Inside", "tap:Off", "wait:800ms", "snap:off")
+	shows(t, d["off"], "off", []string{"Taps 1"})
+	on, later, off := picture(t, local, "on"), picture(t, local, "later"), picture(t, local, "off")
+	red := func(r, g, b int) bool { return r > 200 && g < 50 && b < 50 }
+	gray := func(r, g, b int) bool { return r > 55 && r < 100 && max(r, g, b)-min(r, g, b) < 8 }
+	same := func(a, b [3]int) bool {
+		d := 0
+		for i := range 3 {
+			d = max(d, a[i]-b[i], b[i]-a[i])
+		}
+		return d <= 3
+	}
+	// The color effect: gray, its twin red; off, red.
+	if r, g, b := on.at(76, 46); !gray(r, g, b) {
+		t.Errorf("the gray effect's view: %d %d %d", r, g, b)
+	}
+	if r, g, b := on.at(212, 46); !red(r, g, b) {
+		t.Errorf("its twin: %d %d %d", r, g, b)
+	}
+	if r, g, b := off.at(76, 46); !red(r, g, b) {
+		t.Errorf("the gray effect off: %d %d %d", r, g, b)
+	}
+	// The layer effect: a cell (30 points) is one color, where the
+	// gradient isn't.
+	if a, b := on.px(18, 100), on.px(44, 100); !same(a, b) {
+		t.Errorf("a cell of the cells effect: %v, %v", a, b)
+	}
+	if a, b := on.px(154, 100), on.px(180, 100); same(a, b) {
+		t.Errorf("its twin, there: %v, %v", a, b)
+	}
+	if a, b := off.px(18, 100), off.px(44, 100); same(a, b) {
+		t.Errorf("the cells effect off: %v, %v", a, b)
+	}
+	// The distortion: moved off its twin, and moving.
+	moved, moving := false, false
+	for y := 154; y < 210; y++ {
+		for _, x := range []int{30, 76, 120} {
+			if !same(on.px(x, y), on.px(x+136, y)) {
+				moved = true
+			}
+			if !same(on.px(x, y), later.px(x, y)) {
+				moving = true
+			}
+			if !same(off.px(x, y), off.px(x+136, y)) {
+				t.Errorf("the wave off, at %d, %d: %v, its twin %v", x, y, off.px(x, y), off.px(x+136, y))
+			}
+		}
+	}
+	if !moved {
+		t.Errorf("the wave doesn't move its view's gradient")
+	}
+	if !moving {
+		t.Errorf("the wave is still")
+	}
+	if t.Failed() {
+		t.Logf("%s", d["on"])
+	}
+}

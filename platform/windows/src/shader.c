@@ -12,7 +12,8 @@
 // frame whenever none is rendering, so the frame rate is what the GPU and
 // the copy afford, up to the timer's. A view larger than a texture can be
 // renders at a fraction of its pixels, which the program's positions are
-// still.
+// still. A view's effect (effect.c) renders on the same device and thread,
+// its content uploaded to a texture its program reads as image 3.
 #include "host.h"
 #include "parts.h"
 #include "draw.h"
@@ -22,24 +23,20 @@
 
 // ---- The shader's code (internal/shadercode's Encode) ----
 
-typedef struct {
-	char *hlsl;  // the pixel shader: asuka_ps
-	uint32_t lanes, size, scale;
-	int32_t time;  // -1: no float Time
-	uint32_t cb_size;
-	uint32_t *offsets;  // per lane, in cbuffer b0
-} code;
+typedef wh_gpu_code code;
 
-static void code_free(code *c) {
+void wh_gpu_code_free(code *c) {
 	if (!c) return;
 	free(c->hlsl);
 	free(c->offsets);
 	free(c);
 }
 
-// decode_code reads Encode's bytes: NULL, with why, if they're bad or
+#define code_free wh_gpu_code_free
+
+// wh_gpu_decode reads Encode's bytes: NULL, with why, if they're bad or
 // carry no HLSL.
-static code *decode_code(const uint8_t *b, size_t n, const char **why) {
+code *wh_gpu_decode(const uint8_t *b, size_t n, const char **why) {
 	size_t i = 0;
 	bool bad = false;
 #define U32() (i + 4 <= n ? (i += 4, wh_u32(b + i - 4)) : (bad = true, 0u))
@@ -96,6 +93,19 @@ static code *decode_code(const uint8_t *b, size_t n, const char **why) {
 			code_free(c);
 			return NULL;
 		}
+	// The GL program, its block's size and offsets, then Layer (older
+	// code has none).
+	c->layer = -1;
+	if (i < n) {
+		SKIP_STR();
+		U32();
+		for (uint32_t l = 0; l < c->lanes && !bad; l++) U32();
+		if (!bad && i + 4 <= n) {
+			uint32_t layer = U32();
+			// Never the first lanes: an image's sizes are a uniform's.
+			if (layer > 0 && layer + 1 < c->lanes) c->layer = (int32_t)layer;
+		}
+	}
 #undef U32
 #undef SKIP_STR
 	return c;
@@ -105,7 +115,8 @@ static code *decode_code(const uint8_t *b, size_t n, const char **why) {
 
 // A shader's own on the GPU: the texture its frames draw into, the one
 // they're copied to for the CPU, and its constant buffers.
-typedef struct {
+// An effect's also the texture of its view's content, and its view.
+typedef struct wh_gpu_target {
 	ID3D11Device *device;  // the device it was made on
 	int w, h;
 	ID3D11Texture2D *tex, *staging;
@@ -113,6 +124,9 @@ typedef struct {
 	ID3D11Buffer *cb, *step_cb;
 	uint32_t cb_size;
 	uint8_t *cbuf;
+	ID3D11Texture2D *content;
+	ID3D11ShaderResourceView *content_view;
+	int cw, ch;
 } target;
 
 typedef struct pipeline {
@@ -270,10 +284,13 @@ static void target_free(target *t) {
 	RELEASE(t->staging);
 	RELEASE(t->cb);
 	RELEASE(t->step_cb);
+	RELEASE(t->content_view);
+	RELEASE(t->content);
 	free(t->cbuf);
 	t->cbuf = NULL;
 	t->device = NULL;
 	t->w = t->h = 0;
+	t->cw = t->ch = 0;
 	t->cb_size = 0;
 }
 
@@ -329,22 +346,34 @@ static bool prepare(target *t, int w, int h, uint32_t cb_size, char **err) {
 	return true;
 }
 
-// A frame to render, and what it gave.
-typedef struct job {
-	target *t;
-	bool release;  // let the target go instead
-	uint32_t id, gen;
-	code *c;  // the render thread's own copy
-	uint32_t *in;
-	int w, h;
-	uint8_t *buf;
-	size_t buf_cap;
-	// What it gave: premultiplied BGRA, pw by ph, or why not.
-	uint8_t *pix;
-	int pw, ph;
-	char *err;
-	struct job *next;
-} job;
+typedef wh_gpu_job job;
+
+// upload_content puts an effect's content in its target's texture (made
+// again when its size changes, or on a new device): only when it changed.
+static bool upload_content(target *t, job *j) {
+	if (t->content && t->cw == j->cw && t->ch == j->ch && !j->fresh) return true;
+	if (!t->content || t->cw != j->cw || t->ch != j->ch) {
+		RELEASE(t->content_view);
+		RELEASE(t->content);
+		t->cw = t->ch = 0;
+		D3D11_TEXTURE2D_DESC desc = {(UINT)j->cw, (UINT)j->ch, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE,
+			0, 0};
+		HRESULT hr = ID3D11Device_CreateTexture2D(d3d.device, &desc, NULL, &t->content);
+		if (FAILED(hr)) {
+			j->err = errorf("d3d11: no texture of %dx%d for the content: %#lx", j->cw, j->ch, (unsigned long)hr);
+			return false;
+		}
+		hr = ID3D11Device_CreateShaderResourceView(d3d.device, (ID3D11Resource *)t->content, NULL, &t->content_view);
+		if (FAILED(hr)) {
+			RELEASE(t->content);
+			j->err = errorf("d3d11: no view of the content: %#lx", (unsigned long)hr);
+			return false;
+		}
+		t->cw = j->cw, t->ch = j->ch;
+	}
+	ID3D11DeviceContext_UpdateSubresource(d3d.ctx, (ID3D11Resource *)t->content, 0, NULL, j->content, (UINT)j->cw * 4, 0);
+	return true;
+}
 
 // draw draws the frame on the device, then reads it back.
 static void draw(job *j) {
@@ -364,6 +393,13 @@ static void draw(job *j) {
 	}
 	target *t = j->t;
 	if (!prepare(t, pw, ph, j->c->cb_size, &j->err)) return;
+	if (j->content) {
+		if (j->cw > m || j->ch > m) {
+			j->err = errorf("d3d11: the view is larger than a texture can be (%dx%d)", j->cw, j->ch);
+			return;
+		}
+		if (!upload_content(t, j)) return;
+	}
 	ID3D11DeviceContext *ctx = d3d.ctx;
 	if (t->cb) {
 		for (uint32_t i = 0; i < j->c->lanes; i++) memcpy(t->cbuf + j->c->offsets[i], &j->in[i], 4);
@@ -380,6 +416,7 @@ static void draw(job *j) {
 	ID3D11DeviceContext_PSSetShader(ctx, p->ps, NULL, 0);
 	ID3D11Buffer *cbs[2] = {t->cb, t->step_cb};
 	ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 2, cbs);
+	if (j->content) ID3D11DeviceContext_PSSetShaderResources(ctx, 3, 1, &t->content_view);  // image 3: the content
 	ID3D11DeviceContext_Draw(ctx, 3, 0);
 	ID3D11DeviceContext_CopyResource(ctx, (ID3D11Resource *)t->staging, (ID3D11Resource *)t->tex);
 	D3D11_MAPPED_SUBRESOURCE mp;
@@ -409,6 +446,7 @@ static void render(job *j) {
 		draw(j);
 		if (!j->err || ID3D11Device_GetDeviceRemovedReason(d3d.device) == S_OK) return;
 		reset();
+		j->fresh = true;  // the content again, on the new device
 	}
 }
 
@@ -419,7 +457,10 @@ static struct {
 	bool started;
 } queue = {SRWLOCK_INIT, CONDITION_VARIABLE_INIT, NULL, NULL, false};
 
-static void rendered(void *ctx);
+static void done(void *ctx) {
+	job *j = ctx;
+	j->done(j);
+}
 
 static DWORD WINAPI render_thread(void *arg) {
 	(void)arg;
@@ -438,12 +479,12 @@ static DWORD WINAPI render_thread(void *arg) {
 			continue;
 		}
 		render(j);
-		wh_post(rendered, j);
+		wh_post(done, j);
 	}
 	return 0;
 }
 
-static void enqueue(job *j) {
+void wh_gpu_enqueue(job *j) {
 	AcquireSRWLockExclusive(&queue.mu);
 	if (!queue.started) {
 		HANDLE t = CreateThread(NULL, 0, render_thread, NULL, 0, NULL);
@@ -456,6 +497,26 @@ static void enqueue(job *j) {
 	queue.tail = j;
 	WakeConditionVariable(&queue.more);
 	ReleaseSRWLockExclusive(&queue.mu);
+}
+
+#define enqueue wh_gpu_enqueue
+
+target *wh_gpu_target_new(void) { return wh_alloc(sizeof(target)); }
+
+void wh_gpu_target_release(target *t) {
+	job *j = wh_alloc(sizeof *j);
+	j->t = t, j->release = true;
+	enqueue(j);
+}
+
+void wh_gpu_job_free(job *j) {
+	code_free(j->c);
+	free(j->in);
+	free(j->buf);
+	free(j->content);
+	free(j->pix);
+	free(j->err);
+	free(j);
 }
 
 // ---- The view (main thread) ----
@@ -480,7 +541,7 @@ struct wh_shader {
 	uint32_t gen;  // a frame started for an older program is dropped
 };
 
-static code *code_copy(const code *c) {
+code *wh_gpu_code_copy(const code *c) {
 	code *d = wh_alloc(sizeof *d);
 	*d = *c;
 	d->hlsl = wh_strdup(c->hlsl);
@@ -492,7 +553,7 @@ static code *code_copy(const code *c) {
 void wh_shader_new(node *n) {
 	wh_shader *s = wh_alloc(sizeof *s);
 	s->start = wh_now_ns();
-	s->t = wh_alloc(sizeof *s->t);
+	s->t = wh_gpu_target_new();
 	n->shader = s;
 }
 
@@ -523,7 +584,7 @@ void wh_set_shader_prop(node *n, uint16_t p, const ak_value *v) {
 		free(s->last);
 		s->last = NULL;
 		const char *why = NULL;
-		s->c = decode_code((const uint8_t *)v->s.p, v->s.len, &why);
+		s->c = wh_gpu_decode((const uint8_t *)v->s.p, v->s.len, &why);
 		if (!s->c) {
 			s->failed = true;
 			wh_log("a ui.Shader doesn't run: %s", why);
@@ -546,11 +607,13 @@ void wh_set_shader_prop(node *n, uint16_t p, const ak_value *v) {
 	wh_render_shader(n);
 }
 
-static uint32_t bits(float f) {
+uint32_t wh_f32_bits(float f) {
 	uint32_t u;
 	memcpy(&u, &f, 4);
 	return u;
 }
+
+static void rendered(job *j);
 
 void wh_render_shader(node *n) {
 	wh_shader *s = n->shader;
@@ -567,10 +630,10 @@ void wh_render_shader(node *n) {
 	float k = wh_scale_of(n);
 	uint32_t *in = wh_alloc(c->lanes * sizeof *in);
 	memcpy(in, s->words, c->lanes * sizeof *in);
-	in[c->size] = bits((float)w / k);
-	in[c->size + 1] = bits((float)h / k);
-	in[c->scale] = bits(k);
-	if (c->time >= 0) in[c->time] = bits((float)((double)(wh_now_ns() - s->start) / 1e9));
+	in[c->size] = wh_f32_bits((float)w / k);
+	in[c->size + 1] = wh_f32_bits((float)h / k);
+	in[c->scale] = wh_f32_bits(k);
+	if (c->time >= 0) in[c->time] = wh_f32_bits((float)((double)(wh_now_ns() - s->start) / 1e9));
 	if (w == s->last_w && h == s->last_h && s->last && !memcmp(in, s->last, c->lanes * sizeof *in)) {
 		free(in);
 		return;
@@ -580,28 +643,19 @@ void wh_render_shader(node *n) {
 	memcpy(s->last, in, c->lanes * sizeof *in);
 	s->last_w = w, s->last_h = h;
 	job *j = wh_alloc(sizeof *j);
-	j->t = s->t, j->id = n->id, j->gen = s->gen, j->c = code_copy(c), j->in = in, j->w = w, j->h = h;
+	j->t = s->t, j->id = n->id, j->gen = s->gen, j->c = wh_gpu_code_copy(c), j->in = in, j->w = w, j->h = h;
+	j->done = rendered;
 	j->buf = s->spare, j->buf_cap = s->spare_cap;
 	s->spare = NULL, s->spare_cap = 0;
 	s->busy = true, s->dirty = false;
 	enqueue(j);
 }
 
-static void job_free(job *j) {
-	code_free(j->c);
-	free(j->in);
-	free(j->buf);
-	free(j->pix);
-	free(j->err);
-	free(j);
-}
-
-static void rendered(void *ctx) {
-	job *j = ctx;
+static void rendered(job *j) {
 	node *n = wh_node(j->id);
 	wh_shader *s = n ? n->shader : NULL;
 	if (!s || s->t != j->t) {
-		job_free(j);
+		wh_gpu_job_free(j);
 		return;
 	}
 	s->busy = false;
@@ -620,7 +674,7 @@ static void rendered(void *ctx) {
 		}
 	}
 	bool again = s->dirty || s->gen != j->gen;
-	job_free(j);
+	wh_gpu_job_free(j);
 	if (again) {
 		s->dirty = false;
 		wh_render_shader(n);
@@ -665,9 +719,7 @@ void wh_shader_release(node *n) {
 	code_free(s->c);
 	// The target goes on the render thread, after the frames before it (a
 	// frame rendering is dropped when it's back).
-	job *j = wh_alloc(sizeof *j);
-	j->t = s->t, j->release = true;
-	enqueue(j);
+	wh_gpu_target_release(s->t);
 	free(s);
 	n->shader = NULL;
 }

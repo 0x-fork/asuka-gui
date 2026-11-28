@@ -1215,6 +1215,80 @@ component Card(level: float) {
 
 iOS と macOS では Metal（`CAMetalLayer`）、Android 13 以降では AGSL（`RuntimeShader`。それより前は空の枠）、ブラウザーでは WebGL 2（GLSL ES 3.00）、Windows では Direct3D 11（HLSL。GPU がなければシステムのソフトウェアラスタライザー WARP）、Linux では OpenGL（`GtkGLArea`。GPU がなければ Mesa のソフトウェアラスタライザー）です。各プラットフォームのプログラムはアプリと一緒にコンパイルされ、デバイスでは自分のシェーディング言語のものだけがコンパイルされます。Windows ではフレームをメインスレッドの外で描画し、できたところで表示します。GL のない Linux（`GDK_DISABLE=gl`）では空の枠が表示されます。最初のフレームまでの代わりとして、枠に `background` を指定してください。
 
+### シェーダーエフェクト
+
+シェーダーは、ビューが描いた内容に対しても働きます。色を変える、位置をずらす、内容を自由に読み取る、といったことができ、SwiftUI の `colorEffect`、`distortionEffect`、`layerEffect` にあたります。入口が `fragment` ではなく `color`、`distort`、`layer` のいずれかであるシェーダーはエフェクトです。引数を渡して呼ぶと `ShaderEffect` ができ、それをビューの `effect` に指定します。
+
+```asuka check
+/// 内容を amount の分だけグレーにする。
+shader Grayscale(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+/// 内容を横に波打たせる。
+shader Wave(amplitude: float) {
+  fn distort(pos: vec2) -> vec2 = pos + vec2(sin(pos.y / 6 + time * 4) * amplitude, 0)
+}
+
+/// 内容を正方形のマスに区切り、各マスを中心の色で塗る。
+shader Pixelate(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+component Photo(faded: bool) {
+  state cell = 8.0
+
+  Column {
+    gap: 12
+    Image("https://picsum.photos/id/1015/600/400") {
+      height: 160
+      effect: Grayscale(amount: if faded { 1 } else { 0 })
+    }
+    Text("Shaky") {
+      padding: [0, 8]
+      effect: Wave(amplitude: 3, animated: true)
+    }
+    Image("https://picsum.photos/id/1016/600/400") {
+      height: 160
+      effect: Pixelate(cell: cell)
+    }
+    Slider {
+      min: 2
+      max: 24
+      bind value: cell
+    }
+  }
+}
+
+app { Photo(faded: true) }
+```
+
+- `fn color(pos: vec2, color: vec4) -> vec4` はカラーエフェクトです。ピクセルの位置と内容でのその色を受け取り、代わりの色を返します。色はプリマルチプライドなので、透明度を保ったまま色を付けるには `vec4(tint.rgb * color.a, color.a)` とします。
+- `fn distort(pos: vec2) -> vec2` はディストーションです。そのピクセルの色を内容のどこから取るかを返します。色は周りのピクセルの間で補間されます。
+- `fn layer(pos: vec2) -> vec4` はレイヤーエフェクトです。ピクセルの色を返し、`sample(p)` で内容のどこでも読み取れます（`p` の周りのピクセルの間で補間）。ぼかし、モザイク、色収差などに使えます。`sample` はエフェクト専用で、三つの入口のどれでも使えます。
+- 内容とは、ビューが自分の境界の中に描くものすべてです。背景、枠線、角丸、グラデーション、マテリアル、子ビューを、画面の解像度で取り込みます。ビューの不透明度と変形はエフェクトの結果にかかり、影はエフェクトがないときと同じように結果の下に描かれます。エフェクトはビューの境界の中だけに描かれ、境界の外を `sample` すると透明になります。ディストーションで内容をもっと大きく動かしたいときは、上の `Text("Shaky")` のようにビューに余白を付けてください。
+- ビューは、エフェクトがないときと同じようにタッチ、クリック、キーボードを受け取り、スクリーンリーダーにも読まれます。
+- 引数はビューのシェーダーと同じく uniform で、`size`、`scale`、`time` も使えます。引数が変わると（`faded` に従う `amount` など）、同じプログラムのままビューが描き直されます。`animated: true` で `time` が進み、ディスプレイが描くフレームごとにビューも描かれます。`effect: none` でエフェクトを外します。
+
+ビューのシェーダーと同じく、各プラットフォームは自分の GPU でプログラムを実行します。
+
+| プラットフォーム | 方法 | できないところ |
+|---|---|---|
+| iOS、iPadOS、tvOS | Metal。テクスチャに描いたビューのレイヤーにかけます | ビューの中のマテリアルはぼかしなしで描かれます |
+| Android | ビューの `RenderEffect` の `RuntimeShader` | Android 12 以前では内容がそのまま表示されます |
+| macOS | Metal。テクスチャに描いたビューのレイヤーにかけます | ビューの中のマテリアルはぼかしなしで描かれます |
+| Windows | Direct3D 11（GPU がなければ WARP）。ビットマップに描いたビューにかけます | |
+| Linux | OpenGL。GTK が描いたビューにかけます | GL がなければ（`GDK_DISABLE=gl`）内容がそのまま表示されます |
+| Web | ブラウザーに HTML-in-Canvas があれば、それと WebGL 2 | 下記 |
+| watchOS | | 内容がそのまま表示されます |
+
+それ以外では、ブラウザーはページのピクセルを WebGL に渡せません。HTML-in-Canvas のないブラウザーでは、Asuka はまずテスト用の画像でエフェクトを実行します。それがカラーマトリックス（グレー、色付け、フェード）かディストーション（波、マス目）だとわかれば、要素に SVG フィルター（`feColorMatrix`、`feDisplacementMap`）をかけて描きます。ディストーションは最も近いピクセルを取ります。それ以外のエフェクト（ぼかし、周辺減光）は内容をそのまま表示し、コンソールに一度だけそう伝えます。
+
+アプリがビューやその中のビューを変えると内容は描き直され、アニメーションするエフェクトはフレームごとに描き直されます。コントロールが自分で行うアニメーション（押したときのハイライト）は、次に変化があったときにエフェクトに反映されます。
+
 ## コンテナー
 
 `View` は、ほかのビューを入れるコンテナーです。`Column` と `Row` は、子を上から下へ、または先頭から末尾へ並べるビューです。`SafeArea` は、ノッチ、システムバー、キーボードの分の余白を持つ列です。中身の大きさと配置の決まり方は、[レイアウトとスタイル](layout.md)で説明しています。

@@ -605,33 +605,15 @@ const ak_el_class ak_class_shape = {.name = "Shape", .kind = AK_KIND_SHAPE, .fla
 // time+1, u32 Metal size and per lane a u32 offset, then u32 uniform
 // count, per uniform a string name, u32 lane, u32 lanes, u8 kind (0
 // float, 1 int, 2 uint, 3 bool).
-typedef struct {
-	ak_span name;
-	uint32_t lane, lanes;
-	uint8_t kind;
-} shader_uniform;
-
-typedef struct {
-	ak_bytes *code;  // retained: the uniforms' names point into it
-	uint32_t lanes;
-	AK_VEC(shader_uniform) uniforms;
-	ak_buf enc;   // the lanes, encoded: reused from change to change
-	ak_buf sent;
-	bool known;
-} shader_state;
-
-static void shader_init(ak_view *e) { e->impl = ak_alloc(sizeof(shader_state)); }
-
-static void shader_drop(ak_view *e) {
-	shader_state *s = e->impl;
+void ak_shader_table_free(ak_shader_table *s) {
 	ak_release(s->code);
+	s->code = NULL;
 	ak_vec_free(&s->uniforms);
 	ak_buf_free(&s->enc);
 	ak_buf_free(&s->sent);
-	ak_free(s);
 }
 
-static void shader_parse(shader_state *s, ak_bytes *code) {
+void ak_shader_table_parse(ak_shader_table *s, ak_bytes *code) {
 	ak_release(s->code);
 	s->code = ak_retain(code);
 	s->uniforms.len = 0;
@@ -647,7 +629,7 @@ static void shader_parse(shader_state *s, ak_bytes *code) {
 	for (uint32_t i = 0; i < lanes; i++) ak_read_u32(&r);
 	uint32_t n = ak_read_u32(&r);
 	for (uint32_t i = 0; i < n && !r.err; i++) {
-		shader_uniform u = {.name = ak_read_str(&r)};
+		ak_shader_uniform u = {.name = ak_read_str(&r)};
 		u.lane = ak_read_u32(&r);
 		u.lanes = ak_read_u32(&r);
 		u.kind = ak_read_u8(&r);
@@ -657,9 +639,8 @@ static void shader_parse(shader_state *s, ak_bytes *code) {
 	if (!r.err) s->lanes = lanes;
 }
 
-static void shader_uniforms(ak_view *e, const ak_arr *us) {
-	shader_state *s = e->impl;
-	if (!s->code) return;
+bool ak_shader_table_encode(ak_shader_table *s, const ak_arr *us) {
+	if (!s->code) return false;
 	ak_buf *b = &s->enc;
 	b->len = 0;
 	for (uint32_t i = 0; i < s->lanes; i++) ak_buf_u32(b, 0);
@@ -669,7 +650,7 @@ static void shader_uniforms(ak_view *e, const ak_arr *us) {
 		ak_span name = ak_span_str(u->f[0].p);
 		const ak_arr *vals = u->f[1].p;
 		for (uint32_t k = 0; k < s->uniforms.len; k++) {
-			shader_uniform *su = &s->uniforms.data[k];
+			ak_shader_uniform *su = &s->uniforms.data[k];
 			if (!ak_span_eq(su->name, name)) continue;
 			for (uint32_t j = 0; vals && j < vals->len && j < su->lanes; j++) {
 				float v = (float)ak_arr_vals(vals)[j].f;
@@ -685,18 +666,30 @@ static void shader_uniforms(ak_view *e, const ak_arr *us) {
 			}
 		}
 	}
-	if (s->known && s->sent.len == b->len && memcmp(s->sent.data, b->data, b->len) == 0) return;
+	if (s->known && s->sent.len == b->len && memcmp(s->sent.data, b->data, b->len) == 0) return false;
 	s->known = true;
 	s->sent.len = 0;
 	ak_buf_put(&s->sent, b->data, b->len);
-	ak_batch_set_bytes(ak_view_batch(e), e->id, AK_PROP_SHADER_UNIFORMS, s->sent.data, s->sent.len);
+	return true;
+}
+
+static void shader_init(ak_view *e) { e->impl = ak_alloc(sizeof(ak_shader_table)); }
+
+static void shader_drop(ak_view *e) {
+	ak_shader_table_free(e->impl);
+	ak_free(e->impl);
+}
+
+static void shader_uniforms(ak_view *e, const ak_arr *us) {
+	ak_shader_table *s = e->impl;
+	if (ak_shader_table_encode(s, us)) ak_batch_set_bytes(ak_view_batch(e), e->id, AK_PROP_SHADER_UNIFORMS, s->sent.data, s->sent.len);
 }
 
 static void shader_set(ak_view *e, uint16_t key, ak_val v, const ak_val *prev) {
 	switch (key) {
 	case AK_KEY_SHADER_PROGRAM: {
 		ak_bytes *code = v.p;
-		shader_parse(e->impl, code);
+		ak_shader_table_parse(e->impl, code);
 		ak_batch_set_bytes(ak_view_batch(e), e->id, AK_PROP_SHADER_CODE, code ? code->data : NULL, code ? code->len : 0);
 		const ak_val *u = ak_style_get(e, AK_KEY_SHADER_UNIFORMS);
 		if (u) shader_uniforms(e, u->p);
@@ -711,6 +704,44 @@ static void shader_set(ak_view *e, uint16_t key, ak_val v, const ak_val *prev) {
 
 const ak_el_class ak_class_shader = {.name = "Shader", .kind = AK_KIND_SHADER, .flags = AK_ELF_CHILDREN, .init = shader_init,
                                      .set = shader_set, .drop = shader_drop};
+
+// ---- Effects ----
+
+// A view's effect (ShaderEffect: program, uniforms, animated): Effect, u8
+// flags then the program, when the program or the flags change, and
+// EffectUniforms when the lanes do. An effect's function makes the same
+// program each call (a frozen global), so a change of a uniform sends
+// its lanes alone; an equal program made apart is the same too.
+void ak_fx_send(ak_view *e, const ak_struct *fx, bool fresh) {
+	ak_batch *b = ak_view_batch(e);
+	ak_fx *s = e->ix ? e->ix->fx : NULL;
+	ak_bytes *code = fx ? fx->f[0].p : NULL;
+	if (!code) {
+		if (s && s->t.code) {
+			ak_shader_table_parse(&s->t, NULL);
+			s->flags = 0;
+			ak_batch_set_bytes(b, e->id, AK_PROP_EFFECT, NULL, 0);
+		}
+		return;
+	}
+	if (!s) {
+		ak_ix *ix = ak_ix_of(e);
+		s = ix->fx = ak_alloc(sizeof *s);
+	}
+	uint8_t flags = fx->f[2].i ? 1 : 0;
+	const ak_bytes *was = s->t.code;
+	bool same = was && (was == code || (was->len == code->len && memcmp(was->data, code->data, code->len) == 0));
+	if (fresh || !same || flags != s->flags) {
+		if (!same) ak_shader_table_parse(&s->t, code);
+		s->t.known = false;
+		s->flags = flags;
+		ak_buf *out = ak_batch_set_bytes_begin(b, e->id, AK_PROP_EFFECT);
+		ak_buf_u8(out, flags);
+		ak_buf_put(out, code->data, code->len);
+		ak_batch_set_bytes_end(b);
+	}
+	if (ak_shader_table_encode(&s->t, fx->f[1].p)) ak_batch_set_bytes(b, e->id, AK_PROP_EFFECT_UNIFORMS, s->t.sent.data, s->t.sent.len);
+}
 
 static const ak_shape *const no_shapes[4];
 static const uint8_t uniform_kinds[] = {AK_K_REF, AK_K_REF};

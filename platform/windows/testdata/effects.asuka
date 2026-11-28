@@ -1,0 +1,58 @@
+// Effects on what views draw (TestEffects): a color effect, a layer
+// effect and an animated distortion, each beside a twin without one; a
+// button inside a view with an effect, clicked through it; and a button
+// that takes the effects off.
+
+shader Gray(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+shader Cells(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+shader Wave(amplitude: float) {
+  fn distort(pos: vec2) -> vec2 = pos + vec2(sin(pos.y / 8 + time * 5) * amplitude, 0)
+}
+
+component Swatch {
+  View {
+    width: 120; height: 60
+    gradient: Gradient(stops: [Stop(color: #ff0000, at: 0), Stop(color: #0000ff, at: 1)], endX: 1, endY: 0)
+  }
+}
+
+component Effects {
+  state on = true
+  state taps = 0
+
+  Column {
+    padding: 16; gap: 8
+    Row {
+      gap: 16
+      View { width: 120; height: 60; background: #ff0000; effect: if on { Gray() } else { none } }
+      View { width: 120; height: 60; background: #ff0000 }
+    }
+    Row {
+      gap: 16
+      View { effect: if on { Cells(cell: 30) } else { none }; Swatch() }
+      View { Swatch() }
+    }
+    Row {
+      gap: 16
+      View { effect: if on { Wave(amplitude: 20, animated: true) } else { none }; Swatch() }
+      View { Swatch() }
+    }
+    View {
+      effect: if on { Gray() } else { none }
+      Button("Inside") { on press { taps += 1 } }
+    }
+    Text("Taps {taps}")
+    Button("Off") { on press { on = false } }
+  }
+}
+
+app { Effects() }

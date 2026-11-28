@@ -294,6 +294,7 @@ void wh_apply(const uint8_t *buf, size_t len) {
 	while (ak_batch_next(&br, &op)) apply_op(&op);
 	if (br.err != AK_OK) wh_log("a batch the host can't read: %s", ak_err_string(br.err));
 	wh_match_batch_done();
+	wh_effects_batch_done();  // what's in views with effects, captured again
 	wh_refresh_hover();
 	wh_overlays_dirty();  // where the overlays' anchors are now
 	H.applying--;
@@ -384,6 +385,7 @@ void wh_release(node *n) {
 		n->material = 0;
 		H.materials--;
 	}
+	if (n->fx) wh_fx_release(n);
 	if (n->pict) wh_drop_picture(n);
 	if (n->zoom != 0) {
 		n->zoom = 0;
@@ -452,6 +454,7 @@ void wh_forget_tree(HWND hwnd) {
 		KillTimer(w, TIMER_SPIN);
 		KillTimer(w, TIMER_BARS);
 		KillTimer(w, TIMER_SHADER);
+		KillTimer(w, TIMER_EFFECT);
 		wh_unbind(w);
 	}
 	free(list);
@@ -611,6 +614,7 @@ void wh_resized(node *n) {
 	else if (n->rich) wh_rich_resized(n);
 	else if (n->web) wh_web_resized(n);
 	else if (n->shader) wh_render_shader(n);
+	if (n->fx) wh_fx_stale(n);  // its content at its new size
 	if (wh_round(n) || n->gradient || wh_has_border(n)) InvalidateRect(n->hwnd, NULL, FALSE);
 }
 

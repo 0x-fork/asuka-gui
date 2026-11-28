@@ -12,6 +12,12 @@ import (
 
 // Shaders: shader Name(params) { fn fragment(pos: vec2) -> vec4 { … } }.
 //
+// A shader whose entry is fragment is a view; one whose entry is color,
+// distort or layer is an effect on a view's content (its effect style
+// key): a function of its parameters and animated returning a
+// ShaderEffect, its program reading the content as the bridge's layer
+// image (layerAt, layerSample; sample(p) in the shader).
+//
 // A shader declaration is a component: its parameters are its props
 // (uniforms, typed: float, int, bool, Color), animated and children are
 // props of its own, and its body is the Shader element with the program
@@ -37,7 +43,23 @@ const (
 	shaderUniform = "Uniform·"
 	shaderColor   = "colorUniform·"
 	shaderProgram = "shader·"
+	shaderEffect  = "ShaderEffect·"
 )
+
+// shaderEntries are the entry points a shader declares one of: fragment
+// a view's, the rest an effect's.
+var shaderEntries = map[string]bool{"fragment": true, "color": true, "distort": true, "layer": true}
+
+// shaderEntry is the entry point d declares (the first, if it declares
+// more: the translator reports the others), or "".
+func shaderEntry(d *syntax.ShaderDecl) string {
+	for _, m := range d.Members {
+		if f, ok := m.(*syntax.FuncDecl); ok && shaderEntries[f.Name.Name] {
+			return f.Name.Name
+		}
+	}
+	return ""
+}
 
 // shaderMoved is what a call of the shader("""…""") of before says.
 const shaderMoved = `shader("""…""") is a declaration now: shader Name(uniforms) { fn fragment(pos: vec2) -> vec4 { … } }, used as a view`
@@ -45,9 +67,17 @@ const shaderMoved = `shader("""…""") is a declaration now: shader Name(uniform
 // shaderUniformName is a parameter's uniform's name in the program.
 func shaderUniformName(param string) string { return "U_" + param }
 
-// shaderComponent is the component d is: its parameters, its props
-// animated and children, and the Shader element its program draws.
-func (c *Checker) shaderComponent(d *syntax.ShaderDecl) *syntax.ComponentDecl {
+// shaderDecl is the declaration d is: the component a view's shader is,
+// or the function an effect's is.
+func (c *Checker) shaderDecl(d *syntax.ShaderDecl) syntax.Decl {
+	if e := shaderEntry(d); e != "" && e != "fragment" {
+		return c.shaderEffectFunc(d)
+	}
+	return c.shaderComponent(d)
+}
+
+// shaderUniforms are the Uniform values of d's parameters, at at.
+func (c *Checker) shaderUniforms(d *syntax.ShaderDecl) []syntax.Expr {
 	at := d.Name.Span
 	id := func(name string) *syntax.Ident { return &syntax.Ident{Span: at, Name: name} }
 	str := func(s string) *syntax.StringLit { return &syntax.StringLit{Span: at, Segments: []string{s}} }
@@ -89,11 +119,62 @@ func (c *Checker) shaderComponent(d *syntax.ShaderDecl) *syntax.ComponentDecl {
 			}
 		}
 	}
-	program := call(shaderProgram)
+	return uniforms
+}
+
+// shaderProgramOf is the call that makes d's program, compiled from it.
+func (c *Checker) shaderProgramOf(d *syntax.ShaderDecl) *syntax.CallExpr {
+	at := d.Name.Span
+	program := &syntax.CallExpr{Span: at, Fun: &syntax.Ident{Span: at, Name: shaderProgram}, Args: &syntax.ArgList{Span: at}}
 	if c.shaderDecls == nil {
 		c.shaderDecls = map[*syntax.CallExpr]*syntax.ShaderDecl{}
 	}
 	c.shaderDecls[program] = d
+	return program
+}
+
+// shaderEffectFunc is the function an effect's shader is: its
+// parameters and animated, returning the ShaderEffect of its program
+// and their values.
+func (c *Checker) shaderEffectFunc(d *syntax.ShaderDecl) *syntax.FuncDecl {
+	at := d.Name.Span
+	id := func(name string) *syntax.Ident { return &syntax.Ident{Span: at, Name: name} }
+	arg := func(label string, v syntax.Expr) *syntax.Arg {
+		return &syntax.Arg{Span: at, Label: id(label), Value: v}
+	}
+	params := &syntax.ParamList{Span: at}
+	if d.Params != nil {
+		params.Span = d.Params.Span
+		params.List = append(params.List, d.Params.List...)
+	}
+	params.List = append(params.List, &syntax.Param{Span: at, Name: id("animated"), Type: &syntax.NamedType{Span: at, Path: []*syntax.Ident{id("bool")}},
+		Default: &syntax.BoolLit{Span: at, Value: false}})
+	value := &syntax.CallExpr{Span: at, Fun: id(shaderEffect), Args: &syntax.ArgList{Span: at, List: []*syntax.Arg{
+		arg("program", c.shaderProgramOf(d)),
+		arg("uniforms", &syntax.ArrayExpr{Span: at, Elems: c.shaderUniforms(d)}),
+		arg("animated", id("animated")),
+	}}}
+	return &syntax.FuncDecl{Span: d.Span, Trivia: d.Trivia, Pub: d.Pub, Name: d.Name, Params: params,
+		Result: &syntax.NamedType{Span: at, Path: []*syntax.Ident{id(shaderEffect)}}, Value: value}
+}
+
+// shaderComponent is the component d is: its parameters, its props
+// animated and children, and the Shader element its program draws.
+func (c *Checker) shaderComponent(d *syntax.ShaderDecl) *syntax.ComponentDecl {
+	at := d.Name.Span
+	id := func(name string) *syntax.Ident { return &syntax.Ident{Span: at, Name: name} }
+	arg := func(label string, v syntax.Expr) *syntax.Arg {
+		a := &syntax.Arg{Span: at, Value: v}
+		if label != "" {
+			a.Label = id(label)
+		}
+		return a
+	}
+	block := func(items ...syntax.Item) *syntax.Block {
+		return &syntax.Block{Span: at, Lbrace: at.Start, Items: items, Rbrace: at.End}
+	}
+	uniforms := c.shaderUniforms(d)
+	program := c.shaderProgramOf(d)
 	element := &syntax.CallExpr{
 		Span: at,
 		Fun:  id(shaderElement),
@@ -147,6 +228,7 @@ type shaderTranslator struct {
 	// What the shader's names are.
 	uniforms map[string]bool
 	bools    map[string]bool // the uniforms that are bools (ints, 0 or 1)
+	entry    string          // fragment, or an effect's: color, distort, layer
 	consts   map[string]bool
 	funcs    map[string]bool
 	scopes   []map[string]bool
@@ -200,13 +282,16 @@ func (t *shaderTranslator) translate() (string, bool) {
 			}
 		}
 	}
-	var fragment *syntax.FuncDecl
+	var entry *syntax.FuncDecl
 	for _, m := range d.Members {
 		switch m := m.(type) {
 		case *syntax.FuncDecl:
-			if m.Name.Name == "fragment" {
-				fragment = m
-			} else {
+			switch {
+			case shaderEntries[m.Name.Name] && entry == nil:
+				entry = m
+			case shaderEntries[m.Name.Name]:
+				t.errorf(m.Name, diag.InvalidShader, "a shader has one entry: fragment (a view) or color, distort or layer (an effect), and this one has %s already", entry.Name.Name)
+			default:
 				t.funcs[m.Name.Name] = true
 			}
 		case *syntax.LetDecl:
@@ -215,10 +300,11 @@ func (t *shaderTranslator) translate() (string, bool) {
 			}
 		}
 	}
-	if fragment == nil {
-		t.errorf(d.Name, diag.InvalidShader, "a shader needs its fragment function: fn fragment(pos: vec2) -> vec4 { … }, the pixel's color from its position")
+	if entry == nil {
+		t.errorf(d.Name, diag.InvalidShader, "a shader needs its fragment function: fn fragment(pos: vec2) -> vec4 { … }, the pixel's color from its position (a view); or an effect's on a view's content: fn color(pos: vec2, color: vec4) -> vec4, fn distort(pos: vec2) -> vec2 or fn layer(pos: vec2) -> vec4")
 		return "", false
 	}
+	t.entry = entry.Name.Name
 	for _, m := range d.Members {
 		switch m := m.(type) {
 		case *syntax.LetDecl:
@@ -229,8 +315,27 @@ func (t *shaderTranslator) translate() (string, bool) {
 			}
 			t.line(m, "const c_"+bp.Name.Name+" = "+t.expr(m.Value))
 		case *syntax.FuncDecl:
-			t.fn(m, m == fragment)
+			if shaderEntries[m.Name.Name] && m != entry {
+				continue
+			}
+			t.fn(m, m == entry)
 		}
+	}
+	if t.entry != "fragment" && !t.failed {
+		// The effect's Fragment: the content at the pixel, through the
+		// entry.
+		var v string
+		switch t.entry {
+		case "color":
+			v = "f_color(pos, layerAt(pos))"
+		case "distort":
+			v = "layerSample(f_distort(pos))"
+		case "layer":
+			v = "f_layer(pos)"
+		}
+		t.line(entry, "func Fragment(dst vec4, pos vec2) vec4 {")
+		t.line(entry, "\treturn "+v)
+		t.line(entry, "}")
 	}
 	return t.b.String(), !t.failed
 }
@@ -253,7 +358,30 @@ func (t *shaderTranslator) typ(ty syntax.Type) string {
 	return "float"
 }
 
-func (t *shaderTranslator) fn(f *syntax.FuncDecl, fragment bool) {
+// effectSignatures are an effect's entries' parameters' and result's
+// types, and what each says when they're another's.
+var effectSignatures = map[string]struct {
+	params []string
+	result string
+	want   string
+}{
+	"color":   {[]string{"vec2", "vec4"}, "vec4", "color takes the pixel's position and its color in the content and gives its color: fn color(pos: vec2, color: vec4) -> vec4, the colors premultiplied"},
+	"distort": {[]string{"vec2"}, "vec2", "distort takes the pixel's position and gives where in the content its color comes from: fn distort(pos: vec2) -> vec2"},
+	"layer":   {[]string{"vec2"}, "vec4", "layer takes the pixel's position and gives its color, reading the content with sample(p): fn layer(pos: vec2) -> vec4, the color premultiplied"},
+}
+
+func (t *shaderTranslator) fn(f *syntax.FuncDecl, entry bool) {
+	fragment := entry && f.Name.Name == "fragment"
+	if sig, ok := effectSignatures[f.Name.Name]; entry && ok {
+		good := f.Params != nil && len(f.Params.List) == len(sig.params) && typeName(f.Result) == sig.result
+		for i := 0; good && i < len(sig.params); i++ {
+			good = typeName(f.Params.List[i].Type) == sig.params[i]
+		}
+		if !good {
+			t.errorf(f.Name, diag.InvalidShader, "%s", sig.want)
+			return
+		}
+	}
 	if f.Async.IsValid() || f.Throws.IsValid() || len(f.TypeParams) > 0 || f.Native.IsValid() || f.Extern.IsValid() {
 		t.errorf(f.Name, diag.InvalidShader, "a shader's function is fn name(params) -> T { … }: not async, throwing, generic, native or extern")
 	}
@@ -519,9 +647,18 @@ func (t *shaderTranslator) call(x *syntax.CallExpr) string {
 		return "0"
 	case t.funcs[f.Name]:
 		name = "f_" + f.Name
-	case f.Name == "fragment":
-		t.errorf(f, diag.InvalidShader, "fragment is the shader's entry: the GPU calls it")
+	case f.Name == t.entry:
+		t.errorf(f, diag.InvalidShader, "%s is the shader's entry: the GPU calls it", f.Name)
 		return "0"
+	case f.Name == "sample" && t.entry != "fragment":
+		if len(args) != 1 {
+			t.errorf(x, diag.InvalidShader, "sample takes a position: sample(p), the content's color there")
+			return "vec4(0)"
+		}
+		return "layerSample(" + args[0] + ")"
+	case f.Name == "sample":
+		t.errorf(f, diag.InvalidShader, "sample reads the content of the view an effect draws: a shader whose entry is color, distort or layer")
+		return "vec4(0)"
 	case shaderBuiltins[f.Name]:
 		name = f.Name
 	default:
@@ -579,7 +716,7 @@ func (t *shaderTranslator) report(err error) {
 			msg = m[3]
 		}
 		msg = strings.TrimPrefix(kageNames.ReplaceAllString(msg, "$1"), "shader: ")
-		msg = strings.NewReplacer("Fragment", "fragment", "rectSize()", "size", "pixelScale()", "scale", "Time", "time").Replace(msg)
+		msg = strings.NewReplacer("Fragment", "fragment", "rectSize()", "size", "pixelScale()", "scale", "Time", "time", "layerSample", "sample").Replace(msg)
 		if msg != "" {
 			t.c.errorf(at, diag.InvalidShader, "the shader: %s", msg)
 		}

@@ -1444,7 +1444,18 @@ a local, f_ a function, c_ a constant, U_ a uniform), then
 internal/shadercode's Compile and Encode (which carry the uniforms'
 lane table), a Kage error reported at the line's statement; the
 lowering makes the bytes of a string constant (KSTR, CALLB
-`str.to_bytes`).
+`str.to_bytes`) once, in init.strings, into a frozen global the program
+reads (GGET), as a hoisted constant is.
+
+A shader whose entry is `color`, `distort` or `layer` is an effect: a
+function `fn Name(params, animated: bool = false) -> ShaderEffect`
+whose value is `ShaderEffect(program:, uniforms:, animated:)`, set as a
+view's `effect` style key. Its program's `Fragment` reads the view's
+content through the bridge's layer image (image 3): `color`'s is
+`f_color(pos, layerAt(pos))`, `distort`'s `layerSample(f_distort(pos))`,
+`layer`'s `f_layer(pos)`, and `sample(p)` in it is `layerSample(p)`.
+Each call reads the same frozen program, so a change of a uniform makes
+the core send the lanes alone (ui/canvas.c's ak_fx_send).
 
 ## Animation and frames
 

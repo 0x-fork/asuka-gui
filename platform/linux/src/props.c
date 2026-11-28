@@ -378,6 +378,7 @@ void lx_set_common(node *n, ak_prop p, const ak_value *v) {
 		break;
 	case AK_PROP_MATERIAL:
 		n->material = (int32_t)v->i;
+		lx_material_changed(n);
 		lx_queue_draw(n);
 		break;
 	case AK_PROP_LAYOUT_DIRECTION:

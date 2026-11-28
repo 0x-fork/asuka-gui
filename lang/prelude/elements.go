@@ -136,6 +136,7 @@ var Style = []Key{
 	{Name: "shadow", Type: "Shadow?"},
 	{Name: "gradient", Type: "Gradient?"},
 	{Name: "material", Type: "Material", Doc: "a translucent background that blurs what's behind"},
+	{Name: "effect", Type: "ShaderEffect?", Doc: "a shader on what it draws: a call of a shader whose entry is color (recolors it), distort (moves it) or layer (reads it freely), within its bounds"},
 	{Name: "transition", Type: "Transition", Doc: "how it comes in and goes out during animate { }"},
 	{Name: "shared", Type: "string", Doc: "a key it shares with another view: during animate { }, the one that comes moves from where the one that goes was"},
 	{Name: "font", Type: "Font"},

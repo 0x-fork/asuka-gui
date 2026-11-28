@@ -114,6 +114,8 @@ export const Prop = Object.freeze({
   BorderStyle: 59,
   Cursor: 60,
   RowData: 61,
+  Effect: 62,
+  EffectUniforms: 63,
 });
 
 /** Each kind's own props, from 64. */

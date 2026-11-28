@@ -148,6 +148,8 @@ import AsukaOps
     var ring: AsukaRing? // ProgressRing.swift
     var canvas: [UInt8] = [] // Canvas.swift: its display list
     var shader: AsukaShader? // Shader.swift
+    var fx: AsukaEffect? // Effect.swift: its Effect
+    var ownMask: CALayer? // Effect.swift: the mask its box gives its layer, which an effect's hides
     var web: AsukaWeb? // Web.swift
     var video: AsukaVideo? // Video.swift
     var image: AsukaImageState? // Image.swift

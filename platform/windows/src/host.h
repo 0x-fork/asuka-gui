@@ -188,6 +188,7 @@ typedef struct wh_scrollbar wh_scrollbar;
 typedef struct wh_refresher wh_refresher;
 typedef struct wh_picture wh_picture;
 typedef struct wh_shader wh_shader;
+typedef struct wh_fx wh_fx;  // a view's effect (effect.c)
 typedef struct wh_split wh_split;
 typedef struct wh_native wh_native;
 typedef struct wh_field wh_field;  // a Rich TextField's (richfield.c)
@@ -254,7 +255,8 @@ struct node {
 	bool hidden;
 	xform xf;
 	float zoom;            // the scale it gives what's in it; 0: 1
-	wh_picture *pict;      // its picture, rotated or faded (picture.c)
+	wh_picture *pict;      // its picture, rotated, faded or its effect's (picture.c)
+	wh_fx *fx;             // its effect (effect.c)
 	int32_t material;      // Style.Material
 	bool clip;             // Style.Clip
 	HRGN clip_rgn;         // its rounded clip's region (clip.c)
@@ -475,6 +477,10 @@ typedef struct {
 	int round_clips, materials, zoomed;
 	node *drawing;  // the view a picture draws
 	HWND skip_tree;
+	// A view's tree drawn on its own (wh_draw_view): what's behind a view in
+	// it stops at capture_root, filled with capture_fill.
+	HWND capture_root;
+	ARGB capture_fill;
 
 	uint8_t key_ups[256];  // keys a view took: their letting go goes nowhere
 	int scheme;  // ASUKA_COLOR_SCHEME, or the Appearance command: 0 the system's, 1 light, 2 dark
@@ -575,6 +581,7 @@ enum {
 	TIMER_REORDER_HOLD = 16, // a touch's long press lifting a row
 	TIMER_COMMANDS = 17,     // ASUKA_COMMANDS' file, looked for (automation.c)
 	TIMER_CHEVRON = 18,      // a Disclosure's chevron turning (chip.c)
+	TIMER_EFFECT = 19,       // an animated effect's frames (effect.c)
 };
 
 void wh_register_classes(void);

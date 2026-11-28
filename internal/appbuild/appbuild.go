@@ -621,6 +621,11 @@ func usesOf(prog *check.Program, u *Uses) {
 				switch n := n.(type) {
 				case *syntax.TestDecl:
 					return false
+				case *syntax.ShaderDecl:
+					// What the checker makes of it (lang/check's
+					// shaderlang.go): a Shader element's component, or an
+					// effect's function returning a ShaderEffect.
+					u.Refs[shaderMakes(n)] = true
 				case *syntax.Ident:
 					if o := info.Uses[n]; o != nil {
 						object(pkg, o)
@@ -717,4 +722,21 @@ func (p *Project) Std(platform target.Platform) map[string]string {
 		}
 	}
 	return out
+}
+
+// shaderMakes is the prelude's name of what a shader declaration is: a
+// ShaderEffect when its entry is an effect's (color, distort, layer),
+// else the Shader element its component shows.
+func shaderMakes(d *syntax.ShaderDecl) string {
+	for _, m := range d.Members {
+		if f, ok := m.(*syntax.FuncDecl); ok {
+			switch f.Name.Name {
+			case "color", "distort", "layer":
+				return "ShaderEffect"
+			case "fragment":
+				return "Shader"
+			}
+		}
+	}
+	return "Shader"
 }

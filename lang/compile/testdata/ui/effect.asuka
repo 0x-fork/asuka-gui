@@ -1,0 +1,45 @@
+// Shader effects: shaders whose entry is color, distort or layer, set as
+// a view's effect, their uniforms following state.
+
+/// Its content in gray, as much as amount says.
+shader Grayscale(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+/// Its content waved sideways.
+shader Wave(amplitude: float, length: float = 24) {
+  fn distort(pos: vec2) -> vec2 = pos + vec2(sin(pos.y / length * 6.283 + time * 3) * amplitude, 0)
+}
+
+/// Its content in square cells.
+shader Pixelate(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+component Effects {
+  state amount = 0.5
+  state on = true
+
+  Column {
+    gap: 8
+    Text("gray {amount}") { effect: Grayscale(amount: amount) }
+    Text("wave") {
+      padding: 8
+      effect: Wave(amplitude: 3, animated: true)
+    }
+    Text("cells") { effect: if on { Pixelate(cell: 4) } else { none } }
+    Slider { bind value: amount }
+    Toggle { bind on: on; title: "Pixelate" }
+  }
+}
+
+app { Effects() }
+
+test "an effect is a view's style, its uniforms its parameters" {
+  let app = mount(Effects())
+  app.expect("gray 0.5")
+  app.expect("cells")
+}

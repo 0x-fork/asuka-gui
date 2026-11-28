@@ -174,6 +174,10 @@ void ak_ix_free(ak_view *e) {
 	ak_free(ix->key_order);
 	ak_buf_free(&ix->drag_sent);
 	ak_buf_free(&ix->actions_sent);
+	if (ix->fx) {
+		ak_shader_table_free(&ix->fx->t);
+		ak_free(ix->fx);
+	}
 	ak_free(ix);
 	e->ix = NULL;
 }

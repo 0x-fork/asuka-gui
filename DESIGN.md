@@ -594,6 +594,25 @@ elsewhere (documented per host): `background`, `radius`, `border`,
 `textAlign`, `lines`. Defaults are the platform's own; an app that sets
 nothing looks native.
 
+A **shader effect** (`effect:`, a `ShaderEffect`) runs a GPU program on
+what a view draws, as SwiftUI's `colorEffect`, `distortionEffect` and
+`layerEffect` and Android's `RenderEffect.createRuntimeShaderEffect`
+do. A `shader` declaration whose entry is `color`, `distort` or `layer`
+is a function returning one (lang/LOWERING.md, "Graphics"); its program
+is an ordinary Fragment that reads the view's content as the shader
+bridge's layer image (image 3). The core sends it as two common props
+(core/src/ui/canvas.c's ak_fx_send): `Effect`, the program with its
+flags, only when the program or the flags change (each call reads the
+same frozen program; an equal one made apart counts as the same), and
+`EffectUniforms`, the lanes, when they change: encoded into buffers the
+view's effect state keeps, so a uniform following a signal allocates
+nothing of the core's. The host captures the content within the view's
+bounds, before its opacity and transform, and shows the program's
+output in its place, the view still taking touches and screen readers:
+Metal on iOS and macOS, a RuntimeShader child (`T3`) of a RenderEffect
+on Android 13 and later, Direct3D 11 on Windows, OpenGL on Linux, the
+web's own route (components.md, "Shader effects").
+
 Colors and fonts can be semantic (`.label`, `.secondaryLabel`,
 `.accent`; `.body`, `.title`), resolved by the host (UIKit's semantic
 colors and text styles; Material 3's color roles and type scale), so
@@ -2913,6 +2932,18 @@ outside presses taken from the message loop before their target.
   over white for its coverage; its own window is shaped to nothing
   meanwhile, so it's drawn, not used. A picture is drawn again as
   what's in the view paints, or moves.
+- A view's shader effect is drawn by its picture too (effect.c): the
+  view's tree as it paints, over black and over white for its coverage,
+  into DIB sections kept while its size stays (what's behind a view in
+  it, a control's background, stops at the view), uploaded to a texture
+  the program reads as image 3 on the Shader's device and render
+  thread. The output, copied back, is drawn over what's behind the view
+  (its shadow too) at its opacity, turned with it; the view stays under
+  it, taking clicks and the keyboard, in UI Automation as it was. The
+  content is captured again after each batch, a resize, or a redraw of
+  what's in it; an animated effect's timer renders a frame whenever
+  none is rendering, its content's texture kept. Until the first frame,
+  or where the program can't run, the view shows as it is.
 - `Style.Transform`'s translation moves the view's window; its scale
   sizes the window about its center and multiplies the scale of what's
   in it (`k`, as a window's DPI does: fonts, frames, controls and

@@ -47,6 +47,9 @@ class AsukaBoxDrawable : Drawable() {
     private val shaderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sideEffects = arrayOfNulls<PathEffect>(4)
+    /** A material's blur of what's behind the view (Android 12 and later), drawn first, within its shape. */
+    var backdrop: AsukaBackdrop? = null
+        set(v) { if (field !== v) { field = v; invalidateSelf() } }
 
     /** Sets what it draws (px); invalidates only when something changed. */
     fun set(fill: Int, gradient: AsukaGradient?, radii: FloatArray, widths: FloatArray, borderColor: Int, borderStyle: Int) {
@@ -138,6 +141,7 @@ class AsukaBoxDrawable : Drawable() {
     override fun draw(c: Canvas) {
         if (dirty) rebuild()
         if (bounds.isEmpty) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdrop?.draw(c, path)
         if (fill != 0) {
             fillPaint.color = fill
             c.drawPath(path, fillPaint)

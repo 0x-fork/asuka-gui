@@ -324,7 +324,9 @@ View { padding: [4, 10]; radius: 12; background: tint.opacity(0.15); Text("New")
   - macOS：在视图内容后面放一个 `NSVisualEffectView`，模糊窗口中位于其后的内容。
   - Windows：由 Asuka 绘制的 Fluent 亚克力效果：把视图背后的内容模糊，再叠上浅色或深色的色调。
   - Web：CSS 的 `backdrop-filter`，即模糊加饱和度。
-  - Android 和 Linux 无法模糊视图背后的内容，因此显示半透明的表面色（Linux 上是 libadwaita 的卡片颜色）。
+  - Android 12 及以上：把窗口里画在视图背后的内容（它下面的视图和它们的背景）用 `RenderEffect` 模糊，再叠上半透明的 Material 3 表面色。Android 11 及更早的版本做不到模糊，只显示这个颜色。另一个窗口里的内容（对话框或面板下面的）和视频不会被模糊。
+  - Linux：把 GTK 画在视图背后的内容（它下面的视图和它们的背景）模糊，再叠上半透明的 libadwaita 卡片颜色。另一个表面里的内容（弹出框或面板下面的）和窗口自身的边框栏不会被模糊。
+- **`effect`**：作用在视图所画内容上的着色器（重新上色、移位或随意读取），写成对入口为 `color`、`distort` 或 `layer` 的着色器的调用，见[着色器效果](components.md#着色器效果)。
 - **`clip`**：把子视图裁剪到视图的边界和圆角之内。
 
 ```asuka

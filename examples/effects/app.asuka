@@ -1,0 +1,170 @@
+// Effects shows shaders on views' content (a view's effect: recolored,
+// waved, cut into cells) and materials, which blur what's behind them.
+//
+//   asuka dev --platform ios examples/effects
+
+/// Its content in gray, as much as amount says (a color effect: the
+/// pixel's color in, its color out).
+shader Grayscale(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+/// Its content waved sideways (a distortion: where each pixel's color
+/// comes from).
+shader Wave(amplitude: float, wavelength: float = 40) {
+  fn distort(pos: vec2) -> vec2 {
+    let phase = pos.y / wavelength * 6.2832 + time * 4
+    return pos + vec2(sin(phase) * amplitude, 0)
+  }
+}
+
+/// Its content in square cells, each its center's color (a layer effect:
+/// it samples the content where it likes).
+shader Pixelate(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+/// What the effects are drawn on: a gradient, a symbol and text.
+component Card(title: string) {
+  View {
+    height: 96
+    radius: 16
+    padding: 16
+    gap: 6
+    justify: .center
+    gradient: Gradient(stops: [Stop(color: #f97316, at: 0), Stop(color: #8b5cf6, at: 1)], endX: 1, endY: 1)
+    Row {
+      gap: 10
+      align: .center
+      Symbol("sparkles") {
+        color: #ffffff
+        font: .title2
+      }
+      Text(title) {
+        color: #ffffff
+        font: .title2.bold()
+      }
+    }
+    Text("Shaders on what a view draws") { color: #ffffffcc }
+  }
+}
+
+component Effects {
+  state gray = 1.0
+  state cell = 8.0
+  state on = true
+
+  Scroll {
+    Column {
+      padding: 16
+      gap: 16
+
+      Text("Effects") { font: .largeTitle.bold() }
+      Row {
+        gap: 12
+        align: .center
+        Text("Effects on") { grow: 1 }
+        Toggle {
+          title: "Effects on"
+          bind on: on
+        }
+      }
+
+      Text("Color: gray {(gray * 100).fixed(0)}%") { font: .headline }
+      View {
+        effect: if on { Grayscale(amount: gray) } else { none }
+        Card(title: "Grayscale")
+      }
+      Slider { bind value: gray }
+
+      Text("Distortion: a wave") { font: .headline }
+      View {
+        // Room for the wave to move the card into.
+        padding: [0, 8]
+        effect: if on { Wave(amplitude: 6, animated: true) } else { none }
+        Card(title: "Wave")
+      }
+
+      Text("Layer: cells of {cell.fixed(0)} points") { font: .headline }
+      View {
+        effect: if on { Pixelate(cell: cell) } else { none }
+        Card(title: "Pixelate")
+      }
+      Slider {
+        min: 2
+        max: 24
+        bind value: cell
+      }
+
+      Text("Materials") { font: .headline }
+      Materials()
+    }
+  }
+}
+
+/// Stripes of color under materials, which blur them.
+component Materials {
+  View {
+    height: 220
+    radius: 16
+    clip: true
+    Row {
+      absolute: true
+      top: 0
+      bottom: 0
+      left: 0
+      right: 0
+      for c in [#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ec4899, #14b8a6, #eab308] {
+        View {
+          grow: 1
+          background: c
+        }
+      }
+    }
+    Text("Behind the glass") {
+      absolute: true
+      top: 92
+      left: 24
+      color: #ffffff
+      font: .largeTitle.bold()
+    }
+    View {
+      absolute: true
+      top: 16
+      left: 16
+      right: 16
+      height: 72
+      material: .thin
+      radius: 12
+      padding: 12
+      justify: .center
+      Text("Thin material") { font: .headline }
+    }
+    View {
+      absolute: true
+      bottom: 16
+      left: 16
+      right: 16
+      height: 72
+      material: .thick
+      radius: 12
+      padding: 12
+      justify: .center
+      Text("Thick material") { font: .headline }
+    }
+  }
+}
+
+app { Effects() }
+
+test "the effects follow their sliders, and turn off" {
+  let app = mount(Effects())
+  app.expect("Color: gray 100%")
+  app.expect("Layer: cells of 8 points")
+  app.expect("Thin material")
+  app.toggle("Effects on")
+  app.expect("Grayscale")
+}

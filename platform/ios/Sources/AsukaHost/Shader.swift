@@ -13,19 +13,58 @@ struct AsukaShaderCode {
     var lanes = 0, size = 0, scale = 0, time = -1
     var metalSize = 0
     var offsets: [Int] = [], bools: [Bool] = []
+    /// The first of the two lanes of the size, in pixels, of the image an
+    /// effect reads its view's content from (image 3); -1: none (a
+    /// Shader's, or code from before it was on the wire).
+    var layer = -1
 
     init?(_ b: UnsafeRawBufferPointer) {
-        guard b.count >= 4 else { return nil }
+        // Every read checked: past the end, the code is bad.
         var r = AsukaReader(b)
-        _ = r.string() // the Kage source: the CPU's
-        metal = r.string()
-        _ = r.string() // AGSL: Android's
-        lanes = Int(r.u32()); size = Int(r.u32()); scale = Int(r.u32()); time = Int(r.u32()) - 1
-        metalSize = Int(r.u32())
+        var bad = false
+        func has(_ n: Int) -> Bool {
+            if bad || r.end - r.p < n { bad = true }
+            return !bad
+        }
+        func u32() -> Int { has(4) ? Int(r.u32()) : 0 }
+        func skip(_ n: Int) { if has(n) { r.p += n } }
+        func string() -> String {
+            let n = u32()
+            guard has(n) else { return "" }
+            let s = String(decoding: UnsafeRawBufferPointer(start: r.p, count: n), as: UTF8.self)
+            r.p += n
+            return s
+        }
+        skip(u32()) // the Kage source: the CPU's
+        metal = string()
+        skip(u32()) // AGSL: Android's
+        lanes = u32(); size = u32(); scale = u32(); time = u32() - 1
+        metalSize = u32()
+        guard !bad, lanes <= 1 << 16 else { return nil } // as shadercode.Decode
         for _ in 0..<lanes {
-            let o = r.u32()
+            let o = UInt32(u32())
             offsets.append(Int(o & 0x7fff_ffff))
             bools.append(o & 0x8000_0000 != 0)
+        }
+        guard !bad, size + 1 < lanes, scale < lanes, time < lanes else { return nil }
+        // Every lane in the buffer.
+        let buf = max(metalSize, 16)
+        for (i, o) in offsets.enumerated() where o + (bools[i] ? 1 : 4) > buf { return nil }
+        // What follows, read only for Layer at its end: the uniforms' names,
+        // then the GLSL, HLSL and GL programs and their offsets.
+        guard !r.atEnd else { return }
+        let uniforms = u32()
+        guard uniforms <= 1 << 16 else { return }
+        for _ in 0..<uniforms where !bad {
+            skip(u32()) // the name
+            skip(9) // lane, lanes, kind
+        }
+        skip(u32()) // GLSL
+        if !bad && !r.atEnd { skip(u32()); skip(4 + 4 * lanes) } // HLSL, its cbuffer's size and offsets
+        if !bad && !r.atEnd { skip(u32()); skip(4 + 4 * lanes) } // GL, likewise
+        if !bad && !r.atEnd {
+            let l = u32()
+            if !bad, l + 1 < lanes { layer = l }
         }
     }
 }
@@ -108,7 +147,7 @@ final class AsukaShaderView: UIView {
 
     @objc private func tick() { draw() }
 
-    private func makePipeline(_ source: String) -> MTLRenderPipelineState? {
+    static func makePipeline(_ source: String) -> MTLRenderPipelineState? {
         if let p = Self.pipelines[source] { return p }
         guard let device = Self.device, !Self.failed.contains(source) else { return nil }
         do {
@@ -129,7 +168,7 @@ final class AsukaShaderView: UIView {
 
     func draw() {
         guard let code, window != nil, bounds.width > 0, bounds.height > 0 else { return }
-        if pipeline == nil { pipeline = makePipeline(code.metal) }
+        if pipeline == nil { pipeline = Self.makePipeline(code.metal) }
         guard let pipeline, let queue = Self.queue, let drawable = metal.nextDrawable(),
               let cmd = queue.makeCommandBuffer() else { return }
         if words.count < code.lanes { words += Array(repeating: 0, count: code.lanes - words.count) }

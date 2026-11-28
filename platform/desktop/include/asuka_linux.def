@@ -1629,3 +1629,13 @@ SYM(GLIB, guint, g_hash_table_foreach_remove, (GHashTable *hash_table, GHRFunc f
 // The automation's snapshot: a window's popovers drawn where they show.
 SYM(GTK, int, gdk_popup_get_position_x, (GdkPopup *popup))
 SYM(GTK, int, gdk_popup_get_position_y, (GdkPopup *popup))
+// A view's effect (its content captured as a node) and a material's
+// backdrop (what's drawn behind it, blurred).
+SYM(GTK, void, gtk_snapshot_append_node, (GtkSnapshot *snapshot, GskRenderNode *node))
+SYM(GTK, void, gtk_snapshot_push_blur, (GtkSnapshot *snapshot, double radius))
+SYM(GTK, gboolean, gtk_widget_compute_transform, (GtkWidget *widget, GtkWidget *target, graphene_matrix_t *out_transform))
+SYM(GTK, GskRenderNode *, gsk_render_node_ref, (GskRenderNode *node))
+SYM(GTK, GskRenderNode *, gsk_container_node_new, (GskRenderNode **children, guint n_children))
+SYM(GTK, GskRenderNode *, gsk_transform_node_new, (GskRenderNode *child, GskTransform *transform))
+SYM(GTK, GskRenderNode *, gsk_clip_node_new, (GskRenderNode *child, const graphene_rect_t *clip))
+SYM(GTK, GskRenderNode *, gsk_rounded_clip_node_new, (GskRenderNode *child, const GskRoundedRect *clip))

@@ -9,8 +9,11 @@ import (
 )
 
 // AGSL returns p's fragment entry point as an AGSL program, Android's
-// RuntimeShader language (Asuka's): its uniforms U0, U1, ... (no textures),
-// the functions it reaches, and the main that calls the entry point,
+// RuntimeShader language (Asuka's): its uniforms U0, U1, ..., an image it
+// reads as the child shader T<n> (uniform shader T3: an effect's
+// content, which RenderEffect.createRuntimeShaderEffect binds, read a
+// pixel's center at a time), the functions it reaches, and the main that
+// calls the entry point,
 //
 //	half4 main(float2 p)
 //
@@ -20,7 +23,7 @@ import (
 //
 // AGSL is GLSL ES 1.00's language, strictly: an error says what of p it
 // can't run (unsigned integers, bitwise operations and integer remainders,
-// derivatives, images, loops between values that aren't constants), where
+// derivatives, loops between values that aren't constants), where
 // the other backends could.
 func AGSL(p *shaderir.Program, scaleUniform int) (string, error) {
 	lib, entry, funcs := p.FragmentLibrary()
@@ -33,10 +36,13 @@ func AGSL(p *shaderir.Program, scaleUniform int) (string, error) {
 	if len(entry.InParams) != 2 {
 		return "", fmt.Errorf("agsl: the entry point takes %d values, not the position and the varying", len(entry.InParams))
 	}
-	c := &compileContext{version: GLSLVersionES300, projectionMatrixUniformIndex: -1, structNames: map[string]string{}, library: true}
+	c := &compileContext{version: GLSLVersionES300, projectionMatrixUniformIndex: -1, structNames: map[string]string{}, library: true, agsl: true}
 	lines := []string{"{{.Structs}}", ""}
 	for i, t := range lib.Uniforms {
 		lines = append(lines, fmt.Sprintf("uniform %s;", c.varDecl(lib, &t, fmt.Sprintf("U%d", i))))
+	}
+	for _, i := range texturesRead(funcs) {
+		lines = append(lines, fmt.Sprintf("uniform shader T%d;", i))
 	}
 	lines = append(lines, "")
 	for _, f := range funcs {
@@ -98,8 +104,6 @@ func agslCheck(p *shaderir.Program, funcs []*shaderir.Func) error {
 		switch {
 		case e.Unsigned:
 			return fmt.Errorf("agsl: an unsigned integer: AGSL has none")
-		case e.Type == shaderir.TextureVariable || e.Type == shaderir.BuiltinFuncExpr && e.BuiltinFunc == shaderir.TexelAt:
-			return fmt.Errorf("agsl: an image read: ui.Shader reads no images")
 		case e.Type == shaderir.BuiltinFuncExpr && (e.BuiltinFunc == shaderir.Dfdx || e.BuiltinFunc == shaderir.Dfdy || e.BuiltinFunc == shaderir.Fwidth):
 			return fmt.Errorf("agsl: %s: AGSL has no derivatives", e.BuiltinFunc)
 		case e.Type == shaderir.BuiltinFuncExpr && e.BuiltinFunc == shaderir.FrontFacing:
@@ -160,6 +164,44 @@ func agslCheck(p *shaderir.Program, funcs []*shaderir.Func) error {
 		}
 	}
 	return nil
+}
+
+// texturesRead are the images funcs read, in order.
+func texturesRead(funcs []*shaderir.Func) []int {
+	seen := map[int]bool{}
+	var expr func(e *shaderir.Expr)
+	expr = func(e *shaderir.Expr) {
+		if e.Type == shaderir.TextureVariable {
+			seen[e.Index] = true
+		}
+		for i := range e.Exprs {
+			expr(&e.Exprs[i])
+		}
+	}
+	var block func(b *shaderir.Block)
+	block = func(b *shaderir.Block) {
+		if b == nil {
+			return
+		}
+		for i := range b.Stmts {
+			for j := range b.Stmts[i].Exprs {
+				expr(&b.Stmts[i].Exprs[j])
+			}
+			for _, sub := range b.Stmts[i].Blocks {
+				block(sub)
+			}
+		}
+	}
+	for _, f := range funcs {
+		block(f.Block)
+	}
+	var out []int
+	for i := range 16 {
+		if seen[i] {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 func unsignedType(t *shaderir.Type) bool {

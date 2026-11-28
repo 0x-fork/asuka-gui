@@ -283,6 +283,10 @@ func asukaStrings(_ b: [UInt8]) -> [String] {
             n.transition = b.count >= 13 ? b : []
         case AsukaProp.match:
             setMatch(n, v.string)
+        case AsukaProp.effect:
+            setEffect(n, v) // Effect.swift
+        case AsukaProp.effectUniforms:
+            setEffectUniforms(n, v)
         default:
             break
         }

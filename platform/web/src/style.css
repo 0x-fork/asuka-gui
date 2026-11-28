@@ -94,6 +94,13 @@
 .asuka-bordered::after { content: ""; position: absolute; inset: 0; border: var(--asuka-border); border-width: var(--asuka-border-width); border-radius: inherit; pointer-events: none; }
 .asuka-disabled { opacity: 0.5; pointer-events: none; }
 .asuka-exiting { pointer-events: none; }
+/* A view's effect, drawn from its element in a canvas (effect.js): the
+   wrapper takes the element's place, frame, transform, corners and
+   shadow; the element itself is drawn untransformed and unshadowed. */
+.asuka-fx { position: absolute; left: 0; top: 0; margin: 0; }
+.asuka-fx-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.asuka-fx-content { transform: none !important; translate: none !important; rotate: none !important; scale: none !important; box-shadow: none !important; }
+.asuka-fx-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 
 .asuka-measurer {
   position: absolute;

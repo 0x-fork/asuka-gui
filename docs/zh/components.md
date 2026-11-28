@@ -1215,6 +1215,80 @@ component Card(level: float) {
 
 在 iOS 和 macOS 上用的是 Metal（一个 `CAMetalLayer`），在 Android 13 及以上用的是 AGSL（一个 `RuntimeShader`；更早的版本上是一个空的框），在浏览器中是 WebGL 2（GLSL ES 3.00），在 Windows 上是 Direct3D 11（HLSL；没有 GPU 时用系统的软件光栅化器 WARP），在 Linux 上是 OpenGL（一个 `GtkGLArea`；没有 GPU 时用 Mesa 的软件光栅化器）。每个平台的程序都随应用一起编译，设备上只编译它自己的着色语言。在 Windows 上，每一帧都在主线程之外渲染，好了才显示。Linux 上没有 GL 时（`GDK_DISABLE=gl`），显示的是一个空的框。给框设一个 `background`，在第一帧出来之前先顶上。
 
+### 着色器效果
+
+着色器也可以作用在视图画出来的内容上：给它重新上色、让它移位，或者随意读取它，就像 SwiftUI 的 `colorEffect`、`distortionEffect` 和 `layerEffect`。入口不是 `fragment` 而是 `color`、`distort` 或 `layer` 的着色器就是一个效果：带上参数调用它，得到一个 `ShaderEffect`，交给视图的 `effect` 即可。
+
+```asuka check
+/// 把内容变成灰色，灰到什么程度由 amount 决定。
+shader Grayscale(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+/// 让内容左右起伏成波浪。
+shader Wave(amplitude: float) {
+  fn distort(pos: vec2) -> vec2 = pos + vec2(sin(pos.y / 6 + time * 4) * amplitude, 0)
+}
+
+/// 把内容切成方格，每格取格子中心的颜色。
+shader Pixelate(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+component Photo(faded: bool) {
+  state cell = 8.0
+
+  Column {
+    gap: 12
+    Image("https://picsum.photos/id/1015/600/400") {
+      height: 160
+      effect: Grayscale(amount: if faded { 1 } else { 0 })
+    }
+    Text("Shaky") {
+      padding: [0, 8]
+      effect: Wave(amplitude: 3, animated: true)
+    }
+    Image("https://picsum.photos/id/1016/600/400") {
+      height: 160
+      effect: Pixelate(cell: cell)
+    }
+    Slider {
+      min: 2
+      max: 24
+      bind value: cell
+    }
+  }
+}
+
+app { Photo(faded: true) }
+```
+
+- `fn color(pos: vec2, color: vec4) -> vec4` 是颜色效果：传入像素的位置和它在内容里的颜色，返回它要换成的颜色。颜色是预乘 alpha 的：要上色又保留透明度，写 `vec4(tint.rgb * color.a, color.a)`。
+- `fn distort(pos: vec2) -> vec2` 是扭曲效果：返回这个像素的颜色取自内容的哪个位置，取色时会在周围的像素之间插值。
+- `fn layer(pos: vec2) -> vec4` 是图层效果：返回像素的颜色，可以用 `sample(p)` 读取内容任意位置的颜色（在 `p` 周围的像素之间插值），用来做模糊、像素化、色散之类的效果。`sample` 只属于效果，三种入口里都能用。
+- 内容就是视图在自身边界内画出的一切：背景、边框、圆角、渐变、材质以及它的子视图，按屏幕的分辨率取。视图的不透明度和变换作用在效果的结果上，阴影则照常画在结果下面。效果只画在视图的边界之内，边界外的地方 `sample` 读到的是透明：想让扭曲把内容挪得更远，就给视图加些内边距，就像上面的 `Text("Shaky")`。
+- 视图照样接收触摸、点击和键盘，读屏软件也照样能读到它，和没有效果时一样。
+- 参数就是 uniform，和视图着色器一样，也可以用 `size`、`scale` 和 `time`：参数变化时（比如 `amount` 跟着 `faded` 变），视图会用同一个程序重新绘制。`animated: true` 让 `time` 走起来：显示器每画一帧，视图就画一帧。`effect: none` 会去掉效果。
+
+和视图着色器一样，各平台都在自己的 GPU 上运行这段程序：
+
+| 平台 | 做法 | 做不到的地方 |
+|---|---|---|
+| iOS、iPadOS、tvOS | Metal，作用在画进纹理的视图图层上 | 视图里的材质会画成没有模糊的样子 |
+| Android | 视图 `RenderEffect` 里的 `RuntimeShader` | Android 12 及更早的版本上，内容原样显示 |
+| macOS | Metal，作用在画进纹理的视图图层上 | 视图里的材质会画成没有模糊的样子 |
+| Windows | Direct3D 11（没有 GPU 时用 WARP），作用在画进位图的视图上 | |
+| Linux | OpenGL，作用在 GTK 渲染出的视图上 | 没有 GL 时（`GDK_DISABLE=gl`），内容原样显示 |
+| Web | 浏览器支持 HTML-in-Canvas 时，用它加 WebGL 2 | 见下文 |
+| watchOS | | 内容原样显示 |
+
+除此之外，浏览器没法把页面的像素交给 WebGL。在不支持 HTML-in-Canvas 的浏览器里，Asuka 先在测试图像上运行效果：如果它其实是一个颜色矩阵（变灰、着色、淡化）或一种扭曲（波浪、方格），就在元素上用 SVG 滤镜（`feColorMatrix`、`feDisplacementMap`）画出来，扭曲取的是最近的那个像素；其他效果（模糊、暗角）则原样显示内容，并在控制台里提示一次。
+
+应用改动这个视图或它里面的视图时，内容会重新绘制；效果在动画时则每一帧都会重画。控件自己的动画（比如按下时的高亮）要等到下一次变化时才会出现在效果里。
+
 ## 容器
 
 `View` 用来容纳其他视图。`Column` 和 `Row` 也是视图，分别把子视图从上到下、从起始边到结束边依次排列。`SafeArea` 是一个列，会为刘海、系统栏和键盘留出内边距。它们如何确定子视图的尺寸和位置，请看[布局](layout.md)。

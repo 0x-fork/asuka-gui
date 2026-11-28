@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"fmt"
 	"unicode"
 
 	bc "github.com/egoist/asuka/lang/bytecode"
@@ -277,8 +278,27 @@ func (b *fb) animateCall(call *check.Call) int {
 }
 
 // shaderProgram is a shader declaration's program: compiled with the app,
-// as bytes.
+// as bytes, made once into a frozen global init.strings makes (an
+// effect's function, called again as its uniforms change, makes none;
+// the runtime sees the same program).
 func (b *fb) shaderProgram(e *syntax.CallExpr, dst int) int {
+	l := b.l
+	if !b.hoisting && b != l.stringsFn && b.idx != int(l.mod.Init) {
+		key := fmt.Sprintf("%p|shader", e)
+		if l.consts == nil {
+			l.consts = map[string]int{}
+		}
+		g, ok := l.consts[key]
+		if !ok {
+			g = len(l.mod.Globals)
+			l.mod.Globals = append(l.mod.Globals, bc.KRef)
+			l.consts[key] = g
+			l.pendingConsts = append(l.pendingConsts, pendingConst{global: g, e: e})
+		}
+		r := b.out(dst, bc.KRef)
+		b.emit(op("GGET"), r, g, int(bc.KRef))
+		return r
+	}
 	code := b.l.info.Shaders[e]
 	s := b.kstr(string(code))
 	return b.copyTo(b.callB("str.to_bytes", bc.KRef, s), dst)

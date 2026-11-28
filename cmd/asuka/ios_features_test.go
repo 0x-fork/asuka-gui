@@ -115,3 +115,19 @@ func TestMultipleScenes(t *testing.T) {
 		t.Errorf("on tvOS: %v", got)
 	}
 }
+
+// An app whose views have shader effects, and no Shader, is built with
+// the host's Metal too: the effect's ShaderEffect is what it refers to.
+func TestShaderEffectFlag(t *testing.T) {
+	app, err := loadApp(filepath.Join("..", "..", "examples", "effects"), "ios")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(usedFeatures(app, app.cfg), " "); got != "ASUKA_SHADER" {
+		t.Errorf("flags %q", got)
+	}
+	both := &asukaApp{cfg: &appConfig{}, uses: testUses(map[string]bool{"Shader": true, "ShaderEffect": true})}
+	if got := strings.Join(usedFeatures(both, both.cfg), " "); got != "ASUKA_SHADER" {
+		t.Errorf("flags %q", got)
+	}
+}

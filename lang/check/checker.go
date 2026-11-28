@@ -132,7 +132,7 @@ func NewChecker(fset *syntax.FileSet) *Checker {
 	c.stdJSON()
 	// What a shader's component is made of, under names no app writes
 	// (shaderlang.go).
-	for alias, name := range map[string]string{shaderElement: "Shader", shaderUniform: "Uniform", shaderColor: "colorUniform"} {
+	for alias, name := range map[string]string{shaderElement: "Shader", shaderUniform: "Uniform", shaderColor: "colorUniform", shaderEffect: "ShaderEffect"} {
 		if o := c.prelude.Scope.Lookup(name); o != nil {
 			c.prelude.Scope.InsertAs(alias, o)
 		}
@@ -373,8 +373,8 @@ func (c *Checker) checkFiles(p *Package, files []*syntax.SourceFile, imports map
 				continue
 			}
 			if sd, ok := d.(*syntax.ShaderDecl); ok {
-				// A shader is a component (shaderlang.go).
-				d = c.shaderComponent(sd)
+				// A shader is a component, or an effect's function (shaderlang.go).
+				d = c.shaderDecl(sd)
 				c.fileScopes[sd] = fs
 			}
 			c.fileScopes[d] = fs

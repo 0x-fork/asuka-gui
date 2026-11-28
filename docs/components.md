@@ -1746,6 +1746,112 @@ thread and shows when it's ready. Linux without GL (`GDK_DISABLE=gl`)
 shows an empty box. Give the box a `background` that stands in until
 the first frame.
 
+### Shader effects
+
+A shader can also work on what a view draws: recolor it, move it, or
+read it freely, as SwiftUI's `colorEffect`, `distortionEffect` and
+`layerEffect` do. A shader whose entry is `color`, `distort` or
+`layer` instead of `fragment` is an effect: calling it with its
+parameters makes a `ShaderEffect`, which a view takes as its `effect`.
+
+```asuka check
+/// Its content in gray, as much as amount says.
+shader Grayscale(amount: float = 1) {
+  fn color(pos: vec2, color: vec4) -> vec4 {
+    let g = dot(color.rgb, vec3(0.299, 0.587, 0.114))
+    return vec4(mix(color.rgb, vec3(g), amount), color.a)
+  }
+}
+
+/// Its content waved sideways.
+shader Wave(amplitude: float) {
+  fn distort(pos: vec2) -> vec2 = pos + vec2(sin(pos.y / 6 + time * 4) * amplitude, 0)
+}
+
+/// Its content in square cells, each its center's color.
+shader Pixelate(cell: float) {
+  fn layer(pos: vec2) -> vec4 = sample((floor(pos / cell) + 0.5) * cell)
+}
+
+component Photo(faded: bool) {
+  state cell = 8.0
+
+  Column {
+    gap: 12
+    Image("https://picsum.photos/id/1015/600/400") {
+      height: 160
+      effect: Grayscale(amount: if faded { 1 } else { 0 })
+    }
+    Text("Shaky") {
+      padding: [0, 8]
+      effect: Wave(amplitude: 3, animated: true)
+    }
+    Image("https://picsum.photos/id/1016/600/400") {
+      height: 160
+      effect: Pixelate(cell: cell)
+    }
+    Slider {
+      min: 2
+      max: 24
+      bind value: cell
+    }
+  }
+}
+
+app { Photo(faded: true) }
+```
+
+- `fn color(pos: vec2, color: vec4) -> vec4` is a color effect: it
+  takes a pixel's position and its color in the content, and gives the
+  color it has instead. The colors are premultiplied: a tint keeps the
+  alpha with `vec4(tint.rgb * color.a, color.a)`.
+- `fn distort(pos: vec2) -> vec2` is a distortion: it gives where in the
+  content the pixel's color comes from, blended between the pixels
+  around it.
+- `fn layer(pos: vec2) -> vec4` is a layer effect: it gives the pixel's
+  color, reading the content anywhere with `sample(p)` (blended
+  between the pixels around `p`): a blur, a pixelation, a chromatic
+  shift. `sample` is an effect's, in any of the three.
+- The content is everything the view draws within its bounds: its
+  background, border, corners, gradient, material and its children, at
+  the screen's resolution. Its opacity and transform apply to the
+  effect's result, and its shadow is drawn under it as without the
+  effect. The effect draws within the view's bounds, and outside them
+  `sample` reads transparent: to let a distortion move the content
+  further, give the view padding, as `Text("Shaky")` has.
+- The view still takes touches, clicks and the keyboard, and screen
+  readers read it, as without the effect.
+- Its parameters are uniforms, as a view shader's are, with `size`,
+  `scale` and `time`: a change to one (`amount` following `faded`)
+  draws the view again with the same program. `animated: true` runs
+  `time`: the view draws at every frame the display draws. `effect:
+  none` takes it away.
+
+Each platform runs the program on its GPU, as it runs a view shader:
+
+| Platform | How | Where it can't |
+|---|---|---|
+| iOS, iPadOS, tvOS | Metal, on the view's layer drawn into a texture | a material inside the view is drawn without its blur |
+| Android | a `RuntimeShader` in the view's `RenderEffect` | Android 12 and earlier show the content unaffected |
+| macOS | Metal, on the view's layer drawn into a texture | a material inside the view is drawn without its blur |
+| Windows | Direct3D 11 (WARP where there's no GPU), on the view drawn into a bitmap | |
+| Linux | OpenGL, on the view's GTK rendering | without GL (`GDK_DISABLE=gl`), the content unaffected |
+| The web | the browser's HTML-in-Canvas, where it has it, with WebGL 2 | below |
+| watchOS | | the content unaffected |
+
+A browser can't otherwise hand a page's pixels to WebGL. Where it lacks
+HTML-in-Canvas, Asuka runs the effect on test images and, when it turns
+out to be a color matrix (a gray, a tint, a fade) or a distortion (a
+wave, cells), draws it with an SVG filter (`feColorMatrix`,
+`feDisplacementMap`) on the element, a distortion's samples the
+nearest pixel's; any other effect (a blur, a vignette) shows the
+content unaffected, and says so once in the console.
+
+The content is drawn again when the app changes the view or a view in
+it, and at every frame while the effect is animated: what a control
+animates by itself (a press's highlight) shows in the effect at its
+next change.
+
 ## Containers
 
 `View` holds other views. `Column` and `Row` are views that stack their

@@ -28,3 +28,5 @@ component Badge {
 ```
 
 `fn fragment(pos: vec2) -> vec4` 给出一个像素的颜色（预乘 alpha）；`size`、`scale` 和 `time` 分别是框的尺寸（点）、每个点的像素数和显示以来的秒数（`animated: true` 让它走起来）。参数可以是 `float`、`int`、`bool` 或 `Color`。着色器所用的语言和它在各平台上怎么运行，见[着色器](../components.md#着色器)。
+
+入口是 `fn color(pos: vec2, color: vec4) -> vec4`、`fn distort(pos: vec2) -> vec2` 或 `fn layer(pos: vec2) -> vec4`（用 `sample(p)` 读取内容）的着色器则作用在视图画出的内容上：调用它得到一个 `ShaderEffect`，作为视图的 `effect`（`Text("Hi") { effect: Wave(amplitude: 3) }`）。见[着色器效果](../components.md#着色器效果)。

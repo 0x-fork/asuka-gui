@@ -165,6 +165,8 @@ object AsukaProp {
     const val BORDER_STYLE = 59
     const val CURSOR = 60
     const val ROW_DATA = 61
+    const val EFFECT = 62
+    const val EFFECT_UNIFORMS = 63
 
     object View {
         const val DROP_ACCEPT = 64

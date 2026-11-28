@@ -7,7 +7,9 @@
 // or blended. A rotated view's own window is shaped to nothing meanwhile,
 // so neither it nor what's in it shows or takes clicks: a turned view is
 // drawn, not used. A faded one stays, under its picture, and takes clicks.
-// What's in it painting, or moving, draws the picture again.
+// What's in it painting, or moving, draws the picture again. A view with
+// an effect has a picture too, which draws the effect's output (effect.c)
+// in place of its tree, the view under it as a faded one is.
 #include "host.h"
 #include "parts.h"
 #include "draw.h"
@@ -44,7 +46,7 @@ static LRESULT picture_message(node *p, UINT m, WPARAM wp, LPARAM lp, bool *hand
 void wh_update_picture(node *n) {
 	if (!n->hwnd || n->kind == KIND_PICTURE) return;
 	float deg = fmodf(n->xf.rot, 360);
-	if (deg == 0 && !faded(n)) {
+	if (deg == 0 && !faded(n) && !wh_fx_active(n)) {
 		if (n->pict) {
 			// Let it go, and show n again.
 			wh_picture *p = n->pict;
@@ -187,11 +189,36 @@ static void paint_faded(node *n, HWND parent, HDC dc, RECT r, RECT at) {
 	DeleteDC(mem);
 }
 
+void wh_draw_view(node *n, HDC dc, ARGB fill) {
+	HWND parent = GetParent(n->hwnd);
+	if (!parent) return;
+	HWND root = H.capture_root;
+	ARGB was = H.capture_fill;
+	H.capture_root = n->hwnd, H.capture_fill = fill;
+	draw_tree(n, parent, dc, wh_rect_in(n->hwnd, parent), 0, 0);
+	H.capture_root = root, H.capture_fill = was;
+}
+
+void wh_coverage(uint8_t *out, const uint8_t *black, const uint8_t *white, size_t px) {
+	for (size_t i = 0; i < px * 4; i += 4) {
+		// Over black a pixel is its color times its coverage; over white
+		// that plus the white left showing.
+		int a = 255 - ((int)white[i + 1] - (int)black[i + 1]);
+		a = a < 0 ? 0 : a > 255 ? 255 : a;
+		for (int j = 0; j < 3; j++) out[i + j] = black[i + j] > a ? (uint8_t)a : black[i + j];
+		out[i + 3] = (uint8_t)a;
+	}
+}
+
+void wh_picture_redraw(node *n) {
+	if (n->pict && n->pict->pic->hwnd) InvalidateRect(n->pict->pic->hwnd, NULL, FALSE);
+}
+
 // tree_picture is n's tree drawn as it would show, unturned, w by h
 // pixels of premultiplied BGRA (free it): drawn over black and over
 // white, which tells each pixel's coverage, so what's behind it doesn't
 // show.
-static uint8_t *tree_picture(node *n, HWND parent, RECT at) {
+static uint8_t *tree_picture(node *n, RECT at) {
 	int w = at.right - at.left, h = at.bottom - at.top;
 	size_t size = (size_t)w * (size_t)h * 4;
 	uint8_t *out[2] = {NULL, NULL};
@@ -206,7 +233,7 @@ static uint8_t *tree_picture(node *n, HWND parent, RECT at) {
 		}
 		HGDIOBJ old = SelectObject(mem, bmp);
 		memset(px, i ? 255 : 0, size);
-		draw_tree(n, parent, mem, at, 0, 0);
+		wh_draw_view(n, mem, i ? 0xFFFFFFFF : 0xFF000000);
 		GdiFlush();
 		out[i] = wh_alloc(size);
 		memcpy(out[i], px, size);
@@ -214,18 +241,9 @@ static uint8_t *tree_picture(node *n, HWND parent, RECT at) {
 		DeleteObject(bmp);
 		DeleteDC(mem);
 	}
-	uint8_t *black = out[0], *white = out[1];
-	for (size_t i = 0; i + 3 < size; i += 4) {
-		// Over black a pixel is its color times its coverage; over white
-		// that plus the white left showing.
-		int a = 255 - ((int)white[i + 1] - (int)black[i + 1]);
-		a = a < 0 ? 0 : a > 255 ? 255 : a;
-		black[i + 3] = (uint8_t)a;
-		for (int j = 0; j < 3; j++)
-			if (black[i + j] > a) black[i + j] = (uint8_t)a;
-	}
-	free(white);
-	return black;
+	wh_coverage(out[0], out[0], out[1], (size_t)w * (size_t)h);
+	free(out[1]);
+	return out[0];
 }
 
 void wh_paint_picture(node *p, HDC dc, bool behind) {
@@ -241,11 +259,12 @@ void wh_paint_picture(node *p, HDC dc, bool behind) {
 	RECT at = wh_rect_in(n->hwnd, parent), pr = wh_rect_in(p->hwnd, parent);
 	int w = at.right - at.left, h = at.bottom - at.top;
 	if (w <= 0 || h <= 0) return;
+	if (n->fx && wh_fx_paint(n, dc, at.left - pr.left, at.top - pr.top, w, h, n->pict->deg)) return;  // its effect's output
 	if (n->pict->deg == 0) {
 		paint_faded(n, parent, dc, (RECT){at.left - pr.left, at.top - pr.top, at.right - pr.left, at.bottom - pr.top}, at);
 		return;
 	}
-	uint8_t *px = tree_picture(n, parent, at);
+	uint8_t *px = tree_picture(n, at);
 	if (!px) return;
 	if (n->opacity < 1)
 		for (size_t i = 0; i < (size_t)w * (size_t)h * 4; i++) px[i] = (uint8_t)(px[i] * n->opacity + 0.5f);
@@ -272,6 +291,9 @@ void wh_pictures_stale(HWND hwnd) {
 	for (HWND w = hwnd; w; w = GetParent(w)) {
 		node *n = wh_node_of(w);
 		if (!n || window_kind(n) || w == H.window) return;
-		if (n->hwnd == w && n->pict) InvalidateRect(n->pict->pic->hwnd, NULL, FALSE);
+		if (n->hwnd == w && n->pict) {
+			if (n->fx) wh_fx_stale(n);  // its content captured again
+			InvalidateRect(n->pict->pic->hwnd, NULL, FALSE);
+		}
 	}
 }

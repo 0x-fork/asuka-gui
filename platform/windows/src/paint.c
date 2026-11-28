@@ -69,7 +69,17 @@ bool wh_opaque(const node *n) {
 }
 
 void wh_paint(node *n, HWND hwnd, HDC dc, RECT r) {
-	if (!wh_opaque(n)) wh_paint_behind(hwnd, dc);
+	if (!wh_opaque(n)) {
+		if (hwnd == H.capture_root) {
+			// A view drawn on its own (wh_draw_view): over its fill, not
+			// what's behind it.
+			gfx g = g_new(dc);
+			g_fill_rect(g, H.capture_fill, 0, 0, (float)r.right, (float)r.bottom);
+			g_close(g);
+		} else {
+			wh_paint_behind(hwnd, dc);
+		}
+	}
 	wh_paint_own(n, hwnd, dc, r);
 }
 

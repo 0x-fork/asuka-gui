@@ -162,6 +162,8 @@ public enum AsukaProp {
     public static let borderStyle: UInt16 = 59
     public static let cursor: UInt16 = 60
     public static let rowData: UInt16 = 61
+    public static let effect: UInt16 = 62
+    public static let effectUniforms: UInt16 = 63
 
     public enum View {
         public static let dropAccept: UInt16 = 64

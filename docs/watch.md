@@ -223,7 +223,8 @@ Each element is the watch's own control where watchOS has one:
 
 What needs a bigger screen, a pointer or a hand on the device doesn't
 show: `WebView`, `Video`, `Canvas`, `Shader` and `ColorPicker` take
-their space and draw nothing; menus, swipe actions, pull to refresh,
+their space and draw nothing; a view's `effect` is left off, its
+content shown as it is; menus, swipe actions, pull to refresh,
 drag and drop, selecting text, pinches, rotations, tooltips, keys and
 the keyboard's focus don't happen.
 

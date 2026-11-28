@@ -631,6 +631,10 @@ void wh_set_common(node *n, uint16_t p, const ak_value *v) {
 	case AK_PROP_MATERIAL:
 		wh_set_material(n, (int32_t)v->i);
 		break;
+	case AK_PROP_EFFECT:
+	case AK_PROP_EFFECT_UNIFORMS:
+		wh_set_effect_prop(n, p, v);
+		break;
 	case AK_PROP_SWIPE_ACTIONS:
 	case AK_PROP_LEADING_SWIPE_ACTIONS:
 	case AK_PROP_SELECTED:
@@ -1423,6 +1427,9 @@ LRESULT wh_view_message(node *n, HWND hwnd, UINT m, WPARAM wp, LPARAM lp, bool *
 			break;
 		case TIMER_SHADER:
 			wh_render_shader(n);
+			break;
+		case TIMER_EFFECT:
+			wh_fx_tick(n);
 			break;
 		case TIMER_PINCH:
 			wh_end_wheel_pinch(n, hwnd);

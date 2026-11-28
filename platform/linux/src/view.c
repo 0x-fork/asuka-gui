@@ -7,7 +7,9 @@
 // Style.Transform about the center); snapshot draws the node's shadow,
 // background or gradient, its own content (an image, a symbol, a shape,
 // a canvas), its children (clipped to its rounded shape when it clips)
-// and its border over them, as a layer does; measure asks for nothing
+// and its border over them, as a layer does (a material's backdrop
+// blurred under its tint; an effect's output in place of all that:
+// shader.c); measure asks for nothing
 // (the core lays out), but a scroll's content asks for its frame, which
 // the viewport scrolls; focus keeps the focus in a focus trap (focus.c);
 // contains takes no presses for an Overlay that isn't modal (its children
@@ -367,11 +369,12 @@ static void draw_border(node *n, GtkSnapshot *snap, const GskRoundedRect *rr, co
 }
 
 // background is the color behind a node's content: its Background, or a
-// material's translucent surface (GTK can't blur what's behind a view).
+// material's translucent tint, libadwaita's card color (over what's behind
+// it blurred: draw_backdrop), thinner materials more see-through.
 static bool background(node *n, GdkRGBA *c) {
 	if (n->background) return lx_resolve(n->background, c);
 	if (n->material) {
-		static const float alphas[] = {0, 0.6f, 0.7f, 0.8f, 0.9f, 0.85f};
+		static const float alphas[] = {0, 0.5f, 0.6f, 0.7f, 0.8f, 0.75f};
 		*c = H.theme.card;
 		c->alpha = alphas[n->material < 5 ? n->material : 5];
 		return true;
@@ -411,8 +414,224 @@ static void draw_gradient(node *n, GtkSnapshot *snap, graphene_rect_t bounds, Gs
 	if (stops != stack) free(stops);
 }
 
+// ---- Materials: what's behind a view, blurred ----
+//
+// A view with a Material draws, under its tint, what's drawn behind it,
+// blurred. GTK draws a window's widgets in order into one tree of render
+// nodes, so a view with a material in it (materials lists them) draws its
+// parts into nodes of their own as it goes, kept on a stack (backdrops)
+// while it draws: its background, then within its clip its content and
+// each child in the order they draw. What a material in its next child
+// has behind it is those, over what its own ancestors' entries had behind
+// it (behind). The material draws them moved into its own place
+// (gtk_widget_compute_transform, inverted), blurred (gtk_snapshot_push_blur,
+// a radius per material) within its shape. Its own pixels and what's over
+// it aren't in them: they draw after.
+//
+// GTK keeps each widget's last node and draws it again unless the widget
+// asked to draw. What's behind a material changed when an ancestor of it
+// draws, so the ancestor asks the materials in it to draw again before
+// drawing them (gtk_widget_queue_draw while GTK draws the ancestor marks
+// only the widgets between it and the material, which it's about to draw:
+// no frame more), and a material's blur follows what's behind it, and
+// nothing draws again when nothing changed.
+
+static node_vec materials;
+
+void lx_material_changed(node *n) {
+	for (uint32_t i = 0; i < materials.len; i++)
+		if (materials.data[i] == n) {
+			if (!n->material) materials.data[i] = materials.data[--materials.len];
+			return;
+		}
+	if (n->material) ak_vec_push(&materials, n);
+}
+
+void lx_material_forget(node *n) {
+	for (uint32_t i = 0; i < materials.len; i++)
+		if (materials.data[i] == n) {
+			materials.data[i] = materials.data[--materials.len];
+			return;
+		}
+}
+
+// The radius of each material's blur, in points: UltraThin, Thin,
+// Regular, Thick, Bar (as Regular).
+static const float blur_radii[] = {0, 10, 16, 24, 32, 24};
+
+typedef struct {
+	GtkWidget *w;
+	AK_VEC(GskRenderNode *) under;  // its background
+	AK_VEC(GskRenderNode *) in;     // within its clip: its content, its children
+	bool clips, round;
+	GskRoundedRect rr;
+} backdrop;
+
+static AK_VEC(backdrop *) backdrops;
+
+// backdrop_begin is w's entry as it draws, if a material view is in it
+// (NULL: none), and asks those to draw again.
+static backdrop *backdrop_begin(GtkWidget *w) {
+	bool any = false;
+	for (uint32_t i = 0; i < materials.len; i++) {
+		GtkWidget *m = materials.data[i]->widget;
+		if (m && m != w && gtk_widget_get_mapped(m) && gtk_widget_is_ancestor(m, w)) {
+			gtk_widget_queue_draw(m);
+			any = true;
+		}
+	}
+	if (!any) return NULL;
+	backdrop *b = calloc(1, sizeof *b);
+	if (!b) abort();
+	b->w = w;
+	ak_vec_push(&backdrops, b);
+	return b;
+}
+
+static void backdrop_end(backdrop *b) {
+	if (!b) return;
+	backdrops.len--;  // the top
+	for (uint32_t i = 0; i < b->under.len; i++) gsk_render_node_unref(b->under.data[i]);
+	for (uint32_t i = 0; i < b->in.len; i++) gsk_render_node_unref(b->in.data[i]);
+	ak_vec_free(&b->under);
+	ak_vec_free(&b->in);
+	free(b);
+}
+
+// part is where a part of a view draws: snap, or with b, a snapshot of
+// its own, which part_end draws into snap and keeps.
+static GtkSnapshot *part(backdrop *b, GtkSnapshot *snap) { return b ? gtk_snapshot_new() : snap; }
+
+static void part_end(backdrop *b, GtkSnapshot *snap, GtkSnapshot *p, bool in) {
+	if (!b || p == snap) return;
+	GskRenderNode *nd = gtk_snapshot_free_to_node(p);
+	if (!nd) return;
+	gtk_snapshot_append_node(snap, nd);
+	if (in)
+		ak_vec_push(&b->in, nd);
+	else
+		ak_vec_push(&b->under, nd);
+}
+
+// inverse is the transform back from where m (a widget's place in an
+// ancestor: 2D, graphene's rows x' = (xx yx), y' = (xy yy), (x0 y0)) puts
+// a point (NULL: none, or m flattens). A place is a translation, a
+// rotation and a scale (lx_allocate's, and its ancestors' but where one
+// turned inside one scaled unevenly skews it), so its inverse is those
+// undone in turn, which every renderer draws: cairo's draws a matrix's (an
+// uncategorized transform) as hot pink.
+static GskTransform *inverse(const graphene_matrix_t *m) {
+	const float *v = m->m;
+	double a = v[0], b = v[1], c = v[4], d = v[5], e = v[12], f = v[13];
+	double det = a * d - b * c;
+	if (fabs(det) < 1e-9) return NULL;
+	// m = translate · rotate(angle) · [sx k; 0 sy]: k is its skew.
+	double angle = atan2(b, a), sx = hypot(a, b), cs = cos(angle), sn = sin(angle);
+	double k = cs * c + sn * d, sy = -sn * c + cs * d;
+	if (fabs(k) < 1e-4 * (fabs(sy) + 1)) {
+		GskTransform *t = gsk_transform_scale(NULL, (float)(1 / sx), (float)(1 / sy));
+		if (fabs(angle) > 1e-7) t = gsk_transform_rotate(t, (float)(-angle * 180 / M_PI));
+		return gsk_transform_translate(t, &(graphene_point_t){(float)-e, (float)-f});
+	}
+	graphene_matrix_t im;
+	graphene_matrix_init_from_2d(&im, d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det);
+	return gsk_transform_matrix(NULL, &im);
+}
+
+// moved is nd, drawn in to's space, in from's (NULL: from isn't placed in
+// to). It takes nd.
+static GskRenderNode *moved(GskRenderNode *nd, GtkWidget *from, GtkWidget *to) {
+	graphene_matrix_t m;
+	if (!gtk_widget_compute_transform(from, to, &m)) {
+		gsk_render_node_unref(nd);
+		return NULL;
+	}
+	GskTransform *t = inverse(&m);
+	if (!t) return nd;  // the same place (or flat: it isn't seen anyway)
+	GskRenderNode *r = gsk_transform_node_new(nd, t);
+	gsk_transform_unref(t);
+	gsk_render_node_unref(nd);
+	return r;
+}
+
+// behind is what's drawn so far behind the next part of backdrops[i]'s
+// view, in its space (NULL: nothing).
+static GskRenderNode *behind(uint32_t i) {
+	backdrop *b = backdrops.data[i];
+	GskRenderNode *parts[3];
+	guint k = 0;
+	if (i > 0) {
+		GskRenderNode *up = behind(i - 1);
+		if (up && (up = moved(up, b->w, backdrops.data[i - 1]->w))) parts[k++] = up;
+	}
+	if (b->under.len) parts[k++] = gsk_container_node_new(b->under.data, b->under.len);
+	if (b->in.len) {
+		GskRenderNode *c = gsk_container_node_new(b->in.data, b->in.len);
+		if (b->clips) {
+			GskRenderNode *x = b->round ? gsk_rounded_clip_node_new(c, &b->rr) : gsk_clip_node_new(c, &b->rr.bounds);
+			gsk_render_node_unref(c);
+			c = x;
+		}
+		parts[k++] = c;
+	}
+	if (k <= 1) return k ? parts[0] : NULL;
+	GskRenderNode *r = gsk_container_node_new(parts, k);
+	for (guint j = 0; j < k; j++) gsk_render_node_unref(parts[j]);
+	return r;
+}
+
+// draw_backdrop draws what's behind a material view, blurred, in its
+// shape rr: from the innermost entry of an ancestor's.
+static void draw_backdrop(node *n, GtkSnapshot *snap, const GskRoundedRect *rr, bool round) {
+	if (!n->material || !n->widget) return;
+	for (uint32_t i = backdrops.len; i-- > 0;) {
+		if (!gtk_widget_is_ancestor(n->widget, backdrops.data[i]->w)) continue;
+		GskRenderNode *nd = behind(i);
+		if (nd) nd = moved(nd, n->widget, backdrops.data[i]->w);
+		if (!nd) return;
+		if (round)
+			gtk_snapshot_push_rounded_clip(snap, rr);
+		else
+			gtk_snapshot_push_clip(snap, &rr->bounds);
+		gtk_snapshot_push_blur(snap, blur_radii[n->material < 5 ? n->material : 5]);
+		gtk_snapshot_append_node(snap, nd);
+		gtk_snapshot_pop(snap);
+		gtk_snapshot_pop(snap);
+		gsk_render_node_unref(nd);
+		return;
+	}
+}
+
+// ---- Drawing a view ----
+
 void lx_snapshot_children(GtkWidget *w, GtkSnapshot *snap) {
 	for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c)) gtk_widget_snapshot_child(w, c, snap);
+}
+
+// children draws w's children in order; with b, each until the last with
+// a material in it as a part of its own.
+static void children(GtkWidget *w, GtkSnapshot *snap, backdrop *b) {
+	GtkWidget *last = NULL;
+	if (b)
+		for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c))
+			for (uint32_t i = 0; i < materials.len; i++) {
+				GtkWidget *m = materials.data[i]->widget;
+				if (m && (m == c || gtk_widget_is_ancestor(m, c))) {
+					last = c;
+					break;
+				}
+			}
+	bool keep = last != NULL;
+	for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c)) {
+		if (!keep) {
+			gtk_widget_snapshot_child(w, c, snap);
+			continue;
+		}
+		GtkSnapshot *p = gtk_snapshot_new();
+		gtk_widget_snapshot_child(w, c, p);
+		part_end(b, snap, p, true);
+		if (c == last) keep = false;
+	}
 }
 
 static void snapshot_content(node *n, GtkSnapshot *snap, const graphene_rect_t *b) {
@@ -427,18 +646,68 @@ static void snapshot_content(node *n, GtkSnapshot *snap, const graphene_rect_t *
 	lx_draw_more(n, snap, b);
 }
 
-// lx_snapshot_view draws a view: its shadow, background (or gradient),
-// its children (clipped to its shape when it clips) and its border over
-// them, as a layer draws its border.
+// draw_view draws what a view shows in its bounds (what an effect reads):
+// a material's backdrop, its background (or gradient), its content and
+// children (clipped to its shape when it clips) and its border over them,
+// as a layer draws its border.
+static void draw_view(node *n, GtkWidget *w, GtkSnapshot *snap, graphene_rect_t bounds, GskRoundedRect rr, backdrop *b) {
+	GdkRGBA c;
+	bool round = lx_rounded_node(n);
+	GtkSnapshot *p = part(b, snap);
+	draw_backdrop(n, p, &rr, round);
+	if (n->gradient.len > 0) {
+		draw_gradient(n, p, bounds, &rr);
+	} else if (background(n, &c) && c.alpha > 0) {
+		if (round) gtk_snapshot_push_rounded_clip(p, &rr);
+		gtk_snapshot_append_color(p, &c, &bounds);
+		if (round) gtk_snapshot_pop(p);
+	}
+	part_end(b, snap, p, false);
+	// A video's corners round it, as its layer's do on macOS.
+	bool clip = n->clip || n->kind == AK_KIND_SCROLL || (n->kind == AK_KIND_VIDEO && round);
+	if (clip) {
+		if (round)
+			gtk_snapshot_push_rounded_clip(snap, &rr);
+		else
+			gtk_snapshot_push_clip(snap, &bounds);
+	}
+	if (b) {
+		b->clips = clip;
+		b->round = round;
+		b->rr = rr;
+	}
+	// A text's shadow, under its glyphs: what its label draws, shadowed.
+	GdkRGBA tc;
+	bool shadowed = n->text_shadow.color && gtk_snapshot_push_shadow && lx_resolve(n->text_shadow.color, &tc) && tc.alpha > 0;
+	if (shadowed) {
+		GskShadow sh = {tc, n->text_shadow.dx, n->text_shadow.dy, n->text_shadow.blur};
+		gtk_snapshot_push_shadow(snap, &sh, 1);
+	}
+	p = part(b, snap);
+	snapshot_content(n, p, &bounds);
+	part_end(b, snap, p, true);
+	children(w, snap, b);
+	if (shadowed) gtk_snapshot_pop(snap);
+	if (clip) gtk_snapshot_pop(snap);
+	float bw[4];
+	if (border_widths(n, bw) && lx_resolve(n->border_color, &c) && c.alpha > 0) draw_border(n, snap, &rr, bw, c);
+}
+
+// lx_snapshot_view draws a view: its shadow, then what it shows (or its
+// effect's output of it), then asuka dev's highlight over it.
 void lx_snapshot_view(GtkWidget *w, GtkSnapshot *snap) {
 	node *n = lx_view_node(w);
+	backdrop *b = materials.len ? backdrop_begin(w) : NULL;
 	if (!n) {
 		if (lx_win_by_content(w)) {
+			GtkSnapshot *p = part(b, snap);
 			GdkRGBA bg = H.theme.bg;
 			graphene_rect_t r = {{0, 0}, {(float)gtk_widget_get_width(w), (float)gtk_widget_get_height(w)}};
-			gtk_snapshot_append_color(snap, &bg, &r);
+			gtk_snapshot_append_color(p, &bg, &r);
+			part_end(b, snap, p, false);
 		}
-		lx_snapshot_children(w, snap);
+		children(w, snap, b);
+		backdrop_end(b);
 		return;
 	}
 	float width, height;
@@ -448,36 +717,20 @@ void lx_snapshot_view(GtkWidget *w, GtkSnapshot *snap) {
 	GdkRGBA c;
 	if (n->shadow.color && lx_resolve(n->shadow.color, &c) && c.alpha > 0)
 		gtk_snapshot_append_outset_shadow(snap, &rr, &c, n->shadow.dx, n->shadow.dy, 0, n->shadow.blur);
-	bool round = lx_rounded_node(n);
-	if (n->gradient.len > 0) {
-		draw_gradient(n, snap, bounds, &rr);
-	} else if (background(n, &c) && c.alpha > 0) {
-		if (round) gtk_snapshot_push_rounded_clip(snap, &rr);
-		gtk_snapshot_append_color(snap, &c, &bounds);
-		if (round) gtk_snapshot_pop(snap);
+	if (lx_effect_on(n)) {
+		// Its content into a node of its own, which the effect reads.
+		GtkSnapshot *cap = gtk_snapshot_new();
+		draw_view(n, w, cap, bounds, rr, b);
+		GskRenderNode *content = gtk_snapshot_free_to_node(cap);
+		if (content) {
+			if (!lx_effect_draw(n, content, snap, &bounds)) gtk_snapshot_append_node(snap, content);
+			gsk_render_node_unref(content);
+		}
+	} else {
+		draw_view(n, w, snap, bounds, rr, b);
 	}
-	// A video's corners round it, as its layer's do on macOS.
-	bool clip = n->clip || n->kind == AK_KIND_SCROLL || (n->kind == AK_KIND_VIDEO && round);
-	if (clip) {
-		if (round)
-			gtk_snapshot_push_rounded_clip(snap, &rr);
-		else
-			gtk_snapshot_push_clip(snap, &bounds);
-	}
-	// A text's shadow, under its glyphs: what its label draws, shadowed.
-	GdkRGBA tc;
-	bool shadowed = n->text_shadow.color && gtk_snapshot_push_shadow && lx_resolve(n->text_shadow.color, &tc) && tc.alpha > 0;
-	if (shadowed) {
-		GskShadow sh = {tc, n->text_shadow.dx, n->text_shadow.dy, n->text_shadow.blur};
-		gtk_snapshot_push_shadow(snap, &sh, 1);
-	}
-	snapshot_content(n, snap, &bounds);
-	lx_snapshot_children(w, snap);
-	if (shadowed) gtk_snapshot_pop(snap);
-	if (clip) gtk_snapshot_pop(snap);
-	float bw[4];
-	if (border_widths(n, bw) && lx_resolve(n->border_color, &c) && c.alpha > 0) draw_border(n, snap, &rr, bw, c);
 	snapshot_highlight(n, snap, bounds);
+	backdrop_end(b);
 }
 
 // ---- asuka dev's inspector's highlight (DevHighlight, DevHighlightClear) ----

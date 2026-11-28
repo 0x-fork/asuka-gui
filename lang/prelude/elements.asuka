@@ -64,6 +64,8 @@ native component Style {
   prop gradient: Gradient?
   /// a translucent background that blurs what's behind
   prop material: Material
+  /// a shader on what it draws: a call of a shader whose entry is color (recolors it), distort (moves it) or layer (reads it freely), within its bounds
+  prop effect: ShaderEffect?
   /// how it comes in and goes out during animate { }
   prop transition: Transition
   /// a key it shares with another view: during animate { }, the one that comes moves from where the one that goes was

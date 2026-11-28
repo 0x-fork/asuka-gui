@@ -21,6 +21,7 @@ import { Modules } from "./modules.js";
 import { Menus } from "./menu.js";
 import { Keys } from "./keys.js";
 import { Motion } from "./motion.js";
+import { Effects } from "./effect.js";
 import * as color from "./color.js";
 import * as text from "./text.js";
 import { gradientCSS, shadowCSS } from "./textstyle.js";
@@ -118,6 +119,7 @@ export class Host {
     this.keys = new Keys(this);
     this.menus = new Menus(this);
     this.motion = new Motion(this);
+    this.effects = new Effects(this);
     this.focus = new Focus(this);
     this.overlays = new Overlays(this);
     this.devErrors = new DevErrors(this);
@@ -284,6 +286,7 @@ export class Host {
     this.motion.batchEnd();
     this.focus.batched();
     this.overlays.batched();
+    this.effects.batched();
     // The first batch is applied: the page's launch color gives way (index.html).
     if (!this.drawn) {
       this.drawn = true;
@@ -326,6 +329,7 @@ export class Host {
     n.dying = true;
     this.interaction.forget(n);
     this.focus.forget(n);
+    this.effects.forget(n); // the element back where its effect's wrapper was
     if (n.impl.destroy && n.impl.destroy(this, n)) return;
     for (const c of n.children) c.parent = null;
     const p = n.parent;
@@ -359,10 +363,10 @@ export class Host {
     if (!c.el || !p.box) return;
     let next = null;
     for (let k = i + 1; k < p.children.length; k++) {
-      const e = p.children[k].el;
+      const e = this.effects.outer(p.children[k]);
       if (e && e.parentNode === p.box) { next = e; break; }
     }
-    p.box.insertBefore(c.el, next);
+    p.box.insertBefore(this.effects.outer(c), next);
     this.motion.entering(c);
   }
 
@@ -376,7 +380,8 @@ export class Host {
     if (i >= 0) p.children.splice(i, 1);
     c.parent = null;
     if (p.impl.remove && p.impl.remove(this, p, c)) return;
-    if (c.el && c.el.parentNode === p.box) c.el.remove();
+    const e = c.el && this.effects.outer(c);
+    if (e && e.parentNode === p.box) e.remove();
   }
 
   setRoot(id) {
@@ -642,6 +647,12 @@ export class Host {
         break;
       case Prop.Transition:
         n.transition = v.length >= 13 ? v.slice() : null;
+        break;
+      case Prop.Effect:
+        this.effects.set(n, v);
+        break;
+      case Prop.EffectUniforms:
+        this.effects.uniforms(n, v);
         break;
       case Prop.Material:
         el.dataset.material = v ? String(v) : "";

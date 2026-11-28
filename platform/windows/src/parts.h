@@ -410,6 +410,18 @@ void wh_set_shader_prop(node *n, uint16_t p, const ak_value *v);
 void wh_render_shader(node *n);
 void wh_paint_shader(node *n, gfx g, float w, float h, float radius);
 
+// ---- effect.c: a view's effect, a shader on what it draws ----
+void wh_set_effect_prop(node *n, uint16_t p, const ak_value *v);
+void wh_fx_release(node *n);
+bool wh_fx_active(const node *n);
+// wh_fx_stale has n's content captured again: something in it changed.
+void wh_fx_stale(node *n);
+void wh_effects_batch_done(void);
+void wh_fx_tick(node *n);
+// wh_fx_paint draws n's effect's output into its picture's dc at (x, y),
+// w by h, turned deg: false if there's none yet.
+bool wh_fx_paint(node *n, HDC dc, int x, int y, int w, int h, float deg);
+
 // ---- rich.c (RichText), richfield.c (a Rich TextField) ----
 void wh_make_rich(node *n);
 void wh_rich_release(node *n);

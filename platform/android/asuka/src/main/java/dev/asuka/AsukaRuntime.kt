@@ -676,6 +676,7 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
         restyle(n)
         n.basePadding = null // the new view's own
         applyContentInset(n)
+        n.effect?.attach(now)
         val lp = old.layoutParams
         val parent = old.parent as? ViewGroup
         if (parent == null) {
@@ -1115,6 +1116,8 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
             AsukaProp.SHADOW -> { setShadow(n, v); return }
             AsukaProp.GRADIENT -> { setGradient(n, v); return }
             AsukaProp.TEXT_SHADOW -> { setTextShadow(n, v); return }
+            AsukaProp.EFFECT -> { setEffect(n, v); return }
+            AsukaProp.EFFECT_UNIFORMS -> { setEffectUniforms(n, v); return }
         }
         setNavProp(n, prop, v)
     }

@@ -84,6 +84,7 @@ typedef struct dnd_state dnd_state;
 typedef struct a11y_state a11y_state;
 typedef struct search_field search_field;
 typedef struct suggest suggest;
+typedef struct view_fx view_fx;
 
 struct node {
 	ak_id id;
@@ -173,6 +174,7 @@ struct node {
 	dnd_state *dnd;
 	a11y_state *a11y;
 	list_state *list;
+	view_fx *fx;  // its Effect: a shader on its content (shader.c)
 	void *ext;  // an area's own state (a web view's, a video's, a canvas's…)
 	void (*ext_free)(node *n);
 	ak_key_vec keys;  // the Keys prop (names point into keys_buf)
@@ -400,6 +402,18 @@ void lx_size(node *n, GtkWidget *w, float *width, float *height);
 bool lx_is_layout_root(const node *n);
 void lx_root_allocated(node *n, int width, int height);
 void lx_snapshot_children(GtkWidget *w, GtkSnapshot *snap);
+// lx_material_changed keeps the list of the views with a Material (whose
+// backdrops their ancestors keep as they draw); lx_material_forget takes
+// a released one out.
+void lx_material_changed(node *n);
+void lx_material_forget(node *n);
+
+// shader.c: a view's Effect. lx_effect_on: it has one to draw;
+// lx_effect_draw draws the effect's output of content (what the view drew,
+// in its bounds b) into snap, false if it can't (no GL, a program that
+// doesn't build): the content is drawn as it is then.
+bool lx_effect_on(node *n);
+bool lx_effect_draw(node *n, GskRenderNode *content, GtkSnapshot *snap, const graphene_rect_t *b);
 
 // areas.c: the kinds and props beyond the controls. Each area's file
 // (list.c, canvas.c, web.c…) has one of these; the host asks each in

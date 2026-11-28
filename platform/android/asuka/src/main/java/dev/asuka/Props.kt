@@ -303,7 +303,28 @@ fun AsukaRuntime.applyColor(n: AsukaNode) {
 }
 
 /** Whether a view's background needs AsukaBoxDrawable: what a GradientDrawable doesn't draw. */
-private fun boxed(n: AsukaNode) = n.gradient != null || n.cornerRadii != null || n.borderWidths != null || n.borderStyle != AsukaBorderStyle.SOLID
+private fun boxed(n: AsukaNode) = n.gradient != null || n.cornerRadii != null || n.borderWidths != null || n.borderStyle != AsukaBorderStyle.SOLID ||
+    n.backdrop != null
+
+/**
+ * A material's blur of what's behind its view, from Android 12 (RenderEffect):
+ * made for the view, again when the view is made again; gone with the material.
+ * Before, the material is its tint alone.
+ */
+private fun AsukaRuntime.updateBackdrop(n: AsukaNode) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val b = n.backdrop
+    if (n.material == 0 || n.view is MaterialButton) {
+        b?.dispose()
+        n.backdrop = null
+        return
+    }
+    val cur = if (b != null && b.view === n.view) b else {
+        b?.dispose()
+        AsukaBackdrop(n.view).also { n.backdrop = it }
+    }
+    cur.setRadius(materialBlur(n.material) * density)
+}
 
 fun AsukaRuntime.applyBackground(n: AsukaNode) {
     if (n.background == 0L && n.cornerRadius == 0f && n.borderWidth == 0f && n.gradient == null && n.material == 0 &&
@@ -320,7 +341,9 @@ fun AsukaRuntime.applyBackground(n: AsukaNode) {
         } else if (n.cornerRadius > 0) b.cornerRadius = Math.round(n.cornerRadius * density)
         return
     }
-    // A material, which Android can't blur behind: the surface, translucent.
+    // A material: the surface, translucent, its tint; from Android 12 over
+    // a blur of what's behind (Backdrop.kt).
+    updateBackdrop(n)
     val toColor = if (n.background == 0L && n.material != 0) materialColor(n.material) else color(n.background)
     val toRadius = n.cornerRadius * density
     // Media (pictures, videos) clips to its corners, as on iOS.
@@ -336,6 +359,7 @@ fun AsukaRuntime.applyBackground(n: AsukaNode) {
         n.borderWidths?.let { for (i in 0..3) widths[i] = it[i] * d } ?: widths.fill(n.borderWidth * d)
         val box = n.view.background as? AsukaBoxDrawable ?: AsukaBoxDrawable().also { n.view.background = it }
         box.set(toColor, n.gradient, radii, widths, color(n.borderColor, Color.GRAY), n.borderStyle)
+        box.backdrop = n.backdrop
         n.view.invalidateOutline()
         return
     }

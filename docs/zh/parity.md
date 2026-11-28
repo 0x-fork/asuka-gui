@@ -59,7 +59,8 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 自定义绘制 | `Shape`、`Path`、`Canvas` | `react-native-svg`、Skia | ✓ `Shape` 和 `Path`（填充、描边、线帽、连接方式、虚线，以及可动画的裁剪）；`Canvas`（路径、渐变、文字、变换、裁剪：分别用 Core Graphics、Android 的 `Canvas`、GDI+、GSK、2D `<canvas>` 绘制）；`std/svg`（像 `react-native-svg` 的 `SvgXml`、`SvgUri` 和 Flutter 的 `flutter_svg` 那样在运行时读 SVG：`svg.parse`、`svg.load`、`svg.Picture`；支持渐变、裁剪、文字、`use` 和 CSS） |
 | 图表 | Swift Charts | `victory-native`、社区方案 | ✓ `std/chart`（柱状图、折线图、面积图、散点图；用 `svg.Shape` 绘制，各平台一致） |
 | 二维码（生成） | Core Image 的 `CIQRCodeGenerator` | `react-native-qrcode-svg`、社区方案 | ✓ `std/qrcode`（`qrcode.View(text)`、`encode` 和 `svg()`：用 Asuka 写成，各平台一致；Flutter：`qr_flutter`） |
-| 着色器 | `.colorEffect(ShaderLibrary...)` | Skia 的 runtime effect | ✓ `shader` 声明（用 Asuka 编写，随应用一起编译：iOS 和 Mac 上是 Metal，Android 13 及以上是 AGSL，Web 上是 WebGL 2，Windows 上是 Direct3D 11，Linux 上是 OpenGL） |
+| 着色器 | `Rectangle().fill(ShaderLibrary...)` | Skia 的 runtime effect | ✓ `shader` 声明（用 Asuka 编写，随应用一起编译：iOS 和 Mac 上是 Metal，Android 13 及以上是 AGSL，Web 上是 WebGL 2，Windows 上是 Direct3D 11，Linux 上是 OpenGL） |
+| 作用在视图内容上的着色器效果 | `.colorEffect`、`.distortionEffect`、`.layerEffect` | Skia 的 `RuntimeShader` 图像滤镜（`@shopify/react-native-skia`，只在它自己的画布里） | ✓ 视图的 `effect`：入口为 `color`、`distort` 或 `layer`（`sample(p)`）的 `shader`，uniform 随状态变化（iOS 和 Mac 上是 Metal，Android 13 及以上是 `RenderEffect`，Windows 上是 Direct3D 11，Linux 上是 OpenGL；Web 上浏览器支持时用 HTML-in-Canvas，否则对颜色矩阵和扭曲用 SVG 滤镜） |
 | 原生扩展 | `UIViewRepresentable` | 原生模块 | ✓ 原生包：在 Asuka 里声明 `native interface` 或 `native component`，在 iOS 和 Mac 上用 Swift 实现，Android 上用 Kotlin，Web 上用 JavaScript，Windows 和 Linux 上用 C（见[原生代码](native.md)）；C 库用 `extern` 直接调用（见[在 Asuka 中调用 C](c.md)） |
 | 分页、页码圆点 | `.scrollTargetBehavior(.paging)`、`TabView(.page)` | `react-native-pager-view` | ✓ `Scroll` 的 `paging`、`PageControl` |
 | 复选框 | `Toggle`（`.checkbox`，macOS） | 社区方案 | ✓ `Toggle { checkbox: true }` |
@@ -97,7 +98,7 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 变换 | `.rotationEffect`、`.scaleEffect`、`.offset` | `transform` | ✓ `transform: Transform(…)` |
 | 进入和退出过渡 | `.transition` | entering/exiting | ✓ `transition`（`.opacity`、`.pop`、`.slide`，或自己定义的 `Transition(…)`） |
 | 逐帧动画 | `TimelineView(.animation)` | `useFrameCallback` | ✓ `frames()`、`onFrame` |
-| 阴影、渐变、模糊 | `.shadow`、`LinearGradient`、`RadialGradient`、`AngularGradient`、材质 | style、expo-linear-gradient、expo-blur | ✓ `shadow`、`gradient`（`.linear`、`.radial`、`.conic`）、`material` |
+| 阴影、渐变、模糊 | `.shadow`、`LinearGradient`、`RadialGradient`、`AngularGradient`、材质 | style、expo-linear-gradient、expo-blur | ✓ `shadow`、`gradient`（`.linear`、`.radial`、`.conic`）、`material`（模糊视图背后的内容：UIKit 和 AppKit 的材质，Windows 上的亚克力，Web 上的 `backdrop-filter`，Android 12 及以上的 `RenderEffect`，Linux 上 GTK 的模糊） |
 | 圆角与边框 | `UnevenRoundedRectangle`、带 `StrokeStyle` 虚线的 `.strokeBorder` | `borderTopLeftRadius`……、`borderBottomWidth`……、`borderStyle` | ✓ `radius`（`[tl, tr, br, bl]`、`Corners(topStart:...)`）、`border`（`Edges(bottom: 1)`）、`borderStyle`（`.dashed`、`.dotted`） |
 | 手势 | 点按、双击（`count: 2`）、长按、拖动、缩放、旋转；`simultaneousGesture` | Gesture Handler（`numberOfTaps`、`activeOffsetX`、`minDistance`、`simultaneousWithExternalGesture`） | ✓ `on press`、`on doubleTap`（单击会等它）、`on longPress`、`on pan`、`on pinch`、`on rotate`、`on swipe`；`panAxis`、`panMinDistance`、`panWithScroll` |
 | 硬件键盘的按键 | `.onKeyPress`、`.keyboardShortcut` | `onKeyPress`（`TextInput` 的；React Native for Windows and macOS 上是 `onKeyDown`） | ✓ `keys`（从获得焦点的视图开始往外找，优先于控件和菜单）、`useKeys`、`WindowKeys`（整个窗口的） |

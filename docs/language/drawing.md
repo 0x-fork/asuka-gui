@@ -47,3 +47,10 @@ point and the seconds since it showed (`animated: true` runs it). A
 parameter is a `float`, an `int`, a `bool` or a `Color`. See
 [Shaders](../components.md#shaders) for the language a shader is
 written in and where it runs.
+
+A shader whose entry is `fn color(pos: vec2, color: vec4) -> vec4`,
+`fn distort(pos: vec2) -> vec2` or `fn layer(pos: vec2) -> vec4`
+(reading the content with `sample(p)`) works on what a view draws
+instead: calling it makes a `ShaderEffect`, a view's `effect`
+(`Text("Hi") { effect: Wave(amplitude: 3) }`). See [Shader
+effects](../components.md#shader-effects).

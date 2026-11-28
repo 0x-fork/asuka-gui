@@ -476,8 +476,18 @@ View { padding: [4, 10]; radius: 12; background: tint.opacity(0.15); Text("New")
   - Windows: Fluent's acrylic, which Asuka draws: what's behind the
     view, blurred and tinted light or dark.
   - The web: CSS's `backdrop-filter`, a blur and saturation.
-  - Android and Linux, which can't blur behind a view, show the surface
-    color (Linux: libadwaita's card color), translucent.
+  - Android 12 and later: what the window draws behind the view (the
+    views under it and their backgrounds), blurred with `RenderEffect`,
+    under Material 3's surface color, translucent. Android 11 and
+    earlier, which can't blur, show that color alone. What another
+    window shows (under a dialog or a sheet) and a video aren't blurred.
+  - Linux: what GTK draws behind the view (the views under it and their
+    backgrounds), blurred, under libadwaita's card color, translucent.
+    What another surface shows (under a popover or a sheet) and the
+    window's own chrome aren't blurred.
+- **`effect`**: a shader on what the view draws (recolored, moved, or
+  read freely), a call of a shader whose entry is `color`, `distort` or
+  `layer`: see [Shader effects](components.md#shader-effects).
 - **`clip`**: clips the children to the view's bounds and corners.
 
 ```asuka

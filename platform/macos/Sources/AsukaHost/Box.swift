@@ -112,7 +112,7 @@ func asukaBoxPath(_ r: CGRect, _ c: [AsukaRadius]) -> CGPath {
             n.box = nil
             if let l = v.layer {
                 l.borderWidth = n.borderWidth
-                l.mask = nil
+                n.setLayerMask(nil)
                 withAppearance(n) {
                     if n.kind != .button { l.backgroundColor = asukaColor(n.background)?.cgColor }
                     l.borderColor = asukaColor(n.borderColor)?.cgColor
@@ -251,7 +251,7 @@ func asukaBoxPath(_ r: CGRect, _ c: [AsukaRadius]) -> CGPath {
         let want = n.unevenCorners && target != nil && !(n.leafBox && n.hasShadow)
         if !want {
             if let m = b.clipMask { m.superlayer?.mask = nil; b.clipMask = nil }
-            l.mask = nil
+            n.setLayerMask(nil)
             n.clipView?.layer?.mask = nil
             return
         }
@@ -263,7 +263,7 @@ func asukaBoxPath(_ r: CGRect, _ c: [AsukaRadius]) -> CGPath {
         m.frame = CGRect(origin: .zero, size: n.frame.size)
         m.path = asukaBoxPath(m.frame, n.radii.map { ($0, $0) })
         CATransaction.commit()
-        if t.mask !== m { t.mask = m }
+        if t === l { n.setLayerMask(m) } else if t.mask !== m { t.mask = m }
     }
 
     /// n has a new frame: its box's paths follow it.

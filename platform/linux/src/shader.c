@@ -20,6 +20,9 @@
 // pointer for each, to a stub that resolves it for the current context.
 // Where GDK has no GL (no driver, GDK_DISABLE=gl) a Shader draws nothing,
 // and says so once.
+//
+// A view's Effect (any kind of view's) draws with the same context and
+// pool: see "Effects" below.
 #include "host.h"
 
 #include <math.h>
@@ -80,7 +83,15 @@ enum {
 	GL_UNSIGNED_INT_VEC2 = 0x8DC6,
 	GL_UNSIGNED_INT_VEC3 = 0x8DC7,
 	GL_UNSIGNED_INT_VEC4 = 0x8DC8,
+	GL_NEAREST = 0x2600,
+	GL_TEXTURE3 = 0x84C3,
+	GL_TEXTURE0 = 0x84C0,
+	GL_UNPACK_ALIGNMENT = 0x0CF5,
+	GL_UNPACK_ROW_LENGTH = 0x0CF2,
+	GL_UNIFORM_BUFFER = 0x8A11,
+	GL_DYNAMIC_DRAW = 0x88E8,
 };
+#define GL_INVALID_INDEX 0xFFFFFFFFu
 
 // GL's functions: name, result, parameters.
 #define GL_FUNCS(X)                                                                                                                   \
@@ -133,7 +144,18 @@ enum {
 	X(glUniform4uiv, void, (GLint loc, GLsizei n, const GLuint *v))                                                                  \
 	X(glUniformMatrix2fv, void, (GLint loc, GLsizei n, GLboolean transpose, const GLfloat *v))                                       \
 	X(glUniformMatrix3fv, void, (GLint loc, GLsizei n, GLboolean transpose, const GLfloat *v))                                       \
-	X(glUniformMatrix4fv, void, (GLint loc, GLsizei n, GLboolean transpose, const GLfloat *v))
+	X(glUniformMatrix4fv, void, (GLint loc, GLsizei n, GLboolean transpose, const GLfloat *v))                                       \
+	X(glUniform1i, void, (GLint loc, GLint v))                                                                                       \
+	X(glUniform4f, void, (GLint loc, GLfloat x, GLfloat y, GLfloat z, GLfloat w))                                                     \
+	X(glActiveTexture, void, (GLenum unit))                                                                                          \
+	X(glPixelStorei, void, (GLenum pname, GLint param))                                                                              \
+	X(glTexSubImage2D, void, (GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, const void *pixels)) \
+	X(glGetUniformBlockIndex, GLuint, (GLuint program, const GLchar *name))                                                           \
+	X(glUniformBlockBinding, void, (GLuint program, GLuint index, GLuint binding))                                                    \
+	X(glGenBuffers, void, (GLsizei n, GLuint *buffers))                                                                              \
+	X(glBindBuffer, void, (GLenum target, GLuint buffer))                                                                            \
+	X(glBufferData, void, (GLenum target, ptrdiff_t size, const void *data, GLenum usage))                                           \
+	X(glBindBufferBase, void, (GLenum target, GLuint index, GLuint buffer))
 
 static struct {
 #define X(name, ret, args) ret(*name) args;
@@ -167,7 +189,7 @@ static struct {
 	bool tried;
 	GdkGLContext *ctx;
 	bool es;
-	GLuint vao, fbo;
+	GLuint vao, fbo, ubo;
 	int max_size;
 	AK_VEC(gl_program *) programs;
 	pthread_mutex_t mu;    // free, which GTK's destroy notifications fill
@@ -239,7 +261,7 @@ static bool gl_ready(void) {
 		glr.es = es;
 	}
 	if (!ctx) {
-		lx_log("a Shader draws nothing: %s", why);
+		lx_log("a Shader draws nothing, and an effect leaves its view's content as it is: %s", why);
 		if (e) g_error_free(e);
 		return false;
 	}
@@ -247,6 +269,7 @@ static bool gl_ready(void) {
 	gdk_gl_context_make_current(ctx);
 	gl.glGenVertexArrays(1, &glr.vao);
 	gl.glGenFramebuffers(1, &glr.fbo);
+	gl.glGenBuffers(1, &glr.ubo);
 	GLint m = 0;
 	gl.glGetIntegerv(GL_MAX_TEXTURE_SIZE, &m);
 	glr.max_size = m > 1024 ? m : 1024;
@@ -418,6 +441,24 @@ static void set_uniform(const setter *s, const uint32_t *in, uint32_t n) {
 	(void)c;
 }
 
+// wrap_frame is a frame drawn (its fence after it) as a GdkGLTexture,
+// which gives it back to the pool when GTK lets go of it.
+static GdkTexture *wrap_frame(gl_frame f) {
+	GdkGLTextureBuilder *b = gdk_gl_texture_builder_new();
+	gdk_gl_texture_builder_set_context(b, glr.ctx);
+	gdk_gl_texture_builder_set_id(b, f.tex);
+	gdk_gl_texture_builder_set_width(b, f.w);
+	gdk_gl_texture_builder_set_height(b, f.h);
+	gdk_gl_texture_builder_set_format(b, GDK_MEMORY_R8G8B8A8_PREMULTIPLIED);
+	gdk_gl_texture_builder_set_sync(b, f.sync);
+	gl_frame *keep = malloc(sizeof *keep);
+	if (!keep) abort();
+	*keep = f;
+	GdkTexture *t = gdk_gl_texture_builder_build(b, release, keep);
+	g_object_unref(b);
+	return t;
+}
+
 // render draws a frame of the shader c with the lanes in, w by h pixels,
 // and returns it as a GdkTexture (NULL if it didn't draw).
 static GdkTexture *render(const shader_code *c, const uint32_t *in, uint32_t nin, int w, int h) {
@@ -456,18 +497,7 @@ static GdkTexture *render(const shader_code *c, const uint32_t *in, uint32_t nin
 			f.sync = gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
 			gl.glFlush();
 			gl.glBindFramebuffer(GL_FRAMEBUFFER, 0);
-			GdkGLTextureBuilder *b = gdk_gl_texture_builder_new();
-			gdk_gl_texture_builder_set_context(b, glr.ctx);
-			gdk_gl_texture_builder_set_id(b, f.tex);
-			gdk_gl_texture_builder_set_width(b, tw);
-			gdk_gl_texture_builder_set_height(b, th);
-			gdk_gl_texture_builder_set_format(b, GDK_MEMORY_R8G8B8A8_PREMULTIPLIED);
-			gdk_gl_texture_builder_set_sync(b, f.sync);
-			gl_frame *keep = malloc(sizeof *keep);
-			if (!keep) abort();
-			*keep = f;
-			t = gdk_gl_texture_builder_build(b, release, keep);
-			g_object_unref(b);
+			t = wrap_frame(f);
 		}
 	}
 	if (prev) {
@@ -659,9 +689,391 @@ static bool kage_draw(node *n, GtkSnapshot *snap, const graphene_rect_t *b) {
 	return true;
 }
 
+// ---- Effects: a shader on a view's content ----
+//
+// A view's Effect is a program of the code a Shader's is (its GL one: GL
+// 3.3 core or GLES 3.0, its uniforms the std140 block AsukaUniforms, its
+// position mapped by asuka_frame) that reads image 3, T3: the view's
+// content. As the view snapshots (view.c), what it draws (its background,
+// content and children, not its shadow; before its opacity and transform,
+// which its parent applies) goes into a node of its own. The window's
+// renderer renders that at the view's pixel scale into a texture
+// (gsk_renderer_render_texture), read back (GdkTextureDownloader) into a
+// buffer the view keeps and uploaded into T3, a texture of the host's
+// context the view keeps (GTK keeps its GL textures' ids to itself, and
+// may render with Vulkan or cairo). The program draws a frame of the
+// view's pixels from it through the framebuffer into a pooled texture,
+// shown as a Shader's frames are (a GdkGLTexture with its fence), in
+// place of the content, clipped to the view's bounds. The view's widgets
+// stay as they were: they take clicks and screen readers as without it.
+//
+// GTK snapshots the view again whenever it or a view in it changes (their
+// redraws reach it), it's resized, its effect or uniforms change, and,
+// animated, each frame while it's mapped (a tick callback). Without GL,
+// or with a program GL doesn't build, the content shows as it is.
+
+typedef struct {
+	char *src;  // the program's GL, no #version line
+	GLuint id;
+	GLint frame, t3;
+	bool failed;
+} fx_program;
+
+struct view_fx {
+	bool has_code, animated;
+	uint32_t lanes, size, scale, layer, block;
+	int time;           // -1: none
+	uint32_t *offsets;  // each lane's place in the block, in bytes
+	char *gl;
+	AK_VEC(uint32_t) words;  // EffectUniforms' lanes
+	AK_VEC(uint32_t) in;     // the lanes a frame draws with
+	AK_VEC(uint8_t) block_buf;
+	AK_VEC(uint8_t) pixels;  // the content, read back
+	GLuint content;          // T3
+	int cw, ch;
+	gint64 start;
+	guint tick;
+	gulong on_map, on_unmap;
+	bool failed;  // said so once
+};
+
+static AK_VEC(fx_program *) fx_programs;
+
+static fx_program *fx_program_of(const char *src) {
+	for (uint32_t i = 0; i < fx_programs.len; i++)
+		if (!strcmp(fx_programs.data[i]->src, src)) return fx_programs.data[i];
+	fx_program *p = calloc(1, sizeof *p);
+	if (!p) abort();
+	p->src = str_dup(ak_cstr(src));
+	ak_vec_push(&fx_programs, p);
+	ak_buf b = {0};
+	static const char head[] = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
+	ak_buf_put(&b, head, sizeof head - 1);
+	ak_buf_put(&b, src, strlen(src));
+	ak_buf_put(&b, "", 1);
+	GLuint v = compile(GL_VERTEX_SHADER, vertex_src), f = v ? compile(GL_FRAGMENT_SHADER, (const char *)b.data) : 0;
+	ak_buf_free(&b);
+	if (!v || !f) {
+		if (v) gl.glDeleteShader(v);
+		p->failed = true;
+		return p;
+	}
+	GLuint id = gl.glCreateProgram();
+	gl.glAttachShader(id, v);
+	gl.glAttachShader(id, f);
+	gl.glLinkProgram(id);
+	gl.glDeleteShader(v);
+	gl.glDeleteShader(f);
+	GLint ok = 0;
+	gl.glGetProgramiv(id, GL_LINK_STATUS, &ok);
+	if (!ok) {
+		char log[2048] = "";
+		gl.glGetProgramInfoLog(id, sizeof log, NULL, log);
+		lx_log("an effect doesn't run: GL doesn't link it: %s", log);
+		gl.glDeleteProgram(id);
+		p->failed = true;
+		return p;
+	}
+	p->id = id;
+	GLuint block = gl.glGetUniformBlockIndex(id, "AsukaUniforms");
+	if (block != GL_INVALID_INDEX) gl.glUniformBlockBinding(id, block, 0);
+	p->frame = gl.glGetUniformLocation(id, "asuka_frame");
+	p->t3 = gl.glGetUniformLocation(id, "T3");
+	return p;
+}
+
+static void fx_free_code(view_fx *f) {
+	free(f->gl);
+	free(f->offsets);
+	f->gl = NULL;
+	f->offsets = NULL;
+	f->has_code = false;
+}
+
+// fx_decode reads the Effect prop: u8 flags (bit 0: animated), then the
+// code as a Shader's Code prop carries it (shadercode's Encode), read
+// through its GL program, its block's size and its lanes' offsets, then
+// Layer.
+static bool fx_decode(view_fx *f, ak_span b) {
+	ak_reader r = {(const uint8_t *)b.p, b.len, 0, false};
+	f->animated = (ak_read_u8(&r) & 1) != 0;
+	uint32_t n;
+	for (int i = 0; i < 3; i++) ak_read_bytes(&r, &n);  // Kage, Metal, AGSL
+	f->lanes = ak_read_u32(&r);
+	f->size = ak_read_u32(&r);
+	f->scale = ak_read_u32(&r);
+	f->time = (int)ak_read_u32(&r) - 1;
+	ak_read_u32(&r);  // Metal's size
+	if (r.err || f->lanes > 1 << 16) return false;
+	for (uint32_t i = 0; i < f->lanes; i++) ak_read_u32(&r);
+	uint32_t nu = ak_read_u32(&r);
+	if (r.err || nu > 1 << 16) return false;
+	for (uint32_t i = 0; i < nu; i++) {
+		ak_read_bytes(&r, &n);
+		ak_read_u32(&r);
+		ak_read_u32(&r);
+		ak_read_u8(&r);
+	}
+	ak_read_bytes(&r, &n);  // GLSL ES (the web's)
+	ak_read_bytes(&r, &n);  // HLSL
+	ak_read_u32(&r);
+	for (uint32_t i = 0; i < f->lanes && !r.err; i++) ak_read_u32(&r);
+	const uint8_t *g = ak_read_bytes(&r, &n);
+	if (r.err || !g || !n) return false;
+	f->gl = str_dup(ak_strn((const char *)g, n));
+	f->block = ak_read_u32(&r);
+	f->offsets = calloc(f->lanes ? f->lanes : 1, sizeof *f->offsets);
+	if (!f->offsets) abort();
+	for (uint32_t i = 0; i < f->lanes && !r.err; i++) {
+		f->offsets[i] = ak_read_u32(&r);
+		if (f->offsets[i] > f->block || f->block - f->offsets[i] < 4) return false;
+	}
+	f->layer = ak_read_u32(&r);
+	return !r.err && f->block <= 1 << 20 && f->size + 1 < f->lanes && f->scale < f->lanes && f->layer + 1 < f->lanes &&
+		f->time < (int)f->lanes;
+}
+
+static gboolean fx_tick(GtkWidget *w, GdkFrameClock *clock, gpointer data) {
+	(void)clock;
+	node *n = data;
+	if (!n->fx || !n->fx->tick) return 0;
+	gtk_widget_queue_draw(w);
+	return 1;
+}
+
+// fx_clock runs an animated effect's frames while its view is mapped.
+static void fx_clock(node *n) {
+	view_fx *f = n->fx;
+	if (!f) return;
+	bool on = f->animated && f->has_code && f->time >= 0 && n->widget && gtk_widget_get_mapped(n->widget);
+	if (on == (f->tick != 0)) return;
+	if (!on) {
+		gtk_widget_remove_tick_callback(n->widget, f->tick);
+		f->tick = 0;
+		return;
+	}
+	f->tick = gtk_widget_add_tick_callback(n->widget, fx_tick, n, NULL);
+}
+
+static void fx_mapped(GtkWidget *w, gpointer data) {
+	(void)w;
+	fx_clock(data);
+}
+
+static void fx_free(node *n) {
+	view_fx *f = n->fx;
+	if (!f) return;
+	if (n->widget) {
+		if (f->tick) gtk_widget_remove_tick_callback(n->widget, f->tick);
+		if (f->on_map) g_signal_handler_disconnect(n->widget, f->on_map);
+		if (f->on_unmap) g_signal_handler_disconnect(n->widget, f->on_unmap);
+	}
+	if (f->content && glr.ctx) {
+		GdkGLContext *prev = gdk_gl_context_get_current();
+		if (prev) g_object_ref(prev);
+		gdk_gl_context_make_current(glr.ctx);
+		gl.glDeleteTextures(1, &f->content);
+		if (prev) {
+			gdk_gl_context_make_current(prev);
+			g_object_unref(prev);
+		} else {
+			gdk_gl_context_clear_current();
+		}
+	}
+	fx_free_code(f);
+	ak_vec_free(&f->words);
+	ak_vec_free(&f->in);
+	ak_vec_free(&f->block_buf);
+	ak_vec_free(&f->pixels);
+	free(f);
+	n->fx = NULL;
+}
+
+// fx_prop takes Effect and EffectUniforms, which every kind of view has.
+static bool fx_prop(node *n, ak_prop p, const ak_value *v) {
+	if (p != AK_PROP_EFFECT && p != AK_PROP_EFFECT_UNIFORMS) return false;
+	if (p == AK_PROP_EFFECT && !v->s.len) {
+		fx_free(n);
+		lx_queue_draw(n);
+		return true;
+	}
+	if (!n->fx) {
+		n->fx = calloc(1, sizeof *n->fx);
+		if (!n->fx) abort();
+		n->fx->start = g_get_monotonic_time();
+		if (n->widget) {
+			n->fx->on_map = g_signal_connect_data(n->widget, "map", G_CALLBACK(fx_mapped), n, NULL, G_CONNECT_AFTER);
+			n->fx->on_unmap = g_signal_connect_data(n->widget, "unmap", G_CALLBACK(fx_mapped), n, NULL, G_CONNECT_AFTER);
+		}
+	}
+	view_fx *f = n->fx;
+	if (p == AK_PROP_EFFECT) {
+		fx_free_code(f);
+		f->failed = false;
+		if (fx_decode(f, v->s)) {
+			f->has_code = true;
+		} else {
+			fx_free_code(f);
+			lx_log("an effect doesn't run: its code has no GL program");
+		}
+	} else {
+		uint32_t c = (uint32_t)(v->s.len / 4);
+		f->words.len = 0;
+		ak_vec_reserve(&f->words, c);
+		if (c) memcpy(f->words.data, v->s.p, (size_t)c * 4);
+		f->words.len = c;
+	}
+	fx_clock(n);
+	lx_queue_draw(n);
+	return true;
+}
+
+bool lx_effect_on(node *n) { return n && n->fx && n->fx->has_code; }
+
+// fx_frame draws a frame of the effect from the content in f->pixels (w
+// by h, top row first) with the lanes in f->in: a GdkTexture, NULL if GL
+// didn't draw it. The host's context is current.
+static GdkTexture *fx_frame(view_fx *f, fx_program *p, int w, int h) {
+	gl.glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	gl.glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	if (!f->content) {
+		gl.glGenTextures(1, &f->content);
+		gl.glBindTexture(GL_TEXTURE_2D, f->content);
+		gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		f->cw = f->ch = 0;
+	} else {
+		gl.glBindTexture(GL_TEXTURE_2D, f->content);
+	}
+	if (f->cw != w || f->ch != h) {
+		gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, f->pixels.data);
+		f->cw = w;
+		f->ch = h;
+	} else {
+		gl.glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, f->pixels.data);
+	}
+	gl.glBindTexture(GL_TEXTURE_2D, 0);
+	// The block: each lane's word at its offset.
+	uint32_t size = f->block ? f->block : 16;
+	f->block_buf.len = 0;
+	ak_vec_reserve(&f->block_buf, size);
+	memset(f->block_buf.data, 0, size);
+	f->block_buf.len = size;
+	for (uint32_t i = 0; i < f->lanes; i++) memcpy(f->block_buf.data + f->offsets[i], &f->in.data[i], 4);
+
+	gl_frame fr = take_frame(w, h);
+	gl.glBindFramebuffer(GL_FRAMEBUFFER, glr.fbo);
+	gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fr.tex, 0);
+	if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+		gl.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		gl.glDeleteTextures(1, &fr.tex);
+		lx_log("an effect has no framebuffer to draw into");
+		return NULL;
+	}
+	gl.glViewport(0, 0, w, h);
+	gl.glDisable(GL_BLEND);
+	gl.glDisable(GL_SCISSOR_TEST);
+	gl.glDisable(GL_DEPTH_TEST);
+	gl.glClearColor(0, 0, 0, 0);
+	gl.glClear(GL_COLOR_BUFFER_BIT);
+	gl.glUseProgram(p->id);
+	gl.glBindBuffer(GL_UNIFORM_BUFFER, glr.ubo);
+	gl.glBufferData(GL_UNIFORM_BUFFER, (ptrdiff_t)size, f->block_buf.data, GL_DYNAMIC_DRAW);
+	gl.glBindBufferBase(GL_UNIFORM_BUFFER, 0, glr.ubo);
+	// The framebuffer's first row is the frame's top (a GdkGLTexture's), as
+	// the content's is in T3: no flip.
+	gl.glUniform4f(p->frame, 1, 1, 0, 0);
+	gl.glActiveTexture(GL_TEXTURE3);
+	gl.glBindTexture(GL_TEXTURE_2D, f->content);
+	gl.glUniform1i(p->t3, 3);
+	gl.glBindVertexArray(glr.vao);
+	gl.glDrawArrays(GL_TRIANGLES, 0, 3);
+	gl.glBindTexture(GL_TEXTURE_2D, 0);
+	gl.glActiveTexture(GL_TEXTURE0);
+	fr.sync = gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+	gl.glFlush();
+	gl.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	return wrap_frame(fr);
+}
+
+bool lx_effect_draw(node *n, GskRenderNode *content, GtkSnapshot *snap, const graphene_rect_t *b) {
+	view_fx *f = n->fx;
+	if (!f || !f->has_code || !n->widget) return false;
+	float bw = b->size.width, bh = b->size.height;
+	if (bw <= 0 || bh <= 0) return true;
+	if (!gl_ready()) return false;
+	GtkNative *nat = gtk_widget_get_native(n->widget);
+	GskRenderer *r = nat ? gtk_native_get_renderer(nat) : NULL;
+	if (!r) return false;
+	// The content at the view's pixels; a view larger than a texture can
+	// be, at fewer (its Scale lane says how many a point).
+	float s = lx_scale_of(n);
+	float m = (float)glr.max_size;
+	if (bw * s > m || bh * s > m) s = fminf(m / bw, m / bh);
+	int w = (int)fmaxf(1, fminf(m, ceilf(bw * s))), h = (int)fmaxf(1, fminf(m, ceilf(bh * s)));
+	GdkGLContext *prev = gdk_gl_context_get_current();
+	if (prev) g_object_ref(prev);
+	GskTransform *t = gsk_transform_scale(NULL, s, s);  // NULL: 1
+	GskRenderNode *scaled = t ? gsk_transform_node_new(content, t) : gsk_render_node_ref(content);
+	if (t) gsk_transform_unref(t);
+	graphene_rect_t vp = {{0, 0}, {(float)w, (float)h}};
+	GdkTexture *tex = gsk_renderer_render_texture(r, scaled, &vp);
+	gsk_render_node_unref(scaled);
+	GdkTexture *out = NULL;
+	if (tex && gdk_texture_get_width(tex) == w && gdk_texture_get_height(tex) == h) {
+		f->pixels.len = 0;
+		ak_vec_reserve(&f->pixels, (uint64_t)w * (uint64_t)h * 4);
+		f->pixels.len = (uint32_t)w * (uint32_t)h * 4;
+		GdkTextureDownloader *d = gdk_texture_downloader_new(tex);
+		gdk_texture_downloader_set_format(d, GDK_MEMORY_R8G8B8A8_PREMULTIPLIED);
+		gdk_texture_downloader_download_into(d, f->pixels.data, (gsize)w * 4);
+		gdk_texture_downloader_free(d);
+		// The lanes: the app's, and the host's.
+		f->in.len = 0;
+		ak_vec_reserve(&f->in, f->lanes);
+		memset(f->in.data, 0, (size_t)f->lanes * 4);
+		if (f->words.len) memcpy(f->in.data, f->words.data, (size_t)(f->words.len < f->lanes ? f->words.len : f->lanes) * 4);
+		f->in.len = f->lanes;
+		f->in.data[f->size] = f32_bits(bw);
+		f->in.data[f->size + 1] = f32_bits(bh);
+		f->in.data[f->scale] = f32_bits(s);
+		f->in.data[f->layer] = f32_bits((float)w);
+		f->in.data[f->layer + 1] = f32_bits((float)h);
+		if (f->time >= 0) f->in.data[f->time] = f32_bits((float)((double)(g_get_monotonic_time() - f->start) / 1e6));
+		gdk_gl_context_make_current(glr.ctx);
+		reap();
+		fx_program *p = fx_program_of(f->gl);
+		if (!p->failed) out = fx_frame(f, p, w, h);
+	}
+	if (tex) g_object_unref(tex);
+	if (prev) {
+		gdk_gl_context_make_current(prev);
+		g_object_unref(prev);
+	} else {
+		gdk_gl_context_clear_current();
+	}
+	if (!out) {
+		if (!f->failed) lx_log("an effect didn't draw: its view shows its content as it is");
+		f->failed = true;
+		return false;
+	}
+	gtk_snapshot_push_clip(snap, b);
+	graphene_rect_t at = {{0, 0}, {(float)w / s, (float)h / s}};
+	gtk_snapshot_append_scaled_texture(snap, out, GSK_SCALING_FILTER_LINEAR, &at);
+	gtk_snapshot_pop(snap);
+	g_object_unref(out);
+	return true;
+}
+
+static void fx_release(node *n) { fx_free(n); }
+
 const area lx_area_shader = {
 	.name = "shader",
 	.create = kage_create,
 	.prop = kage_prop,
 	.draw = kage_draw,
+	.common = fx_prop,
+	.release = fx_release,
 };

@@ -2171,6 +2171,8 @@ component Badge {
 
 `fn fragment(pos: vec2) -> vec4` はピクセルの色（プリマルチプライド）を返します。`size`、`scale`、`time` はそれぞれ枠のサイズ（ポイント）、1 ポイントあたりのピクセル数、表示されてからの秒数です（`animated: true` で進みます）。引数は `float`、`int`、`bool`、`Color` のいずれかです。シェーダーを書く言語とプラットフォームごとの動き方は[シェーダー](https://asuka.egoist.dev/ja/docs/components#シェーダー)を参照してください。
 
+入口が `fn color(pos: vec2, color: vec4) -> vec4`、`fn distort(pos: vec2) -> vec2`、`fn layer(pos: vec2) -> vec4`（`sample(p)` で内容を読む）のいずれかのシェーダーは、ビューが描く内容に働きます。呼ぶと `ShaderEffect` ができ、ビューの `effect` に指定します（`Text("Hi") { effect: Wave(amplitude: 3) }`）。[シェーダーエフェクト](https://asuka.egoist.dev/ja/docs/components#シェーダーエフェクト)を参照してください。
+
 ### システムの機能
 
 アプリの一部として働くためにコンポーネントが使うものは、プレリュードにあり、インポートは不要です。コンポーネントがある間に登録するもの、環境、アラート、アプリのウィンドウです。

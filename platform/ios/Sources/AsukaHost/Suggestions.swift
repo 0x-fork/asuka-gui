@@ -23,7 +23,11 @@ import AsukaOps
     var chose: ((Int) -> Void)?
 
     let popup = UIView()
+    #if os(tvOS)
+    private let material = UIVisualEffectView(effect: UIBlurEffect(style: .regular)) // tvOS's, which follows light and dark
+    #else
     private let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+    #endif
     let table = UITableView(frame: .zero, style: .plain)
     private var scrolls: [NSKeyValueObservation] = []
     private var keyboardTop: CGFloat?
@@ -56,8 +60,11 @@ import AsukaOps
         table.keyboardDismissMode = .none
         #endif
         material.contentView.addSubview(table)
+        // A TV's keyboard is a screen of its own: nothing to keep above.
+        #if !os(tvOS)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+        #endif
     }
 
     var isShowing: Bool { popup.superview != nil }
@@ -254,6 +261,7 @@ import AsukaOps
         return CGRect(x: r.minX, y: r.minY - gap - h, width: r.width, height: h)
     }
 
+    #if !os(tvOS)
     @objc private func keyboardChanged(_ n: Notification) {
         guard let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
               let w = field?.window else { return }
@@ -266,6 +274,7 @@ import AsukaOps
         keyboardTop = nil
         if isShowing { place() }
     }
+    #endif
 
     // MARK: The list
 
@@ -278,7 +287,9 @@ import AsukaOps
         cfg.textProperties.numberOfLines = 1
         c.contentConfiguration = cfg
         // Lines between the rows, none under the last (the material's edge is).
+        #if !os(tvOS)
         c.separatorInset = indexPath.row == items.count - 1 ? UIEdgeInsets(top: 0, left: 10_000, bottom: 0, right: 0) : UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
+        #endif
         // On the material: clear, but for the row pressed or the arrow keys are on.
         c.configurationUpdateHandler = { cell, state in
             var bg = UIBackgroundConfiguration.listPlainCell().updated(for: state)

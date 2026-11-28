@@ -1,4 +1,4 @@
-// Canvas and its Graphics, Path, Shape, Shader (canvas.c), shapes' dashes
+// Canvas and its Graphics, Path, Shape, Shader, effects (canvas.c), shapes' dashes
 // included. The draw and path closures call the canvas.* and path.*
 // builtins, as compiled code does.
 #include "uih.h"
@@ -343,6 +343,138 @@ TEST(shader_uniform_beyond_its_lanes) {
 	done(a);
 	ak_release(tint);
 	count_at[0] = 5, count_at[1] = 1;
+}
+
+
+// ---- Effects (TestEffect) ----
+
+// A ShaderEffect: program, uniforms, animated.
+static const uint8_t effect_kinds[] = {AK_K_REF, AK_K_REF, AK_K_BOOL};
+static const ak_shape effect_shape = {"ShaderEffect", 3, effect_kinds, NULL, NULL, 0, NULL, false, NULL};
+
+static ak_bytes *fx_program;  // the frozen global an effect's function reads
+// Which effect the view has: 0 and 1 the program with Count 3 and 4, 2
+// none, 3 an equal program made apart (Count 4), 4 animated (Count 4).
+static void *fx_which;
+static ak_struct *fx_effects[5];
+
+static ak_struct *fx_make(ak_bytes *program, double count, bool animated) {
+	ak_struct *e = ak_struct_new(&effect_shape);
+	e->f[0].p = ak_retain(program);
+	ak_arr *us = ak_arr_new(AK_K_REF, &uniform_shape, 1);
+	ak_struct *u = ak_struct_new(&uniform_shape);
+	u->f[0].p = ak_str_c("Count");
+	ak_arr *v = ak_arr_new(AK_K_FLOAT, NULL, 1);
+	ak_arr_push(&v, num(count));
+	u->f[1].p = v;
+	ak_arr_push(&us, ref(u));
+	e->f[1].p = us;
+	e->f[2].i = animated;
+	return e;
+}
+
+// The effect the style's binding reads: made before, as the frozen
+// program an effect's function reads is, so that what a flush allocates
+// is the core's.
+static ak_val effect_of(ak_closure *c, ak_val *a, uint32_t n) {
+	AK_UNUSED(c), AK_UNUSED(a), AK_UNUSED(n);
+	int64_t w = ak_vm_cell_get(fx_which, true).i;
+	if (w == 2) return ref(NULL);
+	return ref(ak_retain(fx_effects[w]));
+}
+
+static ak_val effect_app(ak_closure *c, ak_val *a, uint32_t n) {
+	AK_UNUSED(c), AK_UNUSED(a), AK_UNUSED(n);
+	ak_view *v = ak_ui_new(AK_EL_VIEW);
+	bind(v, AK_KEY_EFFECT, effect_of, NULL);
+	set_i(v, AK_KEY_HEIGHT, ak_length_pt(100));
+	add(v, text("under it"));
+	return (ak_val){.p = v};
+}
+
+// prop_sets counts the SetProps of p since the last reset.
+static uint32_t prop_sets(ak_uitest *a, ak_prop p) {
+	ak_fake *h = ak_uitest_host(a);
+	uint32_t k = 0;
+	for (uint32_t i = 0; i < ak_fake_op_count(h); i++) {
+		ak_op op = ak_fake_op_at(h, i);
+		if (op.code == AK_OP_SET_PROP && op.prop == p) k++;
+	}
+	return k;
+}
+
+// An effect makes its view a view of its own and sends its program once,
+// its flags first, then the uniforms' lanes; a change of a uniform sends
+// the lanes alone, the same lanes nothing, and the same program made
+// apart nothing; animated sends the program again with its flag; none
+// sends Effect empty. A flush that changes a uniform allocates nothing.
+TEST(effect) {
+	fx_program = shader_code();
+	fx_effects[0] = fx_make(fx_program, 3, false);
+	fx_effects[1] = fx_make(fx_program, 4, false);
+	ak_bytes *copy = ak_bytes_new(fx_program->data, fx_program->len);
+	fx_effects[3] = fx_make(copy, 4, false);
+	ak_release(copy);
+	fx_effects[4] = fx_make(fx_program, 4, true);
+	fx_which = cell_int(0);
+	ak_uitest *a = mount(effect_app, NULL);
+	ak_fake_view *t = nth(a, AK_KIND_TEXT, 0);
+	REQUIRE(t && t->parent);
+	ak_fake_view *v = t->parent;  // the effect's view: the text's
+	ak_span code = bytes_of(v, AK_PROP_EFFECT);
+	REQUIRE(code.len == fx_program->len + 1);
+	CHECK_EQ_INT(code.p[0], 0);
+	CHECK(memcmp(code.p + 1, fx_program->data, fx_program->len) == 0);
+	ak_span lanes = bytes_of(v, AK_PROP_EFFECT_UNIFORMS);
+	REQUIRE(lanes.len == 24);
+	CHECK_EQ_INT(lane(lanes, 5), 3);
+
+	reset(a);
+	write_i(fx_which, 1);
+	ak_ui_flush();
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT), 0);
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT_UNIFORMS), 1);
+	CHECK_EQ_INT(lane(bytes_of(v, AK_PROP_EFFECT_UNIFORMS), 5), 4);
+
+	reset(a);
+	write_i(fx_which, 3);  // an equal program, the same lanes
+	ak_ui_flush();
+	CHECK_EQ_INT(sets(a), 0);
+
+	// The steady state: a uniform changing back and forth. The fake host
+	// copies each bytes prop it's sent (one allocation a set): what's left
+	// is the core's, none.
+	for (int i = 0; i < 4; i++) write_i(fx_which, i & 1), ak_ui_flush();
+	reset(a);
+	uint64_t before = ak_alloc_count;
+	for (int i = 0; i < 8; i++) write_i(fx_which, i & 1), ak_ui_flush();
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT_UNIFORMS), 8);
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT), 0);
+	CHECK_EQ_INT(sets(a), 8);
+	CHECK_EQ_INT(ak_alloc_count - before, 8);
+
+	reset(a);
+	write_i(fx_which, 4);
+	ak_ui_flush();
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT), 1);
+	CHECK_EQ_INT(bytes_of(v, AK_PROP_EFFECT).p[0], 1);
+
+	reset(a);
+	write_i(fx_which, 2);
+	ak_ui_flush();
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT), 1);
+	CHECK_EQ_INT(bytes_of(v, AK_PROP_EFFECT).len, 0);
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT_UNIFORMS), 0);
+
+	reset(a);
+	write_i(fx_which, 0);  // back: the program again, and its lanes
+	ak_ui_flush();
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT), 1);
+	CHECK_EQ_INT(prop_sets(a, AK_PROP_EFFECT_UNIFORMS), 1);
+	done(a);
+	ak_release(fx_which);
+	for (int i = 0; i < 5; i++) ak_release(fx_effects[i]), fx_effects[i] = NULL;
+	ak_release(fx_program);
 }
 
 T_MAIN()

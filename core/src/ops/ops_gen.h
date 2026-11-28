@@ -106,7 +106,7 @@ enum {
 	AK_KIND_CANVAS = 32,
 	// destinations in a sidebar and the selected one's screens beside it (UISplitViewController's sidebar on iPad, collapsing into a stack on iPhone, the list its first screen; Material's navigation drawer on Android, modal on a phone and standing beside the content on a wide screen; a source list on macOS; a navigation pane on Windows). Its one child is a Stack, the detail, which the host places; choosing a destination sends Selected
 	AK_KIND_SPLIT = 33,
-	// a box a GPU program draws, under its children: a Kage shader, as Metal on iOS and macOS (a CAMetalLayer), AGSL on Android (RuntimeShader), on the CPU on Windows (package interp)
+	// a box a GPU program draws, under its children: a Kage shader, as Metal on iOS and macOS (a CAMetalLayer), AGSL on Android (RuntimeShader), HLSL on Windows (Direct3D 11), OpenGL on Linux (GtkGLArea), WebGL 2 on the web
 	AK_KIND_SHADER = 34,
 	// a desktop window of the app's (macOS, Windows, Linux; on the web a window in the page; on an iPad a window scene of its own; a phone's host shows nothing of it), with one child, its content: Present opens it (shown, unless its Config says hidden), Destroy closes it; the user closing it is reported with Dismissed, or with CloseRequest while the core listens for that, and the window stays. Sized by the host (and the user), which reports its Environment, and its WindowState while the core listens; WindowAction commands control it
 	AK_KIND_WINDOW = 35,
@@ -169,7 +169,7 @@ enum {
 	AK_PROP_GRADIENT = 25,
 	// u8 fade, f32 scale (0: none), offset x, y (points): the state a view comes in from when it's inserted during an animation, and goes out to when it's destroyed during one (the host keeps it until it has)
 	AK_PROP_TRANSITION = 26,
-	// a translucent background that blurs what's behind (iOS's materials); Android, which can't, shows its surface color, translucent
+	// a translucent background that blurs what's behind (iOS's materials; NSVisualEffectView; Mica and Acrylic; on Android 12 and later what the window draws behind the view, blurred with RenderEffect, and before, its surface color translucent; on Linux what GTK draws behind it, blurred; CSS's backdrop-filter)
 	AK_PROP_MATERIAL = 27,
 	// a font file's name in the app's assets/fonts (Inter-Bold.ttf: Inter-Bold), a family of them (Inter: Inter-Regular, Inter-Bold...), a generic family (serif, monospace, rounded) or a system family; scaled as the text style is. Under asuka dev, a font file's URL, which the host loads, then sends FontLoaded
 	AK_PROP_FONT_FAMILY = 28,
@@ -239,7 +239,11 @@ enum {
 	AK_PROP_CURSOR = 60,
 	// a Table's or Outline's row's text, on the cell the host bound it into (the plain text a native table draws itself): u32 count, then u32-length strings: a Table's cells, one per column of its Columns, in their order; an Outline row's text alone. Then a u32-length symbol (Symbol.Name; empty: none) the row's first cell shows before its text (a file's icon). Sent as the row binds, and again as its text changes
 	AK_PROP_ROW_DATA = 61,
-	AK_COMMON_PROP_COUNT = 62,
+	// a shader effect on the view's content (ShaderEffect): u8 flags (1: animated, Time runs and the view draws again every frame the display draws), then the compiled program (internal/shadercode's Encode), a Fragment that reads the content as image 3 (shader.LayerImage: what the view draws within its bounds, its background, border, gradient, material and children, before its opacity and transform; transparent outside them). The host captures the content, sets the program's size, scale, Time and Layer lanes (the captured image's size in pixels), and shows the program's output over the view's bounds in place of the content, which still takes touches and screen readers; its shadow is drawn as without the effect. It captures and draws again when the props or frames of the view or a view in it change, when EffectUniforms change, and every frame while animated. Empty: none. Sent when the program or the flags change; EffectUniforms follow
+	AK_PROP_EFFECT = 62,
+	// an Effect's uniforms' values: u32 lanes, as Shader's Uniforms; a change draws the effect again with the same program
+	AK_PROP_EFFECT_UNIFORMS = 63,
+	AK_COMMON_PROP_COUNT = 64,
 	AK_FIRST_KIND_PROP = 64,
 };
 

@@ -59,7 +59,8 @@ SwiftUI は Mac でも動きます。Expo は iOS、Android、Web で動きま�
 | 独自の描画 | `Shape`、`Path`、`Canvas` | `react-native-svg`、Skia | ✓ `Shape` と `Path`（塗り、線、線端、角の形、破線、アニメーションできるトリム）。`Canvas`（パス、グラデーション、テキスト、変形、クリップ：Core Graphics、Android の `Canvas`、GDI+、GSK、2D の `<canvas>`）。`std/svg`（`react-native-svg` の `SvgXml` や `SvgUri`、Flutter の `flutter_svg` のように、実行時に SVG を読み込む：`svg.parse`、`svg.load`、`svg.Picture`。グラデーション、クリッピング、テキスト、`use`、CSS に対応） |
 | グラフ | Swift Charts | `victory-native`、コミュニティ製 | ✓ `std/chart`（棒、折れ線、面、点。`svg.Shape` で描くのでどこでも同じ） |
 | QR コード（生成） | Core Image の `CIQRCodeGenerator` | `react-native-qrcode-svg`、コミュニティ製 | ✓ `std/qrcode`（`qrcode.View(text)`、`encode`、`svg()`：Asuka で書かれ、どこでも同じ。Flutter は `qr_flutter`） |
-| シェーダー | `.colorEffect(ShaderLibrary...)` | Skia のランタイムエフェクト | ✓ `shader` 宣言（Asuka で書き、アプリと一緒にコンパイル：iOS と Mac では Metal、Android 13 以降では AGSL、Web では WebGL 2、Windows では Direct3D 11、Linux では OpenGL） |
+| シェーダー | `Rectangle().fill(ShaderLibrary...)` | Skia のランタイムエフェクト | ✓ `shader` 宣言（Asuka で書き、アプリと一緒にコンパイル：iOS と Mac では Metal、Android 13 以降では AGSL、Web では WebGL 2、Windows では Direct3D 11、Linux では OpenGL） |
+| ビューの内容にかけるシェーダーエフェクト | `.colorEffect`、`.distortionEffect`、`.layerEffect` | Skia の `RuntimeShader` 画像フィルター（`@shopify/react-native-skia`、そのキャンバスの中だけ） | ✓ ビューの `effect`：入口が `color`、`distort`、`layer`（`sample(p)`）のいずれかの `shader`。uniform は状態に従う（iOS と Mac では Metal、Android 13 以降では `RenderEffect`、Windows では Direct3D 11、Linux では OpenGL。Web ではブラウザーにあれば HTML-in-Canvas、なければカラーマトリックスとディストーションに SVG フィルター） |
 | ネイティブへの抜け道 | `UIViewRepresentable` | ネイティブモジュール | ✓ ネイティブパッケージ：`native interface` や `native component` を Asuka で宣言し、iOS と Mac では Swift、Android では Kotlin、Web では JavaScript、Windows と Linux では C で実装（[ネイティブコード](native.md)）。C のライブラリは `extern` で直接呼び出せる（[Asuka から C を呼ぶ](c.md)） |
 | ページング、ページのドット | `.scrollTargetBehavior(.paging)`、`TabView(.page)` | `react-native-pager-view` | ✓ `Scroll` の `paging`、`PageControl` |
 | チェックボックス | `Toggle`（`.checkbox`、macOS） | コミュニティ製 | ✓ `Toggle { checkbox: true }` |
@@ -97,7 +98,7 @@ SwiftUI は Mac でも動きます。Expo は iOS、Android、Web で動きま�
 | 変形 | `.rotationEffect`、`.scaleEffect`、`.offset` | `transform` | ✓ `transform: Transform(…)` |
 | 出現と退場のトランジション | `.transition` | entering/exiting | ✓ `transition`（`.opacity`、`.pop`、`.slide`、独自の `Transition(…)`） |
 | フレームごとのアニメーション | `TimelineView(.animation)` | `useFrameCallback` | ✓ `frames()`、`onFrame` |
-| 影、グラデーション、ぼかし | `.shadow`、`LinearGradient`、`RadialGradient`、`AngularGradient`、マテリアル | スタイル、expo-linear-gradient、expo-blur | ✓ `shadow`、`gradient`（`.linear`、`.radial`、`.conic`）、`material` |
+| 影、グラデーション、ぼかし | `.shadow`、`LinearGradient`、`RadialGradient`、`AngularGradient`、マテリアル | スタイル、expo-linear-gradient、expo-blur | ✓ `shadow`、`gradient`（`.linear`、`.radial`、`.conic`）、`material`（ビューの背後をぼかす：UIKit と AppKit のマテリアル、Windows のアクリル、Web の `backdrop-filter`、Android 12 以降の `RenderEffect`、Linux の GTK のぼかし） |
 | 角と枠線 | `UnevenRoundedRectangle`、`StrokeStyle` の破線を使った `.strokeBorder` | `borderTopLeftRadius`…、`borderBottomWidth`…、`borderStyle` | ✓ `radius`（`[tl, tr, br, bl]`、`Corners(topStart:...)`）、`border`（`Edges(bottom: 1)`）、`borderStyle`（`.dashed`、`.dotted`） |
 | ジェスチャー | タップ、ダブルタップ（`count: 2`）、長押し、ドラッグ、拡大縮小、回転、`simultaneousGesture` | Gesture Handler（`numberOfTaps`、`activeOffsetX`、`minDistance`、`simultaneousWithExternalGesture`） | ✓ `on press`、`on doubleTap`（タップはこれを待つ）、`on longPress`、`on pan`、`on pinch`、`on rotate`、`on swipe`。`panAxis`、`panMinDistance`、`panWithScroll` |
 | ハードウェアキーボードのキー | `.onKeyPress`、`.keyboardShortcut` | `onKeyPress`（`TextInput` のもの。React Native for Windows and macOS では `onKeyDown`） | ✓ `keys`（フォーカスのあるビューから外側へ、コントロールやメニューより先に）、`useKeys`、`WindowKeys`（ウィンドウのもの） |

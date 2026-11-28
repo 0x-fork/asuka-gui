@@ -459,6 +459,10 @@ func uiWeight(_ v: Int32) -> UIFont.Weight? {
             setCursor(n, v.enumValue)
         case AsukaProp.rowData:
             break // a desktop table's cell's text: a phone's Table is a List of views the core makes
+        case AsukaProp.effect:
+            setEffect(n, v)
+        case AsukaProp.effectUniforms:
+            setEffectUniforms(n, v)
         default:
             _ = setA11y(n, prop, v)
         }

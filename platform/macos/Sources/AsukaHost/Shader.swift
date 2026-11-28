@@ -18,9 +18,13 @@ struct AsukaShaderCode {
     var lanes = 0, size = 0, scale = 0, time = -1
     var metalSize = 0
     var offsets: [Int] = [], bools: [Bool] = []
+    /// The first of the two lanes of the size, in pixels, of the image an
+    /// effect reads its view's content from (image 3); -1: none (a
+    /// Shader's).
+    var layer = -1
 
-    init?(_ b: [UInt8]) {
-        var r = AsukaByteReader(b)
+    init?(_ b: [UInt8], at start: Int = 0) {
+        var r = AsukaByteReader(b, at: start)
         _ = r.string() // the Kage source: the CPU's
         metal = r.string()
         _ = r.string() // AGSL: Android's
@@ -36,6 +40,22 @@ struct AsukaShaderCode {
         // Every lane in the buffer.
         let buf = max(metalSize, 16)
         for (i, o) in offsets.enumerated() where o + (bools[i] ? 1 : 4) > buf { return nil }
+        // What follows, read only for Layer at its end: the uniforms' names,
+        // then the GLSL, HLSL and GL programs and their offsets.
+        guard !r.atEnd else { return }
+        let uniforms = Int(r.u32())
+        guard uniforms <= 1 << 16 else { return }
+        for _ in 0..<uniforms where !r.bad {
+            _ = r.bytes() // the name
+            _ = r.take(9) // lane, lanes, kind
+        }
+        _ = r.bytes() // GLSL
+        if !r.bad && !r.atEnd { _ = r.bytes(); _ = r.take(4 + 4 * lanes) } // HLSL, its cbuffer's size and offsets
+        if !r.bad && !r.atEnd { _ = r.bytes(); _ = r.take(4 + 4 * lanes) } // GL, likewise
+        if !r.bad && !r.atEnd {
+            let l = Int(r.u32())
+            if !r.bad, l + 1 < lanes { layer = l }
+        }
     }
 }
 
@@ -64,7 +84,7 @@ struct AsukaShaderCode {
         return device?.makeTexture(descriptor: d)
     }()
 
-    func makePipeline(_ src: String) -> MTLRenderPipelineState? {
+    static func makePipeline(_ src: String) -> MTLRenderPipelineState? {
         if let p = Self.pipelines[src] { return p }
         guard let device = Self.device else { return nil }
         do {
@@ -171,7 +191,7 @@ struct AsukaShaderCode {
         let b = v.bounds
         guard b.width > 0, b.height > 0, v.window != nil else { return }
         if s.pipeline == nil && !s.failed {
-            s.pipeline = s.makePipeline(c.metal)
+            s.pipeline = AsukaShader.makePipeline(c.metal)
             s.failed = s.pipeline == nil
         }
         guard let pipeline = s.pipeline else { return }
@@ -209,7 +229,7 @@ struct AsukaShaderCode {
 
     /// Runs the animated shaders' clock while any is shown.
     func updateShaderClock() {
-        let on = nodes.values.contains { $0.shader?.animated ?? false }
+        let on = nodes.values.contains { $0.shader?.animated ?? false } || effectsAnimate
         if on == (visual.shaderClock != nil) { return }
         if !on {
             visual.shaderClock?.stop()
@@ -221,6 +241,7 @@ struct AsukaShaderCode {
 
     func shaderTick() {
         for n in nodes.values where n.shader?.animated ?? false { drawShader(n) }
+        effectsTick() // Effect.swift
     }
 
     func shaderJSON(_ n: AsukaNode, _ s: AsukaShader, _ d: inout [String: Any]) {

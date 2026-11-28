@@ -101,6 +101,13 @@ func script(t *testing.T, dir, exe string, steps ...string) map[string]string {
 // scriptEnv is script with more of the environment.
 func scriptEnv(t *testing.T, dir, exe string, env []string, steps ...string) map[string]string {
 	t.Helper()
+	dumps, _ := scriptRun(t, dir, exe, env, steps...)
+	return dumps
+}
+
+// scriptRun is scriptEnv, and what the app wrote (its log).
+func scriptRun(t *testing.T, dir, exe string, env []string, steps ...string) (map[string]string, string) {
+	t.Helper()
 	var s, snaps []string
 	for _, st := range steps {
 		if name, ok := strings.CutPrefix(st, "snap:"); ok {
@@ -140,7 +147,7 @@ func scriptEnv(t *testing.T, dir, exe string, env []string, steps ...string) map
 	if o := out.String(); strings.Contains(o, "script: ") {
 		t.Errorf("the script missed a step:\n%s", o)
 	}
-	return dumps
+	return dumps, out.String()
 }
 
 // shows checks that a dump shows each of want and none of not (a view

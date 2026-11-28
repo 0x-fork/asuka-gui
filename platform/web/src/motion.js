@@ -65,6 +65,7 @@ export class Motion {
 
   run(el, prop, frames) {
     const a = el.animate(frames, this.anim);
+    el.asukaFxMirror?.(prop, frames, this.anim); // an effect's wrapper moves with it (effect.js)
     let runs = this.running.get(el);
     if (!runs) { runs = new Map(); this.running.set(el, runs); }
     runs.set(prop, a);
@@ -143,7 +144,9 @@ export class Motion {
       const sx = from.width / (to.width || 1), sy = from.height / (to.height || 1);
       n.el.style.transformOrigin = "0 0";
       const opts = { ...this.anim, iterations: 1 };
-      n.el.animate([{ transform: `translate(${fx}px, ${fy}px) scale(${sx}, ${sy})` }, { transform: "none" }], opts);
+      const frames = [{ transform: `translate(${fx}px, ${fy}px) scale(${sx}, ${sy})` }, { transform: "none" }];
+      n.el.animate(frames, opts);
+      n.el.asukaFxMirror?.("match", frames, opts);
       const ghost = g.el;
       ghost.style.pointerEvents = "none";
       ghost.style.transformOrigin = "0 0";

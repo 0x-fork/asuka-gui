@@ -166,7 +166,7 @@ final class AsukaOutline {
                     gradient?.mask = nil
                     material?.layer.mask = nil
                     clipView?.layer.mask = nil
-                    layer.mask = nil
+                    setLayerMask(nil)
                 }
                 layer.borderWidth = borderWidth
             }
@@ -201,10 +201,10 @@ final class AsukaOutline {
             material?.layer.mask = o.materialMask
             o.clipMask.path = path
             if let c = clipView {
-                layer.mask = nil
+                setLayerMask(nil)
                 c.layer.mask = o.clipMask
             } else {
-                layer.mask = clips ? o.clipMask : nil
+                setLayerMask(clips ? o.clipMask : nil)
             }
         } else {
             if o.shaped {
@@ -214,7 +214,7 @@ final class AsukaOutline {
                 gradient?.mask = nil
                 material?.layer.mask = nil
                 clipView?.layer.mask = nil
-                layer.mask = nil
+                setLayerMask(nil)
             }
         }
         // The border.

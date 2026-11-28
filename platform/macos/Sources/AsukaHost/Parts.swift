@@ -14,7 +14,8 @@
 //     field's suggestions (Suggestions.swift)
 //   - controls: AppKit's controls (Controls.swift), chips and
 //     disclosures (Chip.swift), date ranges (DateRange.swift)
-//   - visual: images, symbols, shapes, canvases, shaders, progress rings,
+//   - visual: images, symbols, shapes, canvases, shaders and views'
+//     shader effects (Effect.swift), progress rings,
 //     video, web views, native views, interaction (press, hover, drag and
 //     drop, gestures), the pointer's shape (Cursor.swift)
 //   - shell: the app (menu bar, tray, Dock, quit, files and links, single
@@ -84,6 +85,7 @@ import AsukaOps
         navBatchApplied(frames)
         listBatchApplied(frames)
         a11yBatchApplied()
+        effectsBatchApplied() // Effect.swift
     }
 
     /// What the parts add to a node's JSON for the automation's tree.

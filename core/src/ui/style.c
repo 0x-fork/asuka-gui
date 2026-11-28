@@ -375,6 +375,7 @@ static bool makes_real(uint16_t key, ak_val v) {
 	case AK_KEY_SHADOW:
 	case AK_KEY_GRADIENT:
 	case AK_KEY_TRANSITION:
+	case AK_KEY_EFFECT:
 		return v.p != NULL;
 		return v.p && ((ak_str *)v.p)->len > 0;
 	case AK_KEY_SHARED:
@@ -507,6 +508,7 @@ static void send(ak_view *e, uint16_t key, const ak_val *v, const ak_val *prev) 
 		break;
 	}
 	case AK_KEY_MATERIAL: ak_batch_set_enum(b, id, AK_PROP_MATERIAL, (int32_t)x.i); break;
+	case AK_KEY_EFFECT: ak_fx_send(e, x.p, prev == NULL); break;
 	case AK_KEY_TRANSITION: {
 		const ak_struct *t = x.p;
 		uint8_t buf[13] = {0};

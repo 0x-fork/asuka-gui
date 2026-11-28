@@ -245,6 +245,10 @@ The environment a web app sees (`environment()`) is the browser's:
   canvas, `Shape` an SVG path, `Shader` WebGL 2 (a shader
   declaration compiled to GLSL ES 3.00), `Symbol` the Material Symbol Android
   shows for the SF Symbol name.
+- A view's `effect` runs on WebGL 2 through the browser's HTML-in-Canvas
+  where it has it; elsewhere a color matrix or a distortion is an SVG
+  filter on the element, and another effect leaves the content as it is
+  (see [Shader effects](components.md#shader-effects)).
 - `animate` animates frames and visual props with the Web Animations
   API (springs as CSS `linear()` curves); enter and exit transitions and
   shared elements (`shared`) work as on iOS.

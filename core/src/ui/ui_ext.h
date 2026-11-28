@@ -26,6 +26,48 @@
 
 #include "ui/ui_int.h"
 
+// ---- Shader programs' uniforms (canvas.c) ----
+
+// A uniform of a compiled shader's (internal/shadercode's Encode): its
+// name, its lanes, their kind (0 float, 1 int, 2 uint, 3 bool).
+typedef struct {
+	ak_span name;
+	uint32_t lane, lanes;
+	uint8_t kind;
+} ak_shader_uniform;
+
+// A compiled shader's uniform table and its lanes as last sent: what a
+// Shader and an effect encode their Uniform values with, into buffers
+// reused from change to change.
+typedef struct {
+	ak_bytes *code;  // retained: the uniforms' names point into it
+	uint32_t lanes;
+	AK_VEC(ak_shader_uniform) uniforms;
+	ak_buf enc;
+	ak_buf sent;
+	bool known;  // sent is what the host has
+} ak_shader_table;
+
+// ak_shader_table_parse reads code's table (NULL: none); nothing is sent.
+void ak_shader_table_parse(ak_shader_table *t, ak_bytes *code);
+// ak_shader_table_encode encodes us (an [Uniform]) as the program's
+// lanes: true when they differ from what was sent, which they then are
+// (t->sent).
+bool ak_shader_table_encode(ak_shader_table *t, const ak_arr *us);
+void ak_shader_table_free(ak_shader_table *t);
+
+// A view's shader effect (its effect style key), as last sent.
+typedef struct ak_fx {
+	ak_shader_table t;
+	uint8_t flags;  // Effect's: 1 animated
+} ak_fx;
+
+// ak_fx_send sends e's effect, now fx (a ShaderEffect; NULL: none): the
+// program only when it or its flags changed (a program equal to the one
+// sent is the same), the uniforms only when their lanes did; fresh: e's
+// view has none of it yet.
+void ak_fx_send(ak_view *e, const ak_struct *fx, bool fresh);
+
 // ---- A view's interaction state (ak_view's ix) ----
 
 // A style layer (ak_ui_layer): style values laid over a view's own
@@ -76,6 +118,8 @@ typedef struct ak_ix {
 	bool actions_known;
 	// A Window's view's keys (WindowKeys'), as the root's (keys.c).
 	struct ak_rootkeys *wkeys;
+	// Its shader effect, as sent (canvas.c).
+	ak_fx *fx;
 } ak_ix;
 
 // ak_ix_of is e's interaction state, made the first time.

@@ -235,6 +235,8 @@ import AsukaOps
             }
             var r = AsukaReader(b)
             n.transform = (CGFloat(r.f32()), CGFloat(r.f32()), CGFloat(r.f32()), CGFloat(r.f32()), Double(r.f32()))
+        case AsukaProp.effect, AsukaProp.effectUniforms:
+            break // a shader effect: watchOS has no Metal, the content shows as it is
         default:
             break // the rest are keyboards', pointers', menus' and desktops': not the watch's
         }

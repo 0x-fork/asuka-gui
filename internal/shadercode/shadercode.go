@@ -80,6 +80,11 @@ type Code struct {
 	// the box's size in points (two), the pixels a point and Time (-1: the
 	// shader has no float Time).
 	Lanes, Size, Scale, Time int
+	// Layer is the lanes of the size, in pixels (two), of the image an
+	// effect reads its view's content from (shader.LayerImage): the host
+	// sets it to the content's it captured. LayerInset's lanes stay 0: the
+	// content's corner is the box's.
+	Layer int
 }
 
 // Compile compiles a shader's Kage source into its code for every host.
@@ -98,6 +103,8 @@ func Compile(src string) (*Code, error) {
 			c.Size = lane
 		case shader.ScaleUniform:
 			c.Scale = lane
+		case shader.ImageSizesUniform:
+			c.Layer = lane + 2*shader.LayerImage
 		case "Time":
 			if p.Uniforms[i].Main == shaderir.Float {
 				c.Time = lane
@@ -221,8 +228,9 @@ var le = binary.LittleEndian
 // scale, time+1; u32 Metal size, then per lane u32 offset (bit 31 a
 // bool's); u32 uniform count, per uniform a string name, u32 lane, u32
 // lanes, u8 Kind; then the GLSL program, a string; then the HLSL program,
-// a string, u32 its cbuffer's size and per lane u32 offset. A reader may
-// stop before what it doesn't use.
+// a string, u32 its cbuffer's size and per lane u32 offset; then the GL
+// program, a string, u32 its block's size and per lane u32 offset; then
+// u32 Layer. A reader may stop before what it doesn't use.
 func (c *Code) Encode() []byte {
 	var b []byte
 	str := func(s string) {
@@ -261,6 +269,7 @@ func (c *Code) Encode() []byte {
 	for _, o := range c.GLOffsets {
 		b = le.AppendUint32(b, o)
 	}
+	b = le.AppendUint32(b, uint32(c.Layer))
 	return b
 }
 
@@ -320,6 +329,9 @@ func Decode(b []byte) (*Code, error) {
 		for range c.Lanes {
 			c.GLOffsets = append(c.GLOffsets, uint32(u32()))
 		}
+	}
+	if i < len(b) {
+		c.Layer = u32()
 	}
 	if bad || c.Lanes > 1<<16 {
 		return nil, errors.New("shadercode: bad code")

@@ -395,6 +395,7 @@ void lx_destroy(ak_id id) {
 // turn, once no signal GTK is emitting can still name it.
 void lx_release(node *n) {
 	n->dead = true;
+	lx_material_forget(n);
 	lx_release_more(n);
 	lx_release_events(n);
 	lx_release_controls(n);

@@ -81,6 +81,10 @@ let asukaAssets: URL? = {
     var leadingSwipeActions: [AsukaAction] = [] // a list cell's
     var shadowColor: UIColor?
     var clips = false // Style.Clip
+    /// Style.Effect's (Effect.swift), and the mask its shape gives its
+    /// layer, which an effect's hides while it shows.
+    var effect: AsukaEffect?
+    var ownMask: CALayer?
     /// Its children's view, clipped, while it clips and casts a shadow.
     var clipView: UIView?
     var transition: AsukaTransition?
@@ -715,6 +719,7 @@ final class AsukaTextField: UITextField {
         runMatches()
         if !related.isEmpty { refreshRelations() }
         if !overlays.isEmpty { reportAnchors() }
+        AsukaEffects.shared.batchApplied()
     }
 
     public func create(_ id: UInt32, kind raw: UInt16) {
@@ -896,6 +901,7 @@ final class AsukaTextField: UITextField {
         if devError?.root == id { clearDevError() } // the core clears it first; never outlives its root
         if n.overlay != nil { destroyOverlay(n) }
         if n.a11y.modal { setA11yModal(n, false) }
+        if n.effect != nil { effectDestroyed(n) }
         if let s = n.view as? AsukaSnackbarView {
             s.dismiss()
             return

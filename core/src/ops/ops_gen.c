@@ -75,6 +75,8 @@ const ak_prop_info ak_common_props[AK_COMMON_PROP_COUNT] = {
 	{"BorderStyle", AK_T_ENUM, 9},
 	{"Cursor", AK_T_ENUM, 47},
 	{"RowData", AK_T_BYTES, -1},
+	{"Effect", AK_T_BYTES, -1},
+	{"EffectUniforms", AK_T_BYTES, -1},
 };
 
 static const ak_prop_info props_View[] = {
