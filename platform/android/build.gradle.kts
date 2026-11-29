@@ -119,3 +119,27 @@ subprojects {
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension> { jvmToolchain(17) }
     }
 }
+
+// Robolectric's Android jars, fetched by Gradle (from its repositories,
+// cached) and not by Robolectric's own downloader, which Maven Central
+// turns away from CI's runners: every unit test of the host and of a
+// native package runs offline from them. Each is a Robolectric version's
+// jar of an SDK the tests run on (24, 34, 35; 4.14's).
+// One configuration each: Gradle would take the three versions of the
+// one artifact for the newest.
+val robolectricAndroid = listOf("7.0.0_r1-robolectric-r1-i7", "14-robolectric-10818077-i7", "15-robolectric-12650502-i7").mapIndexed { i, v ->
+    configurations.create("robolectricAndroid$i").also { c -> dependencies.add(c.name, "org.robolectric:android-all-instrumented:$v") }
+}
+repositories { mavenCentral() }
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    from(robolectricAndroid)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+subprojects {
+    tasks.withType<Test>().configureEach {
+        dependsOn(robolectricJars)
+        val dir = robolectricJars.map { it.destinationDir.absolutePath }
+        systemProperty("robolectric.offline", "true")
+        jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Drobolectric.dependency.dir=${dir.get()}") })
+    }
+}
