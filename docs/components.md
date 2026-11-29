@@ -810,7 +810,9 @@ how far is unknown. Its style's `color` is its fill. `ProgressRing` is
 the same in a circle: the ring fills clockwise from the top, animating
 as the value changes, and `none` shows the platform's indeterminate
 circular indicator. `Activity` is a spinner, at the platform's size:
-grown or stretched, it's centered in the space it's given.
+grown or stretched, it's centered in the space it's given. On Linux
+`AdwSpinner` grows with that space to 64 points at most, as it does in
+GNOME's apps (`GtkSpinner`, before libadwaita 1.6, to any size).
 
 ```asuka
 component Upload {

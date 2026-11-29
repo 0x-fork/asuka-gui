@@ -797,6 +797,10 @@ export class Host {
     const k = window.devicePixelRatio || 1;
     f32[3] = Math.ceil(w * k - 0.001) / k;
     f32[4] = Math.ceil(h * k - 0.001) / k;
+    // Drawn no larger than this, whatever its frame: the core makes its
+    // frame what's drawn.
+    const max = n && n.impl.drawnMax?.(this, n, f32[3], f32[4]);
+    if (max) this.core?.measureMax?.(max[0], max[1]);
   }
 
   /**

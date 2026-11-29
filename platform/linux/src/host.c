@@ -579,6 +579,10 @@ void lx_measure_cb(uint32_t id, float width, float height, float aw, float ah, f
 	lx_measure(n, width, height, aw, ah, ow, oh);
 	if (*ow != *ow) *ow = 0;
 	if (*oh != *oh) *oh = 0;
+	// Drawn no larger than this, whatever its frame: the core makes its
+	// frame what's drawn.
+	float mw, mh;
+	if (lx_drawn_max(n, *ow, *oh, &mw, &mh)) asuka_measure_max(mw, mh);
 }
 
 void lx_queue_draw(node *n) {

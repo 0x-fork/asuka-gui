@@ -1,6 +1,17 @@
 name = "platform/screen"
 version = "0.1.0"
-description = "The displays, and what the app sets of the screen: its orientation, the system bars, capture"
+description = "The displays, and what the app sets of the screen: its orientation, the system bars, capture; pictures and recordings of a display or a window"
 
 [android]
-permissions = ["android.permission.DETECT_SCREEN_CAPTURE"]
+# DETECT_SCREEN_CAPTURE: screenshots(); the rest, a recording's foreground
+# service (MediaProjection's) and its notification.
+permissions = ["android.permission.DETECT_SCREEN_CAPTURE", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION", "android.permission.POST_NOTIFICATIONS"]
+
+# A window's picture and the recordings are the screen cast portal's
+# PipeWire streams, read and encoded by GStreamer: what a .deb or an .rpm
+# of the app depends on (H.264 is the ugly or bad plugins', else VP8).
+[linux]
+deb = ["gstreamer1.0-plugins-base", "gstreamer1.0-pipewire"]
+debRecommends = ["gstreamer1.0-plugins-good", "gstreamer1.0-plugins-ugly"]
+rpm = ["gstreamer1-plugins-base", "pipewire-gstreamer"]
+rpmRecommends = ["gstreamer1-plugins-good", "gstreamer1-plugins-ugly-free"]

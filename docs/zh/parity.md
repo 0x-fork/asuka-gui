@@ -272,6 +272,8 @@ web view 应用在所有系统上都长得一样，完全按它的 HTML 和 CSS 
 | 监听文件变化 | Node 的 `fs.watch`（chokidar） | `WatchFiles`、watch 插件 | ✓ `std/watch` 的 `watch.path`：重命名成对报告，原子保存视为写入，连续的变化会合并；手机和 Web 不支持 |
 | 显示器 | `screen` | 显示器 | ✓ `screen.displays()`、`nearest`、`matching`（Wayland 下没有工作区域；手机和 Web 上是它们自己的屏幕） |
 | 截取屏幕 | `desktopCapturer` | — | ✓ `screen.capture(display)`：显示器内容的 PNG（Mac 上用 ScreenCaptureKit，需要录屏权限；Windows 上取显示器的像素；Linux 上用截图门户；浏览器里由用户在选择框中挑选；手机上是应用自己的窗口） |
+| 截取窗口 | `desktopCapturer` 的窗口来源 | — | ✓ `screen.windows()`（窗口的标题、所属应用和位置：Mac 上来自窗口服务器，Windows 上是 Alt+Tab 里的窗口；Linux、Web 和手机上没有）和 `screen.captureWindow(window)`：一个窗口的 PNG，不传窗口时由用户选择（ScreenCaptureKit 及其选择框；Graphics Capture 及其选择框；屏幕共享门户；浏览器的选择框；手机上是应用自己的窗口） |
+| 录制屏幕 | `desktopCapturer` 配合 `MediaRecorder` | — | ✓ `screen.record(display)`、`screen.recordWindow(window)`、`screen.stopRecording()`：录到停止或到达 `maxDuration` 为止的 H.264 视频（ScreenCaptureKit 和 AVAssetWriter；Graphics Capture 和 Media Foundation；屏幕共享门户、PipeWire 和 GStreamer；`getDisplayMedia` 和 `MediaRecorder`；iOS 上用 ReplayKit；Android 上用 `MediaProjection` 和 `MediaRecorder`） |
 | 睡眠、唤醒、锁屏、空闲时间、电池 | `powerMonitor` | 电源 | ✓ `platform/power`（手机：电池、低电量模式、锁屏；Web：电池） |
 | 应用图标上的进度和提醒 | `setProgressBar`、`flashFrame`、`dock.bounce` | Dock 和任务栏 | ✓ `dock.setProgress`、`dock.requestAttention`（Linux：支持 Unity 启动器 API 的 dock） |
 | 强调色、增强对比度、降低透明度 | `systemPreferences` | 强调色和辅助功能设置 | ✓ `platform/appearance`（Linux 上没有降低透明度） |

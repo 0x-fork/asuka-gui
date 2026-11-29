@@ -2,11 +2,13 @@
 // its work area, scale and refresh rate) and what an app sets about the
 // screen it runs on: the orientations it may turn to, the system bars,
 // its brightness, whether what it shows may be captured, and the
-// screenshots the user takes.
+// screenshots the user takes; and what a display or a window shows,
+// captured as a picture or recorded as a video.
 //
 //   let displays = screen.displays()   // tracked: follows the displays while it's read
 //   screen.lock(.landscape)
 //   screen.setBars(hideStatus: true)
+//   let movie = try await screen.record(maxDuration: 30s)   // until stopRecording(), or 30 s
 //
 // Each setting holds until it's set again; they're the app's, not a
 // screen's: a screen that sets one resets it as it goes.
@@ -77,6 +79,20 @@ pub struct Display {
   primary: bool = false
 }
 
+/// A window on the desktop, to capture or record: windows() lists them.
+pub struct Window {
+  /// Names it while it's open: the Mac's CGWindowID, the window's handle
+  /// (HWND) on Windows, in decimal.
+  id: string = ""
+  /// Its title: "Inbox – Mail". Empty when it has none.
+  title: string = ""
+  /// The app that shows it: "Mail", "Microsoft Edge".
+  app: string = ""
+  /// Where it is, in points, in the desktop's coordinates (as a
+  /// Display's bounds).
+  bounds: Rect = Rect()
+}
+
 /// The platform's screen.
 native interface Screens {
   /// The displays now, the primary first.
@@ -104,6 +120,21 @@ native interface Screens {
   /// What the display (its id; "": the primary) shows, as a PNG file in
   /// the app's caches: its path. Throws CaptureError's.
   async fn capture(display: string) -> string
+  /// The windows that may be captured, front to back. Throws
+  /// CaptureError's.
+  async fn windows() -> [Window]
+  /// What the window (its id; "": one the user picks) shows, as a PNG
+  /// file in the app's caches: its path. Throws CaptureError's.
+  async fn captureWindow(window: string) -> string
+  /// Records the display (its id; "": the primary) or, if window, the
+  /// window (its id; "": one the user picks) as a video file in the app's
+  /// caches until stopRecording (or maxDuration, if not 0), with the
+  /// pointer if cursor: its path. Cancelled, it stops and its file goes.
+  /// Throws CaptureError's.
+  async fn record(window: bool, id: string, maxDuration: Duration, cursor: bool) -> string
+  /// Ends the recording record makes: record gives its file.
+  /// @mainThread
+  fn stopRecording()
 }
 
 /// Why a capture didn't happen.
@@ -112,14 +143,18 @@ pub enum CaptureError: Error {
   /// Settings › Privacy & Security), Linux's screenshot permission, the
   /// browser's picker cancelled.
   notAllowed
-  /// The platform can't: no display by that id, a browser without screen
-  /// capture, Linux without the screenshot portal.
+  /// The platform can't: no display or window by that id, a browser
+  /// without screen capture, Linux without the screenshot or screen cast
+  /// portal.
   notAvailable
+  /// A recording is under way: one at a time.
+  busy
 
   /// The error's text.
   fn message() -> string = match self {
     .notAllowed => "screen: capturing the screen isn't allowed"
     .notAvailable => "screen: capturing the screen isn't available here"
+    .busy => "screen: the screen is being recorded already"
   }
 }
 
@@ -277,6 +312,76 @@ pub async fn capture(display: Display? = none) throws -> string {
     return try await p.capture(display: display?.id ?? "")
   }
   throw CaptureError.notAvailable
+}
+
+/// The windows on the desktop that may be captured, front to back, each
+/// with its title and its app: other apps' and the app's own, as they
+/// show (not minimized, not hidden). A Mac asks for Screen Recording the
+/// first time (it names the windows only once allowed); Windows asks
+/// nothing. None on Linux and the web, which don't list them (the user
+/// picks one: captureWindow() and recordWindow() without one), nor on a
+/// phone, whose app has one window.
+pub async fn windows() throws -> [Window] {
+  if let p = platform {
+    return try await p.windows()
+  }
+  return []
+}
+
+/// What a window shows, as a PNG file in the app's caches (Image shows
+/// it; share or save it), at its pixels, all of it even where another
+/// window covers it, without its shadow. Without one, the user picks one
+/// in the system's picker: ScreenCaptureKit's on a Mac (macOS 14 and
+/// later), Windows' (Graphics Capture's), the screen cast portal's on
+/// Linux, the browser's. On a phone it's the app's own window, as
+/// capture() is. Throws CaptureError.notAllowed when the user says no or
+/// cancels the picker, .notAvailable where the platform can't (a window
+/// that has closed).
+pub async fn captureWindow(window: Window? = none) throws -> string {
+  if let p = platform {
+    return try await p.captureWindow(window: window?.id ?? "")
+  }
+  throw CaptureError.notAvailable
+}
+
+/// Records what a display shows (the primary without one) as a video
+/// file in the app's caches, until stopRecording() (or maxDuration, if
+/// not 0), with the pointer drawn in it unless cursor is false: its
+/// path. The picture only, no sound; H.264 in an MPEG-4 file (.mp4),
+/// where a browser, or Linux without an H.264 encoder, may write WebM
+/// (.webm). One at a time
+/// (CaptureError.busy). Cancelling the task that waits for it stops it
+/// and deletes the file. A Mac asks for Screen Recording as capture()
+/// does; Linux's screen cast portal asks the user which screen to share,
+/// and the browser which screen; a phone records the app's own screen,
+/// asking the user first (ReplayKit on iOS; Android's screen capture,
+/// which may share the whole screen, with a notification while it
+/// records).
+pub async fn record(display: Display? = none, maxDuration: Duration = 0s, cursor: bool = true) throws -> string {
+  if let p = platform {
+    return try await p.record(window: false, id: display?.id ?? "", maxDuration: maxDuration, cursor: cursor)
+  }
+  throw CaptureError.notAvailable
+}
+
+/// Records what a window shows, as record() does a display's: without
+/// one, the user picks one in the system's picker, as captureWindow()
+/// has it. The video stays the size the window had as it began; the
+/// recording ends as the window closes. On a phone, the app's own
+/// screen, as record() is.
+pub async fn recordWindow(window: Window? = none, maxDuration: Duration = 0s, cursor: bool = true) throws -> string {
+  if let p = platform {
+    return try await p.record(window: true, id: window?.id ?? "", maxDuration: maxDuration, cursor: cursor)
+  }
+  throw CaptureError.notAvailable
+}
+
+/// Ends the recording record() or recordWindow() makes: it gives its
+/// file. Nothing when none is under way.
+pub fn stopRecording() {
+  if let p = platform {
+    try? p.stopRecording()
+  }
 }
 
 /// Each screenshot the user takes of the app (a count, from 1), to say

@@ -1,7 +1,6 @@
 package android
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,18 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/asuka/lang/prelude"
-	"github.com/egoist/asuka/lang/syntax"
+	"github.com/egoist/asuka/internal/symbolscan"
 )
 
 var (
 	symbolEntryRe = regexp.MustCompile(`"([^"]+)" to R\.drawable\.(asuka_sym_[a-z0-9_]+)`)
 	pathDataRe    = regexp.MustCompile(`android:pathData="([^"]+)"`)
-	symbolNameRe  = regexp.MustCompile(`^[a-z0-9]+(\.[a-z0-9]+)*$`)
-	fenceRe       = regexp.MustCompile("(?ms)^```asuka[^\n]*\n(.*?)^```")
-	// fragmentRe finds symbol names in a docs fragment the parser can't
-	// read whole: Symbol("name"), icon: "name", symbol: "name".
-	fragmentRe = regexp.MustCompile(`(?:\bSymbol\(|\b(?:icon|symbol):\s*)"([^"]+)"`)
 )
 
 // symbolTable is Symbols.kt's table: SF Symbol name -> drawable.
@@ -230,55 +223,9 @@ func TestPathBounds(t *testing.T) {
 // its): a name outside its table shows nothing.
 func TestSymbolNamesUsed(t *testing.T) {
 	table := symbolTable(t)
-	root := filepath.Join("..", "..")
-	used := map[string][]string{} // name -> where
-	add := func(name, where string) {
-		if !symbolNameRe.MatchString(name) || isFileName(name) {
-			return
-		}
-		used[name] = append(used[name], where)
-	}
-	for _, dir := range []string{"docs", "examples", "std", "sdk", "template"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, e fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if e.IsDir() {
-				switch e.Name() {
-				case "node_modules", "dist", "build", ".gradle":
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			rel, _ := filepath.Rel(root, path)
-			switch filepath.Ext(path) {
-			case ".asuka":
-				src, err := os.ReadFile(path)
-				if err != nil {
-					return err
-				}
-				f, _ := syntax.ParseFile(syntax.NewFileSet(), path, src)
-				symbolNames(f, func(n string) { add(n, rel) })
-			case ".md":
-				src, err := os.ReadFile(path)
-				if err != nil {
-					return err
-				}
-				for _, m := range fenceRe.FindAllStringSubmatch(string(src), -1) {
-					f, errs := syntax.ParseFile(syntax.NewFileSet(), path, []byte(m[1]))
-					symbolNames(f, func(n string) { add(n, rel) })
-					if len(errs) > 0 {
-						for _, s := range fragmentRe.FindAllStringSubmatch(m[1], -1) {
-							add(s[1], rel)
-						}
-					}
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+	used, err := symbolscan.Used(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
 	}
 	if len(used) < 50 {
 		t.Fatalf("found only %d symbol names: is the scan broken?", len(used))
@@ -288,106 +235,10 @@ func TestSymbolNamesUsed(t *testing.T) {
 		if table[name] != "" || table[strings.TrimSuffix(name, ".fill")] != "" {
 			continue
 		}
-		sort.Strings(where)
 		missing = append(missing, name+" ("+where[0]+")")
 	}
 	sort.Strings(missing)
 	for _, m := range missing {
 		t.Errorf("symbol %s: not in the Android host's table (platform/android/gen_symbols.go's symbols)", m)
 	}
-}
-
-// isString tells a function's result type is string.
-func isString(t syntax.Type) bool {
-	n, ok := t.(*syntax.NamedType)
-	return ok && len(n.Path) == 1 && n.Path[0].Name == "string"
-}
-
-// isFileName tells an image's or a file's name ("logo.png"), which an
-// icon can be too, from a symbol's.
-func isFileName(name string) bool {
-	switch filepath.Ext(name) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".json", ".heic", ".ico", ".icns":
-		return true
-	}
-	return false
-}
-
-// symbolNames calls f with the string literals of f's expressions that
-// name a symbol: a Symbol's name, an element's icon or symbol key (as an
-// argument, positional or labeled, or set in its block), any call's icon:
-// or symbol: argument, and the strings a function named icon or symbol
-// returns.
-func symbolNames(file *syntax.SourceFile, f func(string)) {
-	if file == nil {
-		return
-	}
-	strs := func(n syntax.Node) {
-		if n == nil {
-			return
-		}
-		syntax.Inspect(n, func(n syntax.Node) bool {
-			if s, ok := n.(*syntax.StringLit); ok && len(s.Interps) == 0 && len(s.Segments) == 1 {
-				f(s.Segments[0])
-			}
-			return true
-		})
-	}
-	isSymbolKey := func(name string) bool { return name == "icon" || name == "symbol" }
-	syntax.Inspect(file, func(n syntax.Node) bool {
-		switch n := n.(type) {
-		case *syntax.CallExpr:
-			if n.Args == nil {
-				return true
-			}
-			name := ""
-			switch fn := n.Fun.(type) {
-			case *syntax.Ident:
-				name = fn.Name
-			case *syntax.MemberExpr:
-				name = fn.Name.Name
-			}
-			var positional []string // the element's positional keys, in order
-			if el := prelude.FindElement(name); el != nil {
-				for _, k := range el.Keys {
-					if k.Positional {
-						positional = append(positional, k.Name)
-					}
-				}
-			}
-			pos := 0
-			for _, a := range n.Args.List {
-				if a.Label != nil {
-					if isSymbolKey(a.Label.Name) {
-						strs(a.Value)
-					}
-					continue
-				}
-				if pos < len(positional) && (isSymbolKey(positional[pos]) || name == "Symbol" && positional[pos] == "name") {
-					strs(a.Value)
-				}
-				pos++
-			}
-		case *syntax.PropSet:
-			if isSymbolKey(n.Name.Name) {
-				strs(n.Value)
-			}
-		case *syntax.FuncDecl:
-			if n.Name == nil || !isSymbolKey(n.Name.Name) || !isString(n.Result) {
-				return true
-			}
-			if n.Value != nil {
-				strs(n.Value)
-			}
-			if n.Body != nil {
-				syntax.Inspect(n.Body, func(n syntax.Node) bool {
-					if r, ok := n.(*syntax.ReturnStmt); ok && r.Value != nil {
-						strs(r.Value)
-					}
-					return true
-				})
-			}
-		}
-		return true
-	})
 }

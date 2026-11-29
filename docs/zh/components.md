@@ -605,7 +605,7 @@ component Advanced {
 
 ## 进度与加载
 
-`Progress` 是进度条：它的 `value` 从 0 到 1；不知道进度时为 `none`。样式中的 `color` 是它的填充色。`ProgressRing` 是圆形的进度条：圆环从顶部开始顺时针填充，值变化时带有动画；为 `none` 时显示平台自己的不确定进度圆环。`Activity` 是一个加载指示器（spinner），尺寸由平台决定：被撑大或拉伸时，它会居中放在分到的空间里。
+`Progress` 是进度条：它的 `value` 从 0 到 1；不知道进度时为 `none`。样式中的 `color` 是它的填充色。`ProgressRing` 是圆形的进度条：圆环从顶部开始顺时针填充，值变化时带有动画；为 `none` 时显示平台自己的不确定进度圆环。`Activity` 是一个加载指示器（spinner），尺寸由平台决定：被撑大或拉伸时，它会居中放在分到的空间里。在 Linux 上，`AdwSpinner` 会随分到的空间变大，最大 64 点，和 GNOME 应用里一样（libadwaita 1.6 之前的 `GtkSpinner` 则没有上限）。
 
 ```asuka
 component Upload {

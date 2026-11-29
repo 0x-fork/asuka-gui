@@ -163,7 +163,7 @@ func TestStdManifests(t *testing.T) {
 		"http.Background": {android: []string{"android.permission.FOREGROUND_SERVICE\"", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS",
 			`<service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync" />`}},
 		"photos":    {android: []string{"READ_MEDIA_IMAGES", "READ_MEDIA_VISUAL_USER_SELECTED", `READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"`}, usage: []string{"NSPhotoLibraryUsageDescription"}},
-		"screen":    {android: []string{"DETECT_SCREEN_CAPTURE"}},
+		"screen":    {android: []string{"DETECT_SCREEN_CAPTURE", "FOREGROUND_SERVICE_MEDIA_PROJECTION", "POST_NOTIFICATIONS"}, module: []string{`android:name="platform.screen.ScreenRecordService"`, `foregroundServiceType="mediaProjection"`}},
 		"biometric": {android: []string{"USE_BIOMETRIC"}, usage: []string{"NSFaceIDUsageDescription"}},
 		"tracking":  {usage: []string{"NSUserTrackingUsageDescription"}},
 		"integrity": {ents: []string{"com.apple.developer.devicecheck.appattest-environment"}, macEnts: []string{"com.apple.developer.devicecheck.appattest-environment"}},

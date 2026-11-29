@@ -8,8 +8,18 @@
 // which the permission store tells apart (its "no": notAllowed; none:
 // notAvailable). The desktop's picture of more than one display is cut
 // to the one asked for.
+//
+// The screen cast portal's streams, from a ScreenCast of the test's own
+// (GStreamer's videotestsrc in PipeWire's place: ASUKA_SCREEN_SOURCE):
+// none is notAvailable; a window's picture is the stream's first frame as
+// a PNG, the portal asked for a window without the pointer, its session
+// closed after; the user's cancel is notAllowed; a recording is a movie
+// (MPEG-4 or WebM), ended by its time, rec_stop or the session closing;
+// one at a time (busy); left, it keeps no file; stopped before the user
+// chose, it's notAllowed.
 #include "screen_linux.c"
 
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -200,6 +210,157 @@ static bool start_portal(void) {
 	return fake.named[0] && fake.named[1];
 }
 
+// ---- The test's screen cast portal ----
+
+static struct {
+	guint32 code;                // SelectSources' Response
+	guint32 types, cursor_mode;  // what SelectSources asked
+	int closes;                  // sessions closed
+	char session[256];           // the last session's object
+	GDBusNodeInfo *info;
+} cast_fake;
+
+static const char *cast_xml =
+	"<node><interface name='org.freedesktop.portal.ScreenCast'>"
+	"<method name='CreateSession'><arg type='a{sv}' direction='in'/><arg type='o' direction='out'/></method>"
+	"<method name='SelectSources'><arg type='o' direction='in'/><arg type='a{sv}' direction='in'/><arg type='o' direction='out'/></method>"
+	"<method name='Start'><arg type='o' direction='in'/><arg type='s' direction='in'/><arg type='a{sv}' direction='in'/><arg type='o' direction='out'/></method>"
+	"<method name='OpenPipeWireRemote'><arg type='o' direction='in'/><arg type='a{sv}' direction='in'/><arg type='h' direction='out'/></method>"
+	"<property name='AvailableSourceTypes' type='u' access='read'/><property name='AvailableCursorModes' type='u' access='read'/>"
+	"<property name='version' type='u' access='read'/></interface>"
+	"<interface name='org.freedesktop.portal.Session'><method name='Close'/><signal name='Closed'><arg type='a{sv}'/></signal></interface></node>";
+
+static GVariant *cast_property(GDBusConnection *c, const gchar *sender, const gchar *path, const gchar *iface, const gchar *prop, GError **error,
+                               gpointer d) {
+	if (strcmp(prop, "version") == 0) return G(g_variant_new_uint32)(4);
+	return G(g_variant_new_uint32)(3);  // monitors and windows; the pointer hidden or drawn in
+}
+
+static void session_call(GDBusConnection *c, const gchar *sender, const gchar *path, const gchar *iface, const gchar *method, GVariant *params,
+                         GDBusMethodInvocation *inv, gpointer d) {
+	cast_fake.closes++;
+	G(g_dbus_method_invocation_return_value)(inv, NULL);
+}
+
+static void cast_call(GDBusConnection *c, const gchar *sender, const gchar *path, const gchar *iface, const gchar *method, GVariant *params,
+                      GDBusMethodInvocation *inv, gpointer d) {
+	gsize n = G(g_variant_n_children)(params);
+	GVariant *opts = G(g_variant_get_child_value)(params, n - 1);
+	if (strcmp(method, "OpenPipeWireRemote") == 0) {
+		GUnixFDList *list = G(g_unix_fd_list_new)();
+		int fd = open("/dev/null", O_RDWR);
+		G(g_unix_fd_list_append)(list, fd, NULL);
+		close(fd);
+		G(g_dbus_method_invocation_return_value_with_unix_fd_list)(inv, G(g_variant_new)("(h)", 0), list);
+		G(g_object_unref)(list);
+		G(g_variant_unref)(opts);
+		return;
+	}
+	char *who = asuka_strdup(sender + 1);
+	for (char *x = who; *x; x++)
+		if (*x == '.') *x = '_';
+	const char *token = "none";
+	G(g_variant_lookup)(opts, "handle_token", "&s", &token);
+	char *req = asuka_sprintf("/org/freedesktop/portal/desktop/request/%s/%s", who, token);
+	G(g_dbus_method_invocation_return_value)(inv, G(g_variant_new)("(o)", req));
+	GVariantBuilder r;
+	G(g_variant_builder_init)(&r, G_VARIANT_TYPE("a{sv}"));
+	guint32 code = 0;
+	if (strcmp(method, "CreateSession") == 0) {
+		const char *st = "s";
+		G(g_variant_lookup)(opts, "session_handle_token", "&s", &st);
+		snprintf(cast_fake.session, sizeof cast_fake.session, "/org/freedesktop/portal/desktop/session/%s/%s", who, st);
+		static const GDBusInterfaceVTable vt = {session_call, NULL, NULL, {0}};
+		G(g_dbus_connection_register_object)(fake.conn, cast_fake.session, G(g_dbus_node_info_lookup_interface)(cast_fake.info, SESSION), &vt, NULL, NULL,
+		                                     NULL);
+		G(g_variant_builder_add)(&r, "{sv}", "session_handle", G(g_variant_new_string)(cast_fake.session));
+	} else if (strcmp(method, "SelectSources") == 0) {
+		cast_fake.types = cast_fake.cursor_mode = 0;
+		G(g_variant_lookup)(opts, "types", "u", &cast_fake.types);
+		G(g_variant_lookup)(opts, "cursor_mode", "u", &cast_fake.cursor_mode);
+		code = cast_fake.code;
+	} else if (strcmp(method, "Start") == 0) {
+		GVariantBuilder props, streams;
+		G(g_variant_builder_init)(&props, G_VARIANT_TYPE("a{sv}"));
+		G(g_variant_builder_add)(&props, "{sv}", "size", G(g_variant_new)("(ii)", 64, 48));
+		G(g_variant_builder_init)(&streams, G_VARIANT_TYPE("a(ua{sv})"));
+		G(g_variant_builder_add)(&streams, "(u@a{sv})", 42u, G(g_variant_builder_end)(&props));
+		G(g_variant_builder_add)(&r, "{sv}", "streams", G(g_variant_builder_end)(&streams));
+	}
+	free(who);
+	G(g_dbus_connection_emit_signal)(fake.conn, NULL, req, "org.freedesktop.portal.Request", "Response",
+	                                 G(g_variant_new)("(u@a{sv})", code, G(g_variant_builder_end)(&r)), NULL);
+	free(req);
+	G(g_variant_unref)(opts);
+}
+
+// add_screencast has the portal cast the screen.
+static void add_screencast(void) {
+	static const GDBusInterfaceVTable vt = {cast_call, cast_property, NULL, {0}};
+	cast_fake.info = G(g_dbus_node_info_new_for_xml)(cast_xml, NULL);
+	CHECK(G(g_dbus_connection_register_object)(fake.conn, ASUKA_PORTAL_PATH, G(g_dbus_node_info_lookup_interface)(cast_fake.info, SCREENCAST), &vt, NULL,
+	                                           NULL, NULL));
+}
+
+// movie reports whether the file at path is an MPEG-4 file or a WebM one.
+static bool movie(const char *path) {
+	FILE *f = fopen(path, "rb");
+	if (!f) return false;
+	unsigned char b[12];
+	bool ok = fread(b, 1, sizeof b, f) == sizeof b && (memcmp(b + 4, "ftyp", 4) == 0 || memcmp(b, "\x1a\x45\xdf\xa3", 4) == 0);
+	fclose(f);
+	return ok;
+}
+
+// shows reports whether the movie at path plays, its first frame w by h
+// and red (GStreamer decoding it).
+static bool shows(const char *path, int w, int h) {
+	if (!movie(path)) return false;
+	char *desc = asuka_sprintf("filesrc location=\"%s\" ! decodebin ! videoconvert ! video/x-raw,format=BGRA ! appsink name=frames sync=false", path);
+	GError *e = NULL;
+	GstElement *pipe = G(gst_parse_launch)(desc, &e);
+	free(desc);
+	if (e) {
+		printf("  %s\n", e->message);
+		G(g_error_free)(e);
+	}
+	if (!pipe) return false;
+	G(g_object_ref_sink)(pipe);
+	GstElement *sink = G(gst_bin_get_by_name)(pipe, "frames");
+	G(gst_element_set_state)(pipe, GST_STATE_PLAYING);
+	GstSample *sample = sink ? G(gst_app_sink_try_pull_sample)((GstAppSink *)sink, 10 * GST_SECOND) : NULL;
+	bool ok = false;
+	if (sample) {
+		GstStructure *st = G(gst_caps_get_structure)(G(gst_sample_get_caps)(sample), 0);
+		gint sw = 0, sh = 0;
+		G(gst_structure_get_int)(st, "width", &sw), G(gst_structure_get_int)(st, "height", &sh);
+		GstMapInfo m;
+		GstBuffer *b = G(gst_sample_get_buffer)(sample);
+		if (sw == w && sh == h && G(gst_buffer_map)(b, &m, GST_MAP_READ)) {
+			const guchar *px = m.data + (m.size / (size_t)h) * (size_t)(h / 2) + (size_t)(w / 2) * 4;  // BGRA
+			ok = px[2] > 200 && px[1] < 60 && px[0] < 60;
+			if (!ok) printf("  %s: its middle is %d,%d,%d\n", path, px[2], px[1], px[0]);
+			G(gst_buffer_unmap)(b, &m);
+		} else {
+			printf("  %s: %dx%d\n", path, sw, sh);
+		}
+		G(gst_mini_object_unref)(sample);
+	} else {
+		printf("  %s: no frame\n", path);
+	}
+	if (sink) G(gst_object_unref)(sink);
+	G(gst_element_set_state)(pipe, GST_STATE_NULL);
+	G(gst_object_unref)(pipe);
+	return ok;
+}
+
+// played is how long the recording's pipeline has played, in ms (-1: not yet).
+static int64_t played(void) {
+	gint64 pos = -1;
+	if (!recording || !recording->pipe || !G(gst_element_query_position)(recording->pipe, GST_FORMAT_TIME, &pos)) return -1;
+	return pos / 1000000;
+}
+
 // add_screenshots has the portal take screenshots.
 static void add_screenshots(void) {
 	static const GDBusInterfaceVTable vt = {portal_call, NULL, NULL, {0}};
@@ -316,6 +477,98 @@ int main(void) {
 	}
 	CHECK(!got.done);
 	unlink(fake.file);
+	reset();
+
+	// ---- Screen casts ----
+	setenv("ASUKA_SCREEN_SOURCE", "videotestsrc is-live=true pattern=red ! video/x-raw,width=64,height=48,framerate=30/1", 1);
+	if (!asuka_linux_gst() || !gst_has("videotestsrc") || !gst_has("appsink") || !gst_has("videoconvert")) {
+		printf("no GStreamer (or its base plugins): the screen casts not checked\n");
+		printf(failed ? "FAIL\n" : "ok\n");
+		return failed;
+	}
+	// No ScreenCast: a window's picture and a recording aren't available.
+	reset();
+	frame_window(dir, answered, NULL);
+	WAIT(got.done);
+	CHECK(declared(screen_CaptureError_notAvailable));
+	reset();
+	CHECK(start_recording(false, true, 0, dir, answered, NULL) != NULL);
+	WAIT(got.done);
+	CHECK(declared(screen_CaptureError_notAvailable) && !recording);
+	add_screencast();
+
+	// A window's picture: the stream's first frame, a window asked for,
+	// without the pointer; its session closed after.
+	reset();
+	frame_window(dir, answered, NULL);
+	WAIT(got.done);
+	CHECK(got.path && strstr(got.path, "/asuka-screen/capture-"));
+	CHECK(cast_fake.types == CAST_WINDOW && cast_fake.cursor_mode == CURSOR_HIDDEN);
+	if (got.path) {
+		CHECK(look(got.path, &w, &h, &mid) && w == 64 && h == 48 && (mid & 0x00ffffff) == 0x00ff0000);  // red, cairo's ARGB32
+		unlink(got.path);
+	} else {
+		printf("  %s\n", got.err.message ? got.err.message : "");
+	}
+	WAIT(cast_fake.closes == 1);
+
+	// The user cancelled the portal's dialog.
+	reset();
+	cast_fake.code = 1;
+	frame_window(dir, answered, NULL);
+	WAIT(got.done);
+	CHECK(declared(screen_CaptureError_notAllowed));
+	cast_fake.code = 0;
+
+	// A monitor, the pointer drawn in, until its time: a movie.
+	reset();
+	CHECK(start_recording(false, true, 300, dir, answered, NULL) != NULL);
+	WAIT(got.done);
+	CHECK(cast_fake.types == CAST_MONITOR && cast_fake.cursor_mode == CURSOR_EMBEDDED);
+	CHECK(got.path && strstr(got.path, "/asuka-screen/recording-") && shows(got.path, 64, 48));
+	if (got.path) unlink(got.path);
+	else printf("  %s\n", got.err.message ? got.err.message : "");
+
+	// A window until rec_stop; another meanwhile is busy, at once.
+	reset();
+	recorder *r = start_recording(true, false, 0, dir, answered, NULL);
+	CHECK(r != NULL && recording == r);
+	WAIT(played() > 200);
+	CHECK(start_recording(false, true, 0, dir, answered, NULL) == NULL);
+	CHECK(declared(screen_CaptureError_busy));
+	reset();
+	rec_stop(recording);
+	WAIT(got.done);
+	CHECK(got.path && shows(got.path, 64, 48) && !recording);
+	if (got.path) unlink(got.path);
+
+	// The session closed by the user (or the system): the movie, as kept.
+	reset();
+	CHECK(start_recording(false, true, 0, dir, answered, NULL) != NULL);
+	WAIT(played() > 200);
+	G(g_dbus_connection_emit_signal)(fake.conn, NULL, cast_fake.session, SESSION, "Closed", G(g_variant_new)("(@a{sv})", G(g_variant_new)("a{sv}", NULL)),
+	                                 NULL);
+	WAIT(got.done);
+	CHECK(got.path && shows(got.path, 64, 48));
+	if (got.path) unlink(got.path);
+
+	// Left (its task cancelled): no answer, no file.
+	reset();
+	r = start_recording(false, true, 0, dir, answered, NULL);
+	WAIT(played() > 100);
+	char *left = r && r->path ? asuka_strdup(r->path) : NULL;
+	if (r) rec_leave(r);
+	CHECK(!got.done && !recording && left && !exists(left));
+	free(left);
+
+	// Stopped before the user chose: nothing recorded, notAllowed.
+	reset();
+	r = start_recording(false, true, 0, dir, answered, NULL);
+	rec_stop(r);
+	WAIT(got.done);
+	CHECK(declared(screen_CaptureError_notAllowed) && !recording);
+	for (int i = 0; i < 1000 && G(g_main_context_iteration)(NULL, 0); i++) {
+	}
 	reset();
 
 	printf(failed ? "FAIL\n" : "ok\n");

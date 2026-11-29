@@ -193,3 +193,27 @@ void wh_measure_node(node *n, float cw, float ch, float aw, float ah, float *ow,
 	*ow = ceilf(w * k - 0.01f) / k;
 	*oh = ceilf(h * k - 0.01f) / k;
 }
+
+// wh_drawn_max is the largest n is drawn at whatever its frame
+// (asuka_measure_max), given what it measured: Fluent's toggle switch
+// (40 by 20) and check box (20 by 20), drawn at their frame's start
+// whatever its width, and WinUI's activity ring at its own 32 (its
+// template's Width and Height, which a stretch doesn't change); a
+// progress ring at the square it measured, which it's drawn as centered
+// in any frame. false: it draws at its frame, so a grown or stretched
+// one fills it.
+bool wh_drawn_max(const node *n, float mw, float mh, float *w, float *h) {
+	switch (n->kind) {
+	case AK_KIND_TOGGLE:
+		*w = n->checkbox ? 20 : 40, *h = 20;
+		return true;
+	case AK_KIND_ACTIVITY:
+		*w = *h = 32;
+		return true;
+	case AK_KIND_PROGRESS_RING:
+		*w = *h = wh_minf(mw, mh);
+		return *w > 0;
+	default:
+		return false;
+	}
+}

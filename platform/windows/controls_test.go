@@ -3,6 +3,8 @@ package windows_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -87,6 +89,65 @@ func TestControls(t *testing.T) {
 			if b, err := os.ReadFile(filepath.Join(local, name+".png")); err == nil {
 				os.WriteFile(filepath.Join(out, name+".png"), b, 0o644)
 			}
+		}
+	}
+}
+
+// A toggle switch, a check box, an activity ring and a progress ring are
+// drawn at their own size whatever their frame (the host says so as it
+// measures them: asuka_measure_max), so stretched across a column or
+// grown in a row each is sent that size, centered where it was given
+// more: its frame is what's drawn (and what's clicked).
+func TestControlsFixedSize(t *testing.T) {
+	w := onWindows(t)
+	local, guest := w.job(t)
+	buildApp(t, w, `
+component C {
+  Column {
+    width: 300
+    Toggle { title: "Stretched" }
+    Toggle { title: "Box"; checkbox: true }
+    Activity()
+    ProgressRing { value: 0.5 }
+    ProgressRing { value: 0.5; width: 60 }
+    Row {
+      width: 300
+      Text("Wi-Fi") { width: 100 }
+      Toggle { title: "Grown"; grow: 1 }
+    }
+    Text("ready")
+  }
+}
+
+app { C() }
+`, local)
+	d := script(t, w, local, guest, "app.exe", "until:ready", "snap:fixed")
+	re := regexp.MustCompile(`(?m)^\s*\d+ (Toggle|Activity|ProgressRing) \[(-?[\d.]+),(-?[\d.]+) ([\d.]+)x([\d.]+)\]`)
+	type frame struct {
+		kind       string
+		x, y, w, h float64
+	}
+	var got []frame
+	for _, m := range re.FindAllStringSubmatch(d["fixed"], -1) {
+		f := func(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
+		got = append(got, frame{m[1], f(m[2]), f(m[3]), f(m[4]), f(m[5])})
+	}
+	// Each in its parent: the column's 300, the row's 200 after the text.
+	want := []frame{
+		{"Toggle", 130, 0, 40, 20},
+		{"Toggle", 140, 0, 20, 20},
+		{"Activity", 134, 0, 32, 32},
+		{"ProgressRing", 134, 0, 32, 32},
+		{"ProgressRing", 120, 0, 60, 60},
+		{"Toggle", 180, 0, 40, 20},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%d controls, want %d:\n%s", len(got), len(want), d["fixed"])
+	}
+	for i, g := range got {
+		x := want[i]
+		if g.kind != x.kind || g.w != x.w || g.h != x.h || g.x < x.x-1 || g.x > x.x+1 {
+			t.Errorf("%s %d: [%g,%g %gx%g], want [%g %gx%g] (its size, centered):\n%s", g.kind, i, g.x, g.y, g.w, g.h, x.x, x.w, x.h, d["fixed"])
 		}
 	}
 }

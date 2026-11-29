@@ -159,6 +159,8 @@ export async function startCore(host, options = {}) {
     listBind: (id, index, cell) => e.asuka_list_bind(id, BigInt(index), cell),
     listUnbind: (id, cell) => e.asuka_list_unbind(id, cell),
     runPosted: () => e.asuka_run_posted(),
+    /** measureMax, from inside the host's measure: the view measured is never drawn larger than this (asuka_measure_max). */
+    measureMax: (w, h) => e.asuka_measure_max(w, h),
     nativeDone: (call, bytes) => withBytes(bytes, (p, n) => e.asuka_native_done(BigInt(call), p, n)),
     // A native package's call of an Asuka function (a callback): its
     // answer's bytes (empty for none).

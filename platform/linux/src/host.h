@@ -484,6 +484,7 @@ static inline uint8_t u8c(float f) { return (uint8_t)(fminf(fmaxf(f, 0), 1) * 25
 // measure.c
 void lx_measure(node *n, float cw, float ch, float aw, float ah, float *ow, float *oh);
 void lx_widget_size(GtkWidget *w, float width, float *ow, float *oh);
+bool lx_drawn_max(node *n, float mw, float mh, float *w, float *h);
 float lx_line_height(node *n);
 float lx_fit(float known, float avail, float min_content);
 bool lx_finite(float f);

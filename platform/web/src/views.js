@@ -626,6 +626,12 @@ const toggle = {
     const r = rectOf(h, n.el, n.input);
     return [r.width, r.height];
   },
+  // The switch's 51 by 31 and the checkbox's box are their size whatever
+  // the view's (at its start): never drawn larger than they measure.
+  drawnMax(h, n) {
+    const r = rectOf(h, n.el, n.input);
+    return [r.width, r.height];
+  },
 };
 
 function rectOf(h, el, inner) {
@@ -1005,6 +1011,9 @@ const activity = {
   },
   color(h, n) { n.el.style.color = h.css(n.color); },
   measure() { return [20, 20]; },
+  // At its 20, as UIActivityIndicatorView is, centered in a larger frame
+  // (its SVG would grow to the frame's shorter side).
+  drawnMax() { return [20, 20]; },
 };
 
 // A ProgressRing: an SVG ring, its arc (the tint) from the top,
@@ -1044,6 +1053,11 @@ const progressRing = {
     if (c.width === c.width) return [c.width, c.width];
     if (c.height === c.height) return [c.height, c.height];
     return [ringSize, ringSize];
+  },
+  // The square it measured, centered in a larger frame.
+  drawnMax(h, n, w, hh) {
+    const d = Math.min(w, hh);
+    return d > 0 ? [d, d] : null;
   },
 };
 

@@ -2377,6 +2377,97 @@ component Grab {
 
 用户拒绝时抛出 `CaptureError.notAllowed`，平台做不到时（没有这个显示器、浏览器不支持截取屏幕、Linux 上没有门户）抛出 `.notAvailable`。
 
+截取窗口也是同样的做法。`screen.windows()` 按从前到后的顺序列出桌面上可以截取的窗口，每个窗口带有 `title`、`app` 和 `bounds`；`screen.captureWindow(window)` 截取其中一个窗口的画面：即使被别的窗口挡住，截到的也是它完整的内容，而且不带阴影。不传窗口时，由用户在系统的选择框里选一个。
+
+```asuka check
+import platform/screen
+
+component WindowShot {
+  state shot = ""
+  state note = ""
+
+  Column {
+    gap: 12
+    Button("Capture the front window") {
+      on press {
+        do {
+          let windows = try await screen.windows()
+          if let front = windows.first() {
+            note = "{front.app}: {front.title}"
+            shot = try await screen.captureWindow(front)
+          } else {
+            // Linux 和 Web：由用户选择一个窗口。
+            shot = try await screen.captureWindow()
+          }
+        } catch e {
+          note = e.message
+        }
+      }
+    }
+    if !shot.isEmpty() {
+      Image(shot) { height: 200 }
+    }
+    Text(note)
+  }
+}
+```
+
+| | `windows()` | `captureWindow()` |
+| --- | --- | --- |
+| macOS | 屏幕上的窗口；会先请求“录屏”权限，获得允许后才能拿到窗口的名称 | ScreenCaptureKit（macOS 14 及以上；更早的版本用窗口服务器给出的画面）；不传窗口时，用 ScreenCaptureKit 的选择框（macOS 14 及以上） |
+| Windows | Alt+Tab 里显示的那些窗口，不需要任何授权 | Graphics Capture（Windows 10 1903 之前用 `PrintWindow`）；不传窗口时，用系统的选择框 |
+| Linux | 没有：桌面上的窗口不是应用能列出来的 | 用户在屏幕共享门户（screen cast portal）的对话框里选的窗口 |
+| Web | 没有 | 用户在浏览器的选择框里选的窗口（请在按下按钮时调用） |
+| iOS、Android | 没有 | 应用自己的窗口，和 `capture()` 一样 |
+
+### 录制屏幕
+
+`screen.record(display)` 把一个显示器显示的内容（不传参数时是主显示器）录成视频文件，存在应用的缓存目录里；`screen.recordWindow(window)` 录制一个窗口的内容（不传窗口时由用户选择）。两者都会一直录到调用 `screen.stopRecording()`，或者到达 `maxDuration` 为止，然后返回文件：MPEG-4 文件（`.mp4`）里的 H.264 视频，只有画面，没有声音。除非传入 `cursor: false`，否则画面里会带上鼠标指针。同一时间只能有一个录制：录制过程中再开始一个会抛出 `CaptureError.busy`。取消等待它的 task 会停止录制并删除文件；窗口关闭时，它的录制随之结束，视频的尺寸始终是开始录制时窗口的尺寸。
+
+```asuka check
+import platform/screen
+
+component ScreenRecorder {
+  state movie = ""
+  state recording = false
+  state note = ""
+
+  Column {
+    gap: 12
+    Button(if recording { "Stop" } else { "Record the screen" }) {
+      on press {
+        if recording {
+          screen.stopRecording()
+        } else {
+          recording = true
+          do {
+            movie = try await screen.record(maxDuration: 60s)
+          } catch screen.CaptureError.notAllowed {
+            note = "Allow screen recording in System Settings"
+          } catch e {
+            note = e.message
+          }
+          recording = false
+        }
+      }
+    }
+    if !movie.isEmpty() {
+      Video(movie) { height: 200 }
+    }
+    Text(note)
+  }
+}
+```
+
+| | 录制的内容 |
+| --- | --- |
+| macOS | 用 ScreenCaptureKit 录制显示器或窗口（macOS 12.3 及以上），和 `capture()` 一样会请求“录屏”权限 |
+| Windows | 用 Graphics Capture 录制显示器或窗口，由 Media Foundation 编码 |
+| Linux | 用户在屏幕共享门户的对话框里选的屏幕或窗口（PipeWire 的视频流，由 GStreamer 编码；没有 H.264 编码器时是 WebM 里的 VP8） |
+| Web | 用户在浏览器的选择框里选的屏幕或窗口；浏览器可能写成 WebM（`.webm`） |
+| iOS | 用 ReplayKit 录制应用自己的画面，系统会先征求用户同意（模拟器上什么也录不到：`notAvailable`） |
+| Android | 用屏幕录制（`MediaProjection`）录制整个屏幕或用户选的一个应用，系统会先征求用户同意；录制期间会显示一条带“停止”按钮的通知 |
+
 ## 应用图标：platform/appicon
 
 `asuka.toml` 列出应用除了自己的图标之外还能显示的图标，每个平台的构建会像生成应用图标一样生成它们：

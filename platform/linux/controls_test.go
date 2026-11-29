@@ -61,6 +61,84 @@ func hasLine(t *testing.T, dump, where string, want ...string) {
 	}
 }
 
+// A switch, a check button and a progress ring are drawn at their own
+// size whatever their frame (the host says so as it measures them:
+// asuka_measure_max), so stretched across a column or grown in a row each
+// is sent that size, centered where it was given more: its frame is
+// what's drawn. An activity is an AdwSpinner, which grows to 64 at most
+// (so it keeps a 64 by 64 box of its own, centered), or before libadwaita
+// 1.6 a GtkSpinner, which draws at any size, so it keeps its box.
+func TestControlsFixedSize(t *testing.T) {
+	onLinux(t)
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "app")
+	buildApp(t, `
+component C {
+  Column {
+    width: 300
+    Toggle { title: "Stretched" }
+    Toggle { title: "Box"; checkbox: true }
+    ProgressRing { value: 0.5 }
+    ProgressRing { value: 0.5; width: 60 }
+    Row {
+      width: 300
+      Text("Wi-Fi") { width: 100 }
+      Toggle { title: "Grown"; grow: 1 }
+    }
+    Column {
+      width: 300; height: 200
+      Activity() { grow: 1 }
+    }
+    Text("ready")
+  }
+}
+
+app { C() }
+`, exe)
+	d := script(t, dir, exe, "resize:400,700", "wait:500ms", "snap:fixed")
+	var toggles, rings, spins []dumpNode
+	var col dumpNode
+	for _, n := range parseDump(t, d["fixed"]) {
+		switch n.kind {
+		case "Toggle":
+			toggles = append(toggles, n)
+		case "ProgressRing":
+			rings = append(rings, n)
+		case "Activity":
+			spins = append(spins, n)
+		case "View":
+			if n.w == 300 && col.w == 0 {
+				col = n
+			}
+		}
+	}
+	if len(toggles) != 3 || len(rings) != 2 || len(spins) != 1 {
+		t.Fatalf("%d toggles, %d rings, %d spinners:\n%s", len(toggles), len(rings), len(spins), d["fixed"])
+	}
+	centered := func(n dumpNode, left, width float64) {
+		t.Helper()
+		if n.w <= 0 || n.w >= width/2 {
+			t.Errorf("%s: %vx%v: not its own size in %v", n.line, n.w, n.h, width)
+		}
+		if mid := n.x + n.w/2; mid < left+width/2-1 || mid > left+width/2+1 {
+			t.Errorf("%s: not centered in %v from %v", n.line, width, left)
+		}
+	}
+	x0 := col.x
+	centered(toggles[0], x0, 300)
+	centered(toggles[1], x0, 300)
+	centered(toggles[2], x0+100, 200)
+	centered(rings[0], x0, 300)
+	if r := rings[1]; r.w != 60 || r.h != 60 || r.x != x0+120 {
+		t.Errorf("a ring 60 wide: %s, want 60x60 centered", r.line)
+	}
+	// The spinner grown in a 300 by 200 column: 64 by 64 in its middle
+	// (AdwSpinner), or the column's whole width (GtkSpinner).
+	if s := spins[0]; s.w != 300 && (s.w != 64 || s.h != 64 || s.x != x0+118) {
+		t.Errorf("the grown spinner: %s, want 64x64 centered (AdwSpinner) or its box (GtkSpinner)", s.line)
+	}
+}
+
 // The new controls (testdata/controls.asuka), driven as a user does:
 // filter chips are GtkToggleButtons that toggle (Toggled) with a
 // checkmark while selected, an action chip presses, an input chip's

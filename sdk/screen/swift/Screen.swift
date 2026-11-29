@@ -9,8 +9,8 @@
 // phone's. A capture is the app's window on iOS (what's on the screen
 // while it's in front), a display's picture on the Mac: ScreenCaptureKit
 // on macOS 14 and later, CGDisplayCreateImage before; both ask for Screen
-// Recording. Apple TV: its one screen, the TV, whose brightness is the
-// TV's own (none to set).
+// Recording. Windows and recordings are ScreenRecord.swift's. Apple TV:
+// its one screen, the TV, whose brightness is the TV's own (none to set).
 import Foundation
 import Asuka
 import ImageIO
@@ -115,9 +115,7 @@ final class SystemScreens: Screens {
             throw CaptureError.notAvailable
         }
         guard activeDisplays().contains(id) else { throw CaptureError.notAvailable }
-        // The first request shows the system's prompt; a grant made in
-        // System Settings may hold only once the app is opened again.
-        if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() { throw CaptureError.notAllowed }
+        try allowed()
         if #available(macOS 14, *) {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -136,6 +134,13 @@ final class SystemScreens: Screens {
         }
         guard let image = legacyDisplayImage(id) else { throw CaptureError.notAllowed }
         return image
+    }
+
+    /// Throws CaptureError.notAllowed unless Screen Recording is allowed.
+    /// The first request shows the system's prompt; a grant made in
+    /// System Settings may hold only once the app is opened again.
+    static func allowed() throws {
+        if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() { throw CaptureError.notAllowed }
     }
 
     /// The displays drawn now (a mirrored one's set too).
@@ -157,8 +162,9 @@ final class SystemScreens: Screens {
     }
     #endif
 
-    /// The image as a PNG in the app's caches: its path.
-    static func save(_ image: CGImage) throws -> String {
+    /// A new file's URL in the app's caches (asuka-screen), named for
+    /// what it holds: kind-UUID.ext.
+    static func newFile(_ kind: String, _ ext: String) throws -> URL {
         var dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         #if !canImport(UIKit)
         // A Mac's caches are the user's: the app's own folder in them.
@@ -166,7 +172,12 @@ final class SystemScreens: Screens {
         #endif
         dir = dir.appendingPathComponent("asuka-screen", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("screen-\(UUID().uuidString).png")
+        return dir.appendingPathComponent("\(kind)-\(UUID().uuidString).\(ext)")
+    }
+
+    /// The image as a PNG in the app's caches: its path.
+    static func save(_ image: CGImage) throws -> String {
+        let url = try newFile("screen", "png")
         guard let d = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path])
         }

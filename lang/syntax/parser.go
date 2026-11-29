@@ -3324,7 +3324,13 @@ func (p *parser) parseType() Type {
 
 func (p *parser) parseNonOptionalType() Type {
 	start := p.pos
-	switch p.tok {
+	tok := p.tok
+	if softKeyword(tok) && p.peek(1) == PERIOD {
+		// A package named as a keyword is (platform/screen's screen): its
+		// types are screen.Window, as its values are screen.windows().
+		tok = IDENT
+	}
+	switch tok {
 	case IDENT:
 		t := &NamedType{Path: []*Ident{p.ident()}}
 		for p.tok == PERIOD {

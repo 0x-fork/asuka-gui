@@ -1058,6 +1058,7 @@ SYM(GIO, guint, g_dbus_connection_signal_subscribe, (GDBusConnection *connection
 SYM(GIO, gboolean, g_dbus_connection_unregister_object, (GDBusConnection *connection, guint registration_id))
 SYM(GIO, void, g_dbus_method_invocation_return_dbus_error, (GDBusMethodInvocation *invocation, const gchar *error_name, const gchar *error_message))
 SYM(GIO, void, g_dbus_method_invocation_return_value, (GDBusMethodInvocation *invocation, GVariant *parameters))
+SYM(GIO, void, g_dbus_method_invocation_return_value_with_unix_fd_list, (GDBusMethodInvocation *invocation, GVariant *parameters, GUnixFDList *fd_list))
 SYM(GIO, GDBusInterfaceInfo *, g_dbus_node_info_lookup_interface, (GDBusNodeInfo *info, const gchar *name))
 SYM(GIO, GDBusNodeInfo *, g_dbus_node_info_new_for_xml, (const gchar *xml_data, GError **error))
 SYM(GIO, void, g_dbus_node_info_unref, (GDBusNodeInfo *info))

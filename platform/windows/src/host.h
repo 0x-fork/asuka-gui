@@ -741,6 +741,7 @@ void wh_free_text(node *n);
 // ---- text.c: measuring ----
 
 void wh_measure_node(node *n, float cw, float ch, float aw, float ah, float *ow, float *oh);
+bool wh_drawn_max(const node *n, float mw, float mh, float *w, float *h);
 SIZE wh_text_extent(HDC dc, const wchar_t *s, int n);
 
 // ---- controls.c ----

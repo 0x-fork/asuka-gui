@@ -2377,6 +2377,97 @@ component Grab {
 
 ユーザーが断ると `CaptureError.notAllowed` を、プラットフォームにできないとき（そのディスプレイがない、画面のキャプチャに対応していないブラウザー、ポータルのない Linux）は `.notAvailable` を投げます。
 
+ウィンドウも同じようにキャプチャできます。`screen.windows()` は、デスクトップ上でキャプチャできるウィンドウを手前から順に並べ、それぞれに `title`、`app`、`bounds` があります。`screen.captureWindow(window)` はそのうちの一つを撮ります。ほかのウィンドウに隠れていても全体が写り、影は入りません。ウィンドウを渡さなければ、ユーザーがシステムの選択画面で選びます。
+
+```asuka check
+import platform/screen
+
+component WindowShot {
+  state shot = ""
+  state note = ""
+
+  Column {
+    gap: 12
+    Button("Capture the front window") {
+      on press {
+        do {
+          let windows = try await screen.windows()
+          if let front = windows.first() {
+            note = "{front.app}: {front.title}"
+            shot = try await screen.captureWindow(front)
+          } else {
+            // Linux と Web：ユーザーがウィンドウを選びます。
+            shot = try await screen.captureWindow()
+          }
+        } catch e {
+          note = e.message
+        }
+      }
+    }
+    if !shot.isEmpty() {
+      Image(shot) { height: 200 }
+    }
+    Text(note)
+  }
+}
+```
+
+| | `windows()` | `captureWindow()` |
+| --- | --- | --- |
+| macOS | 画面上のウィンドウ。先に「画面収録」の許可を求め、許可されてから名前がわかります | ScreenCaptureKit（macOS 14 以降。それより前はウィンドウサーバーの画像）。ウィンドウを渡さなければ ScreenCaptureKit の選択画面（macOS 14 以降） |
+| Windows | Alt+Tab に出るウィンドウ。何も確認しません | Graphics Capture（Windows 10 1903 より前は `PrintWindow`）。ウィンドウを渡さなければシステムの選択画面 |
+| Linux | なし。デスクトップのウィンドウはアプリが一覧にできるものではありません | ユーザーが画面共有ポータル（screen cast portal）のダイアログで選んだウィンドウ |
+| Web | なし | ユーザーがブラウザーの選択画面で選んだウィンドウ（ボタンを押したときに呼んでください） |
+| iOS、Android | なし | アプリ自身のウィンドウ。`capture()` と同じです |
+
+### 画面の録画
+
+`screen.record(display)` はディスプレイに映っているもの（引数がなければメインのディスプレイ）を動画ファイルとしてアプリのキャッシュに録画し、`screen.recordWindow(window)` はウィンドウを録画します（ウィンドウを渡さなければユーザーが選びます）。どちらも `screen.stopRecording()` を呼ぶか `maxDuration` に達するまで録画し、そのファイルを返します。形式は MPEG-4 ファイル（`.mp4`）の H.264 で、映像だけで音声はありません。`cursor: false` を渡さない限り、マウスポインターも写ります。録画は一度に一つだけで、録画中にもう一つ始めると `CaptureError.busy` を投げます。待っている task をキャンセルすると録画は止まり、ファイルは削除されます。ウィンドウが閉じるとその録画は終わり、動画の大きさは録画を始めたときのウィンドウの大きさのままです。
+
+```asuka check
+import platform/screen
+
+component ScreenRecorder {
+  state movie = ""
+  state recording = false
+  state note = ""
+
+  Column {
+    gap: 12
+    Button(if recording { "Stop" } else { "Record the screen" }) {
+      on press {
+        if recording {
+          screen.stopRecording()
+        } else {
+          recording = true
+          do {
+            movie = try await screen.record(maxDuration: 60s)
+          } catch screen.CaptureError.notAllowed {
+            note = "Allow screen recording in System Settings"
+          } catch e {
+            note = e.message
+          }
+          recording = false
+        }
+      }
+    }
+    if !movie.isEmpty() {
+      Video(movie) { height: 200 }
+    }
+    Text(note)
+  }
+}
+```
+
+| | 録画するもの |
+| --- | --- |
+| macOS | ScreenCaptureKit によるディスプレイかウィンドウ（macOS 12.3 以降）。`capture()` と同じく「画面収録」の許可を求めます |
+| Windows | Graphics Capture によるディスプレイかウィンドウ。Media Foundation でエンコードします |
+| Linux | ユーザーが画面共有ポータルのダイアログで選んだ画面かウィンドウ（PipeWire のストリームを GStreamer でエンコード。H.264 のエンコーダーがなければ WebM の VP8） |
+| Web | ユーザーがブラウザーの選択画面で選んだ画面かウィンドウ。ブラウザーによっては WebM（`.webm`）になります |
+| iOS | ReplayKit によるアプリ自身の画面。システムが先にユーザーの同意を求めます（シミュレーターでは何も録画されず `notAvailable`） |
+| Android | 画面収録（`MediaProjection`）による画面全体か、ユーザーが選んだ一つのアプリ。システムが先にユーザーの同意を求め、録画中は「停止」ボタンのある通知が表示されます |
+
 ## アプリのアイコン：platform/appicon
 
 `asuka.toml` には、アプリ自身のアイコンのほかに表示できるアイコンを並べます。各ビルドは、アプリのアイコンと同じようにそれらを作ります。

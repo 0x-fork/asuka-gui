@@ -165,3 +165,37 @@ void lx_measure(node *n, float cw, float ch, float aw, float ah, float *ow, floa
 	*ow = ceilf(w * k) / k;
 	*oh = ceilf(h * k) / k;
 }
+
+// ADW_SPINNER_MAX is the largest AdwSpinner draws, whatever its
+// allocation (libadwaita's docs: from 16 to 64 pixels, as its allocation
+// allows).
+#define ADW_SPINNER_MAX 64
+
+// lx_drawn_max is the largest n is drawn at whatever its frame
+// (asuka_measure_max), given what it measured: a GtkSwitch's and a
+// GtkCheckButton's natural size, which GTK keeps however large their
+// allocation (the switch at its start, the check's box at its start); an
+// AdwSpinner's 64, the most it grows to; a progress ring's square (its
+// own size or its style's), centered in any frame larger than it, as on
+// the other platforms (its spinner, indeterminate, no larger than an
+// AdwSpinner's 64). false: it draws at its frame, as GtkSpinner (before
+// libadwaita 1.6) does: it draws its icon at its allocation's shorter
+// side, however large, so a grown one grows.
+bool lx_drawn_max(node *n, float mw, float mh, float *w, float *h) {
+	switch (n->kind) {
+	case AK_KIND_TOGGLE:
+		if (!n->inner) return false;
+		lx_widget_size(n->inner, -1, w, h);
+		return *w > 0 && *h > 0;
+	case AK_KIND_ACTIVITY:
+		if (!adw_spinner_new) return false;
+		*w = *h = ADW_SPINNER_MAX;
+		return true;
+	case AK_KIND_PROGRESS_RING:
+		*w = *h = fminf(mw, mh);
+		if (n->inner && adw_spinner_new) *w = *h = fminf(*w, ADW_SPINNER_MAX);
+		return *w > 0;
+	default:
+		return false;
+	}
+}

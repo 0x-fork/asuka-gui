@@ -625,6 +625,10 @@ void wh_measure(uint32_t id, float w, float h, float aw, float ah, float *ow, fl
 	wh_measure_node(n, w, h, aw, ah, ow, oh);
 	if (*ow != *ow) *ow = 0;
 	if (*oh != *oh) *oh = 0;
+	// Drawn no larger than this, whatever its frame: the core makes its
+	// frame what's drawn.
+	float mw, mh;
+	if (wh_drawn_max(n, *ow, *oh, &mw, &mh)) asuka_measure_max(mw, mh);
 }
 
 // wh_top_of_children is where a child inserted last goes in its parent's

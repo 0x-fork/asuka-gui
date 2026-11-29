@@ -1,0 +1,21 @@
+// A switch, a checkbox, a spinner and progress rings stretched across a
+// column and grown in a row (e2e's TestFixedControlsWeb): each is drawn at
+// its own size, centered where it was given more.
+component Fixed {
+  Column {
+    width: 300
+    Toggle { title: "Stretched" }
+    Toggle { title: "Box"; checkbox: true }
+    Activity()
+    ProgressRing { value: 0.5 }
+    ProgressRing { value: 0.5; width: 60 }
+    Row {
+      width: 300
+      Text("Wi-Fi") { width: 100 }
+      Toggle { title: "Grown"; grow: 1 }
+    }
+    Text("ready")
+  }
+}
+
+app { Fixed() }

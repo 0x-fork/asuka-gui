@@ -5,7 +5,12 @@
 // itself out of screenshots, and isn't told of them. capture is
 // getDisplayMedia's picker (the user picks a screen, a window or a tab;
 // the display asked for can't be chosen by a page) and one frame of what
-// was picked, as a PNG in the app's caches (/tmp/asuka-screen).
+// was picked, as a PNG in the app's caches (/tmp/asuka-screen);
+// captureWindow likewise, a window offered first. A page can't list the
+// windows: windows() is none, and a window or a display is the user's to
+// pick. record is the picker's stream recorded by MediaRecorder (MPEG-4
+// where the browser writes it, else WebM) until stopRecording, the time
+// it may take, the browser's "Stop sharing" or the window closing.
 
 import { CaptureError } from "./screen.asuka.js";
 
@@ -120,28 +125,33 @@ async function png(c) {
 
 let captures = 0;
 
+const stopAll = (s) => { for (const t of s?.getTracks?.() ?? []) t.stop(); };
+
 /**
- * capture asks with getDisplayMedia's picker, takes one frame of what the
- * user picked and stops sharing at once: a PNG of the app's (its path).
- * getDisplayMedia is called before anything is awaited, so a capture that
- * comes from a press asks within the press's user activation (Safari asks
- * for one; Chrome and Firefox give a press's for a few seconds).
+ * pick asks getDisplayMedia's picker for a stream of the surface offered
+ * first ("monitor": a screen; "window"), with the pointer drawn in it or
+ * not. It's called before anything is awaited, so a capture that comes
+ * from a press asks within the press's user activation (Safari asks for
+ * one; Chrome and Firefox give a press's for a few seconds). Cancelled
+ * while the picker is up: done now, and what the user then picks is
+ * stopped as it comes.
  */
-export async function capture(signal, md = globalThis.navigator?.mediaDevices) {
+async function pick(signal, md, surface, cursor = false) {
   if (typeof md?.getDisplayMedia !== "function") throw new CaptureError("notAvailable");
   let asked;
   try {
-    // A screen, not a window or a tab, offered first: what a display shows.
-    asked = md.getDisplayMedia({ video: { displaySurface: "monitor" }, audio: false, monitorTypeSurfaces: "include", surfaceSwitching: "exclude", systemAudio: "exclude" });
+    asked = md.getDisplayMedia({
+      video: { displaySurface: surface, cursor: cursor ? "always" : "never" },
+      audio: false,
+      monitorTypeSurfaces: "include",
+      surfaceSwitching: "exclude",
+      systemAudio: "exclude",
+    });
   } catch (e) {
     throw captureError(e);
   }
-  const stopAll = (s) => { for (const t of s?.getTracks?.() ?? []) t.stop(); };
-  let stream;
   try {
-    // Cancelled while the picker is up: done now, and what the user then
-    // picks is stopped as it comes.
-    stream = await Promise.race([asked, aborted(signal)]);
+    return await Promise.race([asked, aborted(signal)]);
   } catch (e) {
     if (signal.aborted) {
       Promise.resolve(asked).then(stopAll, () => {});
@@ -149,6 +159,16 @@ export async function capture(signal, md = globalThis.navigator?.mediaDevices) {
     }
     throw captureError(e);
   }
+}
+
+/**
+ * capture asks with getDisplayMedia's picker, takes one frame of what the
+ * user picked and stops sharing at once: a PNG of the app's (its path).
+ * A screen is offered first (what a display shows); with surface
+ * "window", a window.
+ */
+export async function capture(signal, md = globalThis.navigator?.mediaDevices, surface = "monitor") {
+  const stream = await pick(signal, md, surface);
   const stop = () => stopAll(stream);
   // One frame, drawn before the tracks stop (a stopped track's video is
   // empty), then the sharing stops: the browser's "sharing" bar goes.
@@ -187,6 +207,65 @@ export async function capture(signal, md = globalThis.navigator?.mediaDevices) {
   globalThis.asuka.native.files.fs.writeFile(path, bytes);
   return path;
 }
+
+/** videoType is the container and codec the browser records video in, and the file's extension: H.264 in MPEG-4 where it can. */
+export function videoType(supported) {
+  const kinds = [["video/mp4;codecs=avc1", "mp4"], ["video/mp4", "mp4"], ["video/webm;codecs=vp9", "webm"], ["video/webm;codecs=vp8", "webm"], ["video/webm", "webm"]];
+  for (const [type, ext] of kinds) if (supported(type)) return { type, ext };
+  return { type: "", ext: "webm" }; // the browser's default
+}
+
+let recording = null; // the recording under way: { stop }
+
+/**
+ * record asks with getDisplayMedia's picker (a window offered first, or a
+ * screen) and records what the user picked with MediaRecorder until
+ * stopRecording, maxMs (if not 0), the browser's "Stop sharing" or what's
+ * shared going (a window closed): the movie, a file of the app's (its
+ * path). One at a time: CaptureError.busy. Cancelled, it stops and keeps
+ * no file. A page can't choose a window or a display itself: an id is
+ * notAvailable for a window, and the user's choice for a display.
+ */
+export async function record(signal, window, id, maxMs, cursor, md = globalThis.navigator?.mediaDevices, Recorder = globalThis.MediaRecorder) {
+  if (window && id) throw new CaptureError("notAvailable");
+  if (recording) throw new CaptureError("busy");
+  if (typeof md?.getDisplayMedia !== "function" || typeof Recorder !== "function") throw new CaptureError("notAvailable");
+  const mine = (recording = { stop() {} });
+  let stream = null, timer = 0;
+  try {
+    stream = await pick(signal, md, window ? "window" : "monitor", cursor);
+    const track = stream.getVideoTracks()[0];
+    if (!track) throw new CaptureError("notAvailable");
+    const { type, ext } = videoType((t) => Recorder.isTypeSupported?.(t) ?? false);
+    const rec = new Recorder(stream, type ? { mimeType: type } : {});
+    const chunks = [];
+    const stopped = new Promise((resolve, reject) => {
+      rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+      // onstop comes after the last data.
+      rec.onstop = () => resolve();
+      rec.onerror = (e) => reject(e.error || new Error("screen: the recording failed"));
+    });
+    const stop = () => { if (rec.state !== "inactive") rec.stop(); };
+    mine.stop = stop;
+    track.addEventListener("ended", stop, { once: true });
+    signal.addEventListener("abort", stop, { once: true });
+    if (maxMs > 0) timer = setTimeout(stop, maxMs);
+    rec.start(1000);
+    await stopped;
+    if (signal.aborted) throw signal.reason ?? new DOMException("cancelled", "AbortError");
+    const blob = new Blob(chunks, { type: rec.mimeType || type });
+    const path = `/tmp/asuka-screen/recording-${Date.now().toString(36)}-${++captures}.${ext}`;
+    globalThis.asuka.native.files.fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+    return path;
+  } finally {
+    clearTimeout(timer);
+    stopAll(stream);
+    if (recording === mine) recording = null;
+  }
+}
+
+/** stopRecording ends the recording under way: record gives its file. */
+export function stopRecording() { recording?.stop(); }
 
 let details; // a promise of ScreenDetails or null, once asked
 
@@ -251,5 +330,13 @@ export function makeScreens() {
     },
     // The display isn't the page's to choose: the user picks in the browser's picker.
     capture: (signal, _display) => capture(signal),
+    // Nor are the windows a page's to list.
+    async windows(_signal) { return []; },
+    captureWindow(signal, window) {
+      if (window) throw new CaptureError("notAvailable");
+      return capture(signal, undefined, "window");
+    },
+    record: (signal, window, id, maxMs, cursor) => record(signal, window, id, maxMs, cursor),
+    stopRecording,
   };
 }

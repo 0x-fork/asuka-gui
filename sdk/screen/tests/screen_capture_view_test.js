@@ -8,7 +8,12 @@
 // stopped once it's taken; the picker cancelled or refused is
 // CaptureError.notAllowed, no getDisplayMedia or no source notAvailable;
 // a capture cancelled while the picker is up is done at once, and what
-// the user then picks is stopped. e2e's TestStdWebViews runs it in
+// the user then picks is stopped. A page lists no windows; captureWindow
+// offers a window first, and a window's id is notAvailable. record is
+// MediaRecorder's movie of what the picker gave, a file of the app's that
+// a <video> plays at the stream's size, ended by stopRecording, its
+// maxDuration or the stream's ending; one at a time (busy); cancelled, its
+// tracks are stopped. e2e's TestStdWebViews runs it in
 // headless Chrome: it ends by writing "PASS ..." or "FAIL ..." into the
 // page's #result.
 import * as native from "/platform/web/src/native.js";
@@ -32,16 +37,16 @@ const made = new native.NativeReader(native.makeObject("platform/screen", 0, bac
 const h = made.uint8() === 0 ? Number(made.uint64()) : 0;
 let calls = 0;
 
-/** capture calls Screens.capture (method 9) as the core does: { path } or { error: its index } or { failed: why }. */
-function capture(display = "", cancelAfter = -1) {
+/** startCall starts an async method as the core does: { value } (read) or { error: its index } or { failed: why } or { cancelled }. */
+function startCall(method, input, read, cancelAfter = -1) {
   const id = ++calls;
   const done = new Promise((resolve) => answers.set(id, resolve));
-  native.start(h, 9, new native.NativeWriter().string(display).bytes(), id, back);
+  native.start(h, method, input, id, back);
   if (cancelAfter >= 0) setTimeout(() => native.cancel(id), cancelAfter);
   return done.then((b) => {
     const r = new native.NativeReader(b);
     switch (r.uint8()) {
-      case 0: return { path: r.string() };
+      case 0: return read(r);
       case 1: return { error: r.uint32() };
       case 2: return { failed: `${r.string()}: ${(r.int64(), r.string())}` };
       case 3: return { failed: "unsupported: " + r.string() };
@@ -50,7 +55,49 @@ function capture(display = "", cancelAfter = -1) {
     return { failed: "a bad answer" };
   });
 }
-const notAllowed = 0, notAvailable = 1;
+
+/** capture calls Screens.capture (method 9): { path } or an error. */
+const capture = (display = "", cancelAfter = -1) => startCall(9, new native.NativeWriter().string(display).bytes(), (r) => ({ path: r.string() }), cancelAfter);
+/** windows calls Screens.windows (method 10): { count } or an error. */
+const windows = () => startCall(10, new native.NativeWriter().bytes(), (r) => ({ count: r.len() }));
+/** captureWindow calls Screens.captureWindow (method 11): { path } or an error. */
+const captureWindow = (window = "") => startCall(11, new native.NativeWriter().string(window).bytes(), (r) => ({ path: r.string() }));
+/** record calls Screens.record (method 12): { path } or an error. */
+const record = (window, id, maxMs, cursor, cancelAfter = -1) =>
+  startCall(12, new native.NativeWriter().bool(window).string(id).duration(maxMs).bool(cursor).bytes(), (r) => ({ path: r.string() }), cancelAfter);
+/** stopRecording calls Screens.stopRecording (method 13), as the core does: at once. */
+const stopRecording = () => native.call(h, 13, new native.NativeWriter().bytes(), back);
+const notAllowed = 0, notAvailable = 1, busy = 2;
+
+const frames = (n) => new Promise((resolve) => {
+  const step = () => (--n <= 0 ? resolve() : requestAnimationFrame(step));
+  requestAnimationFrame(step);
+});
+
+/** played is a movie's size as a <video> reads it, or null if it doesn't. */
+function played(bytes, type) {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.onloadedmetadata = () => resolve({ w: v.videoWidth, h: v.videoHeight });
+    v.onerror = () => resolve(null);
+    v.src = URL.createObjectURL(new Blob([bytes], { type }));
+  });
+}
+
+/** movie checks a recording's answer is a movie of the app's that plays at w by h, and that its stream is stopped. */
+async function movie(what, got, s, w, hh) {
+  check(got.path, `${what}: ${JSON.stringify(got)}, want a path`);
+  if (!got.path) return;
+  const m = /^\/tmp\/asuka-screen\/recording-[^/]+\.(mp4|webm)$/.exec(got.path);
+  check(m, `${what}: the path ${got.path}, want a movie in /tmp/asuka-screen`);
+  const bytes = native.files.fs.readFile(got.path);
+  check(bytes && bytes.length > 100, `${what}: no movie at ${got.path}`);
+  if (!bytes || !m) return;
+  const size = await played(bytes.slice(), m[1] === "mp4" ? "video/mp4" : "video/webm");
+  check(size && size.w === w && size.h === hh, `${what}: it plays at ${JSON.stringify(size)}, want ${w} by ${hh}`);
+  check(s.tracks.every((t) => t.readyState === "ended"), `${what}: the stream's tracks are ${s.tracks.map((t) => t.readyState)}, want ended`);
+}
 
 /** stand makes getDisplayMedia answer with f(options). */
 function stand(f) {
@@ -169,6 +216,68 @@ async function run() {
   check(s.tracks.every((t) => t.readyState === "ended"), `picked after a cancel: the tracks are ${s.tracks.map((t) => t.readyState)}, want ended`);
   s.stop();
 
+  // Windows: none a page lists; one picked, a window offered first; one
+  // named isn't a page's to capture.
+  stand(realGetDisplayMedia);
+  got = await windows();
+  check(got.count === 0, `windows: ${JSON.stringify(got)}, want none`);
+  s = colored(32, 24, [0, 0, 255]);
+  stand((o) => { asked = o; return Promise.resolve(s.stream); });
+  got = await captureWindow();
+  check(asked?.video?.displaySurface === "window", `captureWindow asked for ${JSON.stringify(asked)}, want a window offered first`);
+  await shows("a window's frame", got, s, 32, 24, [0, 0, 255]);
+  s.stop();
+  got = await captureWindow("42");
+  check(got.error === notAvailable, `a window by its id: ${JSON.stringify(got)}, want notAvailable`);
+
+  // Recording a screen until stopRecording; a second one meanwhile is busy.
+  s = colored(64, 48, [255, 0, 0]);
+  stand((o) => { asked = o; return Promise.resolve(s.stream); });
+  let recorded = record(false, "", 0, true);
+  await frames(10);
+  check(asked?.video?.displaySurface === "monitor" && asked?.video?.cursor === "always" && asked?.audio === false,
+    `record asked for ${JSON.stringify(asked)}, want a screen, the pointer, no sound`);
+  got = await record(true, "", 0, false);
+  check(got.error === busy, `a second recording at once: ${JSON.stringify(got)}, want busy`);
+  stopRecording();
+  await movie("stopRecording", await recorded, s, 64, 48);
+  s.stop();
+
+  // A window until its maxDuration; one until its stream ends (the
+  // browser's "Stop sharing", the window closed).
+  s = colored(48, 32, [0, 160, 0]);
+  stand((o) => { asked = o; return Promise.resolve(s.stream); });
+  got = await record(true, "", 300, false);
+  check(asked?.video?.displaySurface === "window" && asked?.video?.cursor === "never", `recordWindow asked for ${JSON.stringify(asked)}, want a window, no pointer`);
+  await movie("maxDuration", got, s, 48, 32);
+  s.stop();
+  s = colored(32, 32, [0, 0, 255]);
+  stand(() => Promise.resolve(s.stream));
+  recorded = record(false, "", 0, true);
+  await frames(10);
+  s.tracks[0].dispatchEvent(new Event("ended"));
+  await movie("the stream ended", await recorded, s, 32, 32);
+  s.stop();
+
+  // A window by its id; cancelled while recording; refused.
+  got = await record(true, "42", 0, true);
+  check(got.error === notAvailable, `recording a window by its id: ${JSON.stringify(got)}, want notAvailable`);
+  s = colored(16, 16, [255, 255, 0]);
+  stand(() => Promise.resolve(s.stream));
+  got = await record(false, "", 0, true, 200);
+  check(got.cancelled, `cancelled while recording: ${JSON.stringify(got)}, want cancelled`);
+  check(s.tracks.every((t) => t.readyState === "ended"), `a cancelled recording's tracks are ${s.tracks.map((t) => t.readyState)}, want ended`);
+  s.stop();
+  stand(() => Promise.reject(new DOMException("no", "NotAllowedError")));
+  got = await record(false, "", 0, true);
+  check(got.error === notAllowed, `recording refused: ${JSON.stringify(got)}, want notAllowed`);
+  // After all that, a recording may start again.
+  s = colored(16, 16, [255, 0, 255]);
+  stand(() => Promise.resolve(s.stream));
+  got = await record(false, "", 100, true);
+  check(got.path, `a recording after the others: ${JSON.stringify(got)}`);
+  s.stop();
+
   // Chrome's own getDisplayMedia, with no picker to answer in headless
   // Chrome: what it does is noted, not checked (it may be refused, or not
   // come back at all, without a user's press).
@@ -178,7 +287,7 @@ async function run() {
 
   document.getElementById("result").textContent = failures.length
     ? "FAIL " + failures.join("; ")
-    : "PASS screen.capture's frames, files, errors and cancel (" + notes.join("; ") + ")";
+    : "PASS screen.capture's frames, files, errors and cancel; windows; recordings (" + notes.join("; ") + ")";
 }
 
 run().catch((e) => {

@@ -525,6 +525,10 @@ func TestParseTypes(t *testing.T) {
 		{"(fn() -> int)?", "(fn() -> int)?"},
 		{"fn() -> int?", "fn() -> int?"},
 		{"T??", "T??"},
+		// A package named as a soft keyword (platform/screen): its types.
+		{"[screen.Window]", "[screen.Window]"},
+		{"screen.Display?", "screen.Display?"},
+		{"store.Change<T>", "store.Change<T>"},
 	}
 	for _, tt := range tests {
 		f := parseOK(t, "type X = "+tt.src)

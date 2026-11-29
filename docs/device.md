@@ -3559,6 +3559,110 @@ It throws `CaptureError.notAllowed` when the user says no, and
 `.notAvailable` where the platform can't (no such display, a browser
 without screen capture, Linux without the portal).
 
+A window is captured the same way. `screen.windows()` lists the windows
+on the desktop that may be captured, front to back, each with its
+`title`, its `app` and its `bounds`; `screen.captureWindow(window)` takes
+one's picture, all of it even where another window covers it, without
+its shadow. Without a window, the user picks one in the system's picker.
+
+```asuka check
+import platform/screen
+
+component WindowShot {
+  state shot = ""
+  state note = ""
+
+  Column {
+    gap: 12
+    Button("Capture the front window") {
+      on press {
+        do {
+          let windows = try await screen.windows()
+          if let front = windows.first() {
+            note = "{front.app}: {front.title}"
+            shot = try await screen.captureWindow(front)
+          } else {
+            // Linux, the web: the user picks one.
+            shot = try await screen.captureWindow()
+          }
+        } catch e {
+          note = e.message
+        }
+      }
+    }
+    if !shot.isEmpty() {
+      Image(shot) { height: 200 }
+    }
+    Text(note)
+  }
+}
+```
+
+| | `windows()` | `captureWindow()` |
+| --- | --- | --- |
+| macOS | the windows on screen, named once Screen Recording is allowed (it's asked for first) | ScreenCaptureKit (macOS 14 and later; before, the window server's picture); without a window, ScreenCaptureKit's picker (macOS 14 and later) |
+| Windows | those Alt+Tab shows, asking nothing | Graphics Capture (before Windows 10 1903, `PrintWindow`); without a window, the system's picker |
+| Linux | none: a desktop's windows aren't an app's to list | a window the user picks in the screen cast portal's dialog |
+| Web | none | a window the user picks in the browser's picker (call it from a press) |
+| iOS, Android | none | the app's own window, as `capture()` is |
+
+### Recording the screen
+
+`screen.record(display)` records what a display shows (the primary
+without one) as a video file in the app's caches, and
+`screen.recordWindow(window)` what a window shows (one the user picks
+without one). Each records until `screen.stopRecording()`, or until its
+`maxDuration`, and gives the file: H.264 in an MPEG-4 file (`.mp4`), the
+picture only, no sound. The pointer is drawn in it unless `cursor:
+false`. One records at a time: another meanwhile throws
+`CaptureError.busy`. Cancelling the task that waits for it stops it and
+deletes the file; a window that closes ends its recording, and the video
+stays the size the window had as it began.
+
+```asuka check
+import platform/screen
+
+component ScreenRecorder {
+  state movie = ""
+  state recording = false
+  state note = ""
+
+  Column {
+    gap: 12
+    Button(if recording { "Stop" } else { "Record the screen" }) {
+      on press {
+        if recording {
+          screen.stopRecording()
+        } else {
+          recording = true
+          do {
+            movie = try await screen.record(maxDuration: 60s)
+          } catch screen.CaptureError.notAllowed {
+            note = "Allow screen recording in System Settings"
+          } catch e {
+            note = e.message
+          }
+          recording = false
+        }
+      }
+    }
+    if !movie.isEmpty() {
+      Video(movie) { height: 200 }
+    }
+    Text(note)
+  }
+}
+```
+
+| | What it records |
+| --- | --- |
+| macOS | the display or the window, by ScreenCaptureKit (macOS 12.3 and later), asking for Screen Recording as `capture()` does |
+| Windows | the display or the window, by Graphics Capture, encoded by Media Foundation |
+| Linux | the screen or the window the user picks in the screen cast portal's dialog (PipeWire's stream, encoded by GStreamer: VP8 in WebM where there's no H.264 encoder) |
+| Web | the screen or the window the user picks in the browser's picker; the browser may write WebM (`.webm`) |
+| iOS | the app's own screen, by ReplayKit, the system asking the user first (the simulator records nothing: `notAvailable`) |
+| Android | the screen, or one app the user picks, by screen capture (`MediaProjection`), the system asking the user first; a notification shows while it records, with Stop |
+
 ## The app's icon: platform/appicon
 
 `asuka.toml` lists the icons the app may show besides its own, and

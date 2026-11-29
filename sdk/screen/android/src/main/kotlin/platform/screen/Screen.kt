@@ -8,6 +8,7 @@
 // setting read when the app sets none. A capture is the activity's
 // window: PixelCopy's (with its SurfaceViews and TextureViews: video,
 // maps) from Android 8, the views drawn into a bitmap before it.
+// Recordings are ScreenRecord.kt's.
 package platform.screen
 
 import android.content.Context
@@ -159,6 +160,19 @@ class AndroidScreens(private val app: Context) : Screens {
             }
         }
     }
+
+    // A phone's app has one window: none to list, its own to capture.
+    override suspend fun windows(): List<platform.screen.Window> = emptyList()
+
+    override suspend fun captureWindow(window: String): String {
+        if (window != "") throw CaptureException(CaptureError.NOT_AVAILABLE)
+        return capture("")
+    }
+
+    override suspend fun record(window: Boolean, id: String, maxDuration: kotlin.time.Duration, cursor: Boolean): String =
+        ScreenRecorder.record(app, window, id, maxDuration)
+
+    override fun stopRecording() = ScreenRecorder.stop()
 
     /** The window's pixels into b, as the compositor has them. */
     @RequiresApi(26)
