@@ -188,8 +188,10 @@ struct AsukaWidgetAction: AppIntent {
     // In the app's process, launched in the background if it isn't
     // running: iOS 27 names it; before, an intent the app may continue in
     // the foreground (the app's ForegroundContinuableIntent) runs there.
+    #if compiler(>=6.4) // iOS 27's SDK (Xcode 27) names it
     @available(iOS 27.0, *)
     static var allowedExecutionTargets: IntentExecutionTargets { .main }
+    #endif
 
     func perform() async throws -> some IntentResult {
         await asukaRunWidgetAction(kind: kind, action: action, value: value, isOn: false, toggle: false, config: config)
@@ -219,8 +221,10 @@ struct AsukaWidgetToggle: AppIntent {
         self.config = config
     }
 
+    #if compiler(>=6.4) // iOS 27's SDK (Xcode 27) names it
     @available(iOS 27.0, *)
     static var allowedExecutionTargets: IntentExecutionTargets { .main }
+    #endif
 
     func perform() async throws -> some IntentResult {
         let on = !AsukaWidgetStore.isOn(kind: kind, action: action, value: arg, config: config)
