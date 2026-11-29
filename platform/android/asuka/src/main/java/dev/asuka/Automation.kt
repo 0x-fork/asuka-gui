@@ -119,7 +119,12 @@ object AsukaAutomation {
     }
 
     private fun tap(rt: AsukaRuntime, text: String) {
-        var v: View? = shown(rt).firstOrNull { textOf(it) == text } ?: return
+        // One on screen first, else any (as iOS's): a Scroll's rows more
+        // than a screen away are out of the view tree (AsukaRuntime.cull),
+        // with their views and props kept. Not under asuka dev's overlay.
+        var v: View? = shown(rt).firstOrNull { textOf(it) == text }
+            ?: (if (rt.devErrors.shownViews() == null) rt.nodes.values.sortedBy { it.id }.map { it.view }.firstOrNull { textOf(it) == text } else null)
+            ?: return
         // A label inside a pressable view: the view.
         while (v != null && !v.isClickable && v !is CompoundButton) v = v.parent as? View
         v?.performClick()

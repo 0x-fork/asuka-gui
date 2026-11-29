@@ -4436,8 +4436,9 @@ async fn addDemo() throws -> bool {
   are days: midnight UTC of the first, and of the day after the last.
 - With full access, `calendar.event(id)` reads one by its id (a
   repeating one's first occurrence, none if it's gone); `create(event)`
-  saves a new one in its `calendarId`'s calendar (none: the default),
-  without a form, and answers its id (iOS 17's write-only access may
+  saves a new one in its `calendarId`'s calendar (none: the default;
+  an Android device with no calendar gets one of the app's own, named
+  after it), without a form, and answers its id (iOS 17's write-only access may
   too); `update(event, span:)` saves its title, times, place, notes,
   link, recurrence and alarms; `delete(event, span:)` deletes it. An
   event that's gone throws "calendar: no such event".

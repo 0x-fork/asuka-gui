@@ -147,8 +147,17 @@ func TestCalendarContactsAndroid(t *testing.T) {
 	for _, p := range []string{"READ_CALENDAR", "WRITE_CALENDAR", "READ_CONTACTS", "WRITE_CONTACTS"} {
 		s.adb("shell", "pm", "grant", s.pkg, "android.permission."+p)
 	}
+	// adb shell joins its arguments into the device shell's command line:
+	// each is quoted for it (a where clause's spaces, quotes, parentheses).
+	quoted := func(args ...string) []string {
+		q := make([]string, len(args))
+		for i, a := range args {
+			q[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+		}
+		return q
+	}
 	content := func(args ...string) []string {
-		out, err := s.adb(append([]string{"shell", "content", "query"}, args...)...)
+		out, err := s.adb(append([]string{"shell", "content", "query"}, quoted(args...)...)...)
 		if err != nil {
 			return []string{"error: " + err.Error()}
 		}
@@ -177,8 +186,8 @@ func TestCalendarContactsAndroid(t *testing.T) {
 				if len(parts) == 3 {
 					middle = parts[1]
 				}
-				job, _ := s.adb("shell", "content", "query", "--uri", "content://com.android.contacts/data", "--projection", "data4",
-					"--where", "mimetype = 'vnd.android.cursor.item/organization' AND display_name = '"+n+"'")
+				job, _ := s.adb(append([]string{"shell", "content", "query"}, quoted("--uri", "content://com.android.contacts/data", "--projection", "data4",
+					"--where", "mimetype = 'vnd.android.cursor.item/organization' AND display_name = '"+n+"'")...)...)
 				title := ""
 				if i := strings.Index(job, "data4="); i >= 0 {
 					title = strings.TrimSpace(job[i+len("data4="):])

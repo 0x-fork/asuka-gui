@@ -282,11 +282,15 @@ class AsukaCalendarStore(private val rt: AsukaRuntime) {
         return r.json
     }
 
-    /** The calendar new events go to: the primary writable one, else the first writable. */
+    /**
+     * The calendar new events go to: the primary writable one, else the
+     * first writable, else a local one of the app's own, made now (a
+     * device with no account has none: iOS has its default calendar).
+     */
     private fun defaultCalendar(): Long {
         cr.query(Calendars.CONTENT_URI, arrayOf(Calendars._ID), "${Calendars.VISIBLE} = 1 AND ${Calendars.CALENDAR_ACCESS_LEVEL} >= ${Calendars.CAL_ACCESS_CONTRIBUTOR}",
             null, "${Calendars.IS_PRIMARY} DESC, ${Calendars._ID} ASC")?.use { c -> if (c.moveToFirst()) return c.getLong(0) }
-        throw Exception("no calendar to add to")
+        return createCalendar(account(), "").getString("id").toLong()
     }
 
     /** e's fields as the Events row has them: start and end (a repeating one's length as DURATION), its rule. */

@@ -2953,7 +2953,7 @@ async fn addDemo() throws -> bool {
 - `calendar.add(event)` 显示系统的事件编辑器，并预先填好信息，由用户来保存事件，然后返回用户是否保存了；不需要请求权限（iOS 17 及以上）。iOS 会告诉你事件是否已保存，Android 的日历应用则不会。
 - `calendar.request()` 请求访问权限（结果是 `.notAsked`、`.denied`、`.writeOnly` 或 `.full`）；拿到 `.full` 后，`calendar.calendars()` 列出所有日历，`calendar.events(from:, to:, calendars:)` 列出两个时间点之间的事件，重复事件的每一次都会单独列出。没有 `.full` 时，它们会抛出“calendar: not allowed”。
 - 事件的 `start` 和 `end` 是 `time.Time`。全天事件的则以天为单位：分别是第一天的 UTC 零点，以及最后一天的次日 UTC 零点。
-- 拿到完整访问权限后，`calendar.event(id)` 按 id 读取一个事件（重复事件返回它的第一次，已被删除时返回 none）；`create(event)` 不经过表单，直接把事件保存到 `calendarId` 指定的日历（为空时用默认日历），并返回它的 id（iOS 17 的只写权限也可以这样做）；`update(event, span:)` 保存它的标题、时间、地点、备注、链接、重复规则和提醒；`delete(event, span:)` 删除它。事件已不存在时，会抛出“calendar: no such event”。
+- 拿到完整访问权限后，`calendar.event(id)` 按 id 读取一个事件（重复事件返回它的第一次，已被删除时返回 none）；`create(event)` 不经过表单，直接把事件保存到 `calendarId` 指定的日历（为空时用默认日历；Android 设备上一个日历都没有时，会新建一个以应用命名的本地日历），并返回它的 id（iOS 17 的只写权限也可以这样做）；`update(event, span:)` 保存它的标题、时间、地点、备注、链接、重复规则和提醒；`delete(event, span:)` 删除它。事件已不存在时，会抛出“calendar: no such event”。
 - 事件的 `recurrence` 描述它如何重复，含义与 RFC 5545 的 RRULE 相同：`frequency`（`.daily`、`.weekly`、`.monthly`、`.yearly`）、`interval`（比如每 2 周）、星期几（`days`：`Day(weekday: .monday)`，或者 `Day(weekday: .friday, nth: -1)`，即每月最后一个星期五）、每月的哪几天（`monthDays`）和哪几个月（`months`），以及何时结束：重复 `count` 次后，或到 `until` 为止。`events` 给出的每一次都带着所属系列的规则，以及它的 `occurrence`：这一次在系列中原本的开始时间。
 - `span` 决定修改或删除重复事件时影响哪几次：`.this` 只影响这一次（单独移动或修改它）；`.future` 影响这一次和之后的所有次（修改时，它们会成为一个新的系列，使用这个事件的重复规则）；`.all` 影响整个系列（修改时，整个系列平移的距离等于这一次相对原定时间移动的距离）。
 - `alarms` 是每个提醒在开始前多久响起（`0s` 表示开始时）。`attendees` 是受邀的人，带有他们的 `role`、`response`，以及是否是用户本人（`me`）；它们是只读的：邀请由日历所属的账户发送。
