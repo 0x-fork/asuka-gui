@@ -39,11 +39,17 @@ type CompileOptions struct {
 	DateArgs map[string][]string
 }
 
+// FieldSkeletons are the skeletons a program formats dates with outside
+// messages (std/i18n's formatFields, by the index of its DateFields): a
+// catalog with dates has their patterns first, then its messages'.
+var FieldSkeletons = []string{"y", "yMMM", "MMM", "MMMd", "yMMMd", "EEE", "j", "jm", "jms", "ms"}
+
 // The blob, little-endian, strings a u32 length and UTF-8:
 //
 //	"AKC4", string source language
 //	u32 key count, per key a string
-//	u32 skeleton count (of the messages' {d, date, ::skeleton}s)
+//	u32 skeleton count: FieldSkeletons' when the catalog has dates, then
+//	the messages' {d, date, ::skeleton}s
 //	u32 language count, per language:
 //	  string tag, u8 flags (1: right to left), string autonym
 //	  the number system: 10 strings (its digits), string decimal
@@ -179,6 +185,16 @@ func (c *Catalog) CompileWith(o CompileOptions) (*Compiled, error) {
 				w.collectSkeletons(m.nodes)
 			}
 		}
+	}
+	if dates {
+		// FieldSkeletons first, at their indexes; the messages' after.
+		skels := slices.Clone(FieldSkeletons)
+		for _, s := range w.skeletons {
+			if !slices.Contains(skels, s) {
+				skels = append(skels, s)
+			}
+		}
+		w.skeletons = skels
 	}
 	w.b = append(w.b, "AKC4"...)
 	w.str(c.source)

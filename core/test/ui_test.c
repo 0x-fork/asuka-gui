@@ -8,6 +8,7 @@
 #include "vm/vm_int.h"
 #include "fuzz.h"
 
+#include <math.h>
 #include <stdio.h>
 
 // ---- Helpers ----
@@ -1613,6 +1614,90 @@ TEST(a_button_at_its_own_width_keeps_it) {
 	go_align = 0;
 	check_frame(one(a, AK_KIND_BUTTON, "Go"), 0, 0, 40, 44);
 	done_stretched(a);
+}
+
+// A switch, a spinner and a ring keep the size their platform draws them
+// at (UISwitch, UIActivityIndicatorView: the fake host says so as it
+// measures them, as iOS's does): stretched across a 300pt column, each is
+// sent its own size centered where it was stretched (on the fake host's
+// 3x pixels), and what follows it is where it was. A ring is the square
+// it measures: its own size, or its style's width.
+static ak_val fixed_controls_app(ak_closure *c, ak_val *a, uint32_t n) {
+	AK_UNUSED(c), AK_UNUSED(a), AK_UNUSED(n);
+	ak_view *col = ak_ui_new(AK_EL_COLUMN);
+	set_i(col, AK_KEY_WIDTH, ak_length_pt(300));
+	add(col, ak_ui_new(AK_EL_TOGGLE));
+	add(col, ak_ui_new(AK_EL_ACTIVITY));
+	add(col, ak_ui_new(AK_EL_PROGRESS_RING));
+	ak_view *big = ak_ui_new(AK_EL_PROGRESS_RING);
+	set_i(big, AK_KEY_WIDTH, ak_length_pt(60));
+	add(col, big);
+	ak_view *t = ak_ui_new(AK_EL_TEXT);
+	set_str(t, AK_KEY_TEXT_TEXT, "Below");
+	add(col, t);
+	return (ak_val){.p = col};
+}
+
+// check_frame_px checks a frame to within a pixel's rounding (a third of
+// a point): a centered view's edges are on the pixel grid.
+static void check_frame_px(const ak_fake_view *v, float x, float y, float w, float h) {
+	if (!v) {
+		T_FAIL("no view");
+		return;
+	}
+	float want[4] = {x, y, w, h};
+	for (int i = 0; i < 4; i++)
+		if (fabsf(v->frame[i] - want[i]) > 0.001f) {
+			T_FAIL("frame %g,%g %gx%g, want %g,%g %gx%g", v->frame[0], v->frame[1], v->frame[2], v->frame[3], x, y, w, h);
+			return;
+		}
+}
+
+TEST(fixed_size_controls_stretched_are_sent_the_size_they_draw) {
+	ak_uitest *a = mount(fixed_controls_app, NULL);
+	check_frame_px(nth(a, AK_KIND_TOGGLE, 0), 374.0f / 3, 0, 51, 31);
+	check_frame(nth(a, AK_KIND_ACTIVITY, 0), 140, 31, 20, 20);
+	check_frame(nth(a, AK_KIND_PROGRESS_RING, 0), 140, 51, 20, 20);
+	check_frame(nth(a, AK_KIND_PROGRESS_RING, 1), 120, 71, 60, 60);
+	check_frame(one(a, AK_KIND_TEXT, "Below"), 0, 131, 300, 20);
+	done(a);
+}
+
+// In a row, a switch grown to the space left is sent its own size,
+// centered in it; the text before it keeps its place. A switch or a
+// spinner given a size of its own is centered in it too.
+static ak_val grown_toggle_app(ak_closure *c, ak_val *a, uint32_t n) {
+	AK_UNUSED(c), AK_UNUSED(a), AK_UNUSED(n);
+	ak_view *col = ak_ui_new(AK_EL_COLUMN);
+	set_i(col, AK_KEY_WIDTH, ak_length_pt(300));
+	set_i(col, AK_KEY_ALIGN, 1);  // start
+	ak_view *row = ak_ui_new(AK_EL_ROW);
+	set_i(row, AK_KEY_WIDTH, ak_length_pt(300));
+	ak_view *t = ak_ui_new(AK_EL_TEXT);
+	set_str(t, AK_KEY_TEXT_TEXT, "Wi-Fi");
+	add(row, t);
+	ak_view *tg = ak_ui_new(AK_EL_TOGGLE);
+	set_f(tg, AK_KEY_GROW, 1);
+	add(row, tg);
+	add(col, row);
+	ak_view *wide = ak_ui_new(AK_EL_TOGGLE);
+	set_i(wide, AK_KEY_WIDTH, ak_length_pt(100));
+	set_i(wide, AK_KEY_HEIGHT, ak_length_pt(40));
+	add(col, wide);
+	ak_view *sized = ak_ui_new(AK_EL_ACTIVITY);
+	set_i(sized, AK_KEY_WIDTH, ak_length_pt(50));
+	add(col, sized);
+	return (ak_val){.p = col};
+}
+
+TEST(a_grown_toggle_is_sent_its_own_size_centered) {
+	ak_uitest *a = mount(grown_toggle_app, NULL);
+	check_frame(one(a, AK_KIND_TEXT, "Wi-Fi"), 0, 0, 40, 31);
+	// The row's 300 less the text's 40: 260 for the switch, centered.
+	check_frame_px(nth(a, AK_KIND_TOGGLE, 0), 434.0f / 3, 0, 51, 31);
+	check_frame_px(nth(a, AK_KIND_TOGGLE, 1), 74.0f / 3, 107.0f / 3, 51, 31);
+	check_frame(nth(a, AK_KIND_ACTIVITY, 0), 15, 71, 20, 20);
+	done(a);
 }
 
 // ---- Applying (TestFlushWhileApplying) ----

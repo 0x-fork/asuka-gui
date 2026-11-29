@@ -162,6 +162,7 @@ typedef struct {
 	uint8_t by_hour[24];
 	ak_span styles[50];  // (date style * 5 + time style) * 2 + (24 hours)
 	ak_span *skels;      // 2 per skeleton
+	uint32_t nskels;
 	// Relative times: by (unit * 3 + width) * 3 + part, parts the future
 	// patterns, the past ones and the named forms, joined by U+001F
 	// (i18n/compile.go).
@@ -310,6 +311,7 @@ ak_catalog *ak_i18n_catalog(ak_bytes *blob) {
 			if (!r.err && c->nskels) {
 				l->skels = ak_alloc(2 * c->nskels * sizeof(ak_span));
 				for (uint32_t k = 0; k < 2 * c->nskels && !r.err; k++) l->skels[k] = ak_read_str(&r);
+				l->nskels = c->nskels;
 			}
 			for (int k = 0; k < AK_I18N_RELATIVE_SLOTS && !r.err; k++) l->relative[k] = ak_read_str(&r);
 		}
@@ -678,11 +680,14 @@ typedef struct {
 	bool utc;
 } civil;
 
-static civil civil_of(int64_t ns) {
+// civil_at is the wall clock at ns, offset seconds east of UTC (utc:
+// UTC's own clock, which zones name UTC rather than GMT).
+static civil civil_at(int64_t ns, int32_t offset, bool utc) {
 	int64_t secs = ns / 1000000000, sub = ns % 1000000000;
 	if (sub < 0) sub += 1000000000, secs--;
 	civil c = {0};
-	c.offset = ak_zone_offset(secs, &c.utc);
+	c.offset = offset;
+	c.utc = utc;
 	secs += c.offset;
 	int64_t days = secs / 86400, rem = secs % 86400;
 	if (rem < 0) rem += 86400, days--;
@@ -703,6 +708,14 @@ static civil civil_of(int64_t ns) {
 	static const int before[] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
 	c.yday = before[c.month - 1] + c.day + (leap && c.month > 2);
 	return c;
+}
+
+// civil_of is the wall clock at ns in the device's zone.
+static civil civil_of(int64_t ns) {
+	int64_t secs = ns / 1000000000 - (ns % 1000000000 < 0);
+	bool utc = false;
+	int32_t offset = ak_zone_offset(secs, &utc);
+	return civil_at(ns, offset, utc);
 }
 
 typedef struct {
@@ -881,10 +894,9 @@ static void date_field(date_ctx *d, char c, int n) {
 
 static bool is_letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
-// format_date writes ns (since the Unix epoch, in the device's zone) by
-// pattern, a pattern of CLDR's, in language l's names and digits.
-static void format_date(sbuf *out, const cat_lang *l, ak_span pattern, int64_t ns, int first_weekday) {
-	civil t = civil_of(ns);
+// format_civil writes wall clock t by pattern, a pattern of CLDR's, in
+// language l's names and digits.
+static void format_civil(sbuf *out, const cat_lang *l, ak_span pattern, civil t, int first_weekday) {
 	sbuf b = {0};
 	date_ctx d = {&b, l, &t, first_weekday, false, false};
 	for (uint32_t i = 0; i < pattern.len; i++) {
@@ -936,6 +948,12 @@ static void format_date(sbuf *out, const cat_lang *l, ak_span pattern, int64_t n
 		}
 	}
 	ak_free(b.p);
+}
+
+// format_date writes ns (since the Unix epoch, in the device's zone) by
+// pattern, a pattern of CLDR's, in language l's names and digits.
+static void format_date(sbuf *out, const cat_lang *l, ak_span pattern, int64_t ns, int first_weekday) {
+	format_civil(out, l, pattern, civil_of(ns), first_weekday);
 }
 
 // date_pattern is language l's pattern for a date style and a time style
@@ -1542,6 +1560,31 @@ ak_str *ak_i18n_format_date(int64_t ns, int date_style, int time_style) {
 	sbuf s = {0};
 	int hc = ak_locale_hour_cycle();
 	format_date(&s, l, l->styles[(date_style * 5 + time_style) * 2 + (hc == 24)], ns, ak_locale_first_weekday());
+	return sb_str(&s);
+}
+
+ak_str *ak_i18n_format_fields(int64_t ns, int32_t offset, int fields) {
+	const cat_lang *l = shown_formats();
+	civil t = civil_at(ns, offset, false);
+	if (!l || !l->dates || !l->skels || fields < 0 || fields >= AK_I18N_FIELDS || (uint32_t)fields >= l->nskels) {
+		// No catalog's dates: ISO 8601's numbers, as format_date writes.
+		char buf[64];
+		switch (fields) {
+		case 0: snprintf(buf, sizeof buf, "%04lld", (long long)t.year); break;
+		case 1: snprintf(buf, sizeof buf, "%04lld-%02d", (long long)t.year, t.month); break;
+		case 2: snprintf(buf, sizeof buf, "%02d", t.month); break;
+		case 3: snprintf(buf, sizeof buf, "%02d-%02d", t.month, t.day); break;
+		case 5: snprintf(buf, sizeof buf, "%d", t.weekday ? t.weekday : 7); break;
+		case 6: snprintf(buf, sizeof buf, "%02d", t.hour); break;
+		case 7: snprintf(buf, sizeof buf, "%02d:%02d", t.hour, t.minute); break;
+		case 8: snprintf(buf, sizeof buf, "%02d:%02d:%02d", t.hour, t.minute, t.second); break;
+		case 9: snprintf(buf, sizeof buf, "%02d:%02d", t.minute, t.second); break;
+		default: snprintf(buf, sizeof buf, "%04lld-%02d-%02d", (long long)t.year, t.month, t.day); break;
+		}
+		return ak_str_c(buf);
+	}
+	sbuf s = {0};
+	format_civil(&s, l, l->skels[(uint32_t)fields * 2 + (ak_locale_hour_cycle() == 24)], t, ak_locale_first_weekday());
 	return sb_str(&s);
 }
 

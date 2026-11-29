@@ -10,6 +10,50 @@ import (
 	"time"
 )
 
+// A switch, a check box and a spinner are AppKit's size whatever their
+// frame (the host says so as it measures them: asuka_measure_max), so
+// stretched across a column or grown in a row each is sent its own size,
+// centered where it was given more: its frame is what's drawn.
+func TestControlsFixedSize(t *testing.T) {
+	a := Run(t, `
+		component C {
+		  Column {
+		    width: 300
+		    Toggle { title: "Stretched" }
+		    Toggle { title: "Box"; checkbox: true }
+		    Activity()
+		    Row {
+		      width: 300
+		      Text("Wi-Fi") { width: 100 }
+		      Toggle { title: "Grown"; grow: 1 }
+		    }
+		    Text("ready")
+		  }
+		}
+		app { C() }
+	`)
+	tr := a.UntilText("ready")
+	toggles, spin := tr.Kind("Toggle"), tr.Kind("Activity")
+	if len(toggles) != 3 || len(spin) != 1 {
+		t.Fatalf("%d toggles, %d spinners:\n%s", len(toggles), len(spin), tr.Raw())
+	}
+	centered := func(n *Node, left, width float64) {
+		t.Helper()
+		f := n.Frame
+		if f[2] <= 0 || f[2] >= width/2 {
+			t.Errorf("%s: frame %v: not its own size in %v", n.Class, f, width)
+		}
+		if mid := f[0] + f[2]/2; mid < left+width/2-1 || mid > left+width/2+1 {
+			t.Errorf("%s: frame %v: not centered in %v from %v", n.Class, f, width, left)
+		}
+	}
+	centered(toggles[0], 0, 300)
+	centered(toggles[1], 0, 300)
+	centered(spin[0], 0, 300)
+	// In the row: the 200 after the text's 100.
+	centered(toggles[2], 100, 200)
+}
+
 // The controls of their own files on a Mac (Chip.swift, DateRange.swift):
 // chips, disclosures and date ranges, driven as the user would.
 

@@ -417,7 +417,7 @@ component Destination {
 
 ## コントロール
 
-各コントロールは、変更する状態を `bind` で受け取り、`disabled` も受け取ります。`Picker` と `Toggle` の `title` 以外はラベルを持たないので、横に `Text` を置いてください。
+各コントロールは、変更する状態を `bind` で受け取り、`disabled` も受け取ります。どれも自分のラベルは表示しないので、設定画面の行のように横に `Text` を置いてください。`Toggle` の `title` はスクリーンリーダーが読み上げる名前で、`Picker` の `prompt` は何も選ばれていないあいだだけ表示されます。
 
 ```asuka
 import std/time
@@ -480,7 +480,7 @@ component Settings {
 }
 ```
 
-- **Toggle** はスイッチで、`bind on` で値を受け取ります。`checkbox: true` を指定するとチェックボックスになります。Android では `MaterialCheckBox`、Mac と Windows ではそれぞれのチェックボックス、Linux では `GtkCheckButton`、ブラウザーではチェックボックスです。チェックボックスのない iOS では、「リマインダー」と同じように、チェックマークで塗りつぶされる円になります。
+- **Toggle** はスイッチで、`bind on` で値を受け取ります。`checkbox: true` を指定するとチェックボックスになります。Android では `MaterialCheckBox`、Mac と Windows ではそれぞれのチェックボックス、Linux では `GtkCheckButton`、ブラウザーではチェックボックスです。チェックボックスのない iOS では、「リマインダー」と同じように、チェックマークで塗りつぶされる円になります。スイッチとチェックボックスはプラットフォームの決まった大きさです。`Row` の中で `grow` で広げたり、`Column` の中で引き伸ばしたりすると、与えられた領域の中央に置かれるので、描かれる位置がそのままフレームの位置になります（タップできる範囲も同じです）。
 - **Slider** は、`min` から `max` までの `float` を選びます（デフォルトは 0 から 1）。
 - **Segmented** は、横に並んだ少数の選択肢から一つを選ぶコントロールで、`selected` は選ばれた項目のインデックスです。UIKit のセグメンテッドコントロールや、Material のセグメントボタンを使います。Windows には該当するものがないため、Asuka が Windows Community Toolkit の `Segmented` に倣って描画します。
 - **Stepper** は、マイナスとプラスで `float` を `step`（デフォルトは 1）ずつ `min` から `max`（デフォルトは 0 から 100）の範囲で増減させますです。iOS では `UIStepper`、macOS では `NSStepper` で、それ以外では 2 つのボタンになります（Android では Material のアイコンボタン、Linux では GNOME のスピンボタンと同じように連結したボタン）。
@@ -605,7 +605,7 @@ component Advanced {
 
 ## 進行状況とアクティビティ
 
-`Progress` はプログレスバーです。`value` は 0 から 1 で、どこまで進んだかわからないときは `none` にします。スタイルの `color` が塗りの色です。`ProgressRing` は同じものを円で表したもので、リングは上から時計回りに埋まり、値の変化に合わせてアニメーションします。`none` ならプラットフォームの不確定の円形インジケーターを表示します。`Activity` はスピナーです。
+`Progress` はプログレスバーです。`value` は 0 から 1 で、どこまで進んだかわからないときは `none` にします。スタイルの `color` が塗りの色です。`ProgressRing` は同じものを円で表したもので、リングは上から時計回りに埋まり、値の変化に合わせてアニメーションします。`none` ならプラットフォームの不確定の円形インジケーターを表示します。`Activity` はスピナーで、大きさはプラットフォームが決めます。広げたり引き伸ばしたりすると、与えられた領域の中央に置かれます。
 
 ```asuka
 component Upload {
@@ -1131,7 +1131,7 @@ component Level(level: float) {
 
 ### グラフ
 
-`std/chart` はグラフを描きます。値の軸の上に棒、線、面、点を描き、ラベルにはプラットフォームのテキストを使います（ユーザーの文字サイズに合わせて拡大縮小されます）。Asuka で書かれていて、目盛りと図形は一度だけ計算され、`svg.Shape` が描くので、どのプラットフォームでも同じになります。
+`std/chart` はグラフを描きます。値の軸の上に、カテゴリーや時間の軸に沿って棒、線、面、点を描くほか、円グラフとドーナツグラフも描けます。ラベルにはプラットフォームのテキストを使います（ユーザーの文字サイズに合わせて拡大縮小されます）。Asuka で書かれていて、目盛りと図形は一度だけ計算され、`svg.Shape` が描くので、どのプラットフォームでも同じになります。
 
 ```asuka
 import std/chart
@@ -1152,6 +1152,43 @@ component Week(steps: [float], goal: [float]) {
 - 値の軸はデータに合わせ、目盛りの切りのよいところまで外側に広げます（棒と面は 0 まで）。`low` と `high` で範囲を固定できます。目盛りのラベルは目盛りを区別できる範囲で短くなります（`2.5k`）。`grid: false` で図形の後ろの線をなくせます。
 - 色の既定は、アプリのアクセントカラー、次にシステムの色です（`chart.palette`）。
 - スクリーンリーダーはグラフを一枚の画像として読みます。まず `label`、続いて各系列の値です。スタイルに高さがなければ高さは 200 です。
+
+時間とともに変わる値には、`labels` の代わりに `dates` を渡します。値ごとに一つの `time.Time` です。各値はその時刻の位置に置かれ、目盛りは d3 や Swift Charts と同じように、期間の長さに合ったカレンダーの刻みに置かれます。秒、分、時（1、3、6、12 時間ごと）、日、週（ユーザーの週の始まりの曜日から）、月（1 か月か 3 か月ごと）、年のいずれかです。各目盛りには、そこから始まる単位を、ユーザーの言語と時間制で書きます：`1 PM`、`Jan 5`（`5 janv.`、`1月5日`）、`Feb`、`2026`。日と時刻は `zone` の時計で数えます。指定しなければデバイスのタイムゾーンです。
+
+```asuka check
+import std/chart
+import std/time
+
+component Weight(kilos: [float], days: [time.Time]) {
+  chart.View([chart.Series(name: "Weight", values: kilos, smooth: true)]) {
+    dates: days
+    label: "Weight since September"
+    height: 180
+  }
+}
+```
+
+`chart.Pie` は円グラフを描きます。`innerRadius`（半径に対する割合）を指定するとドーナツグラフになります。`chart.Slice` ごとに一つの扇形を、全体に占める割合の大きさで、`startAngle`（真上からの角度）から時計回りに並べます。`padding` は扇形どうしのすき間（ポイント）で、Swift Charts の `angularInset` と同じく、中心から外側まで同じ幅になります。
+
+```asuka check
+import std/chart
+
+component Spending {
+  chart.Pie([
+    chart.Slice(name: "Rent", value: 1200),
+    chart.Slice(name: "Food", value: 450),
+    chart.Slice(name: "Travel", value: 300),
+  ]) {
+    label: "Spending this month"
+    innerRadius: 0.6
+    padding: 2
+    format: v => "${v.fixed(0)}"
+  }
+}
+```
+
+- 扇形に余裕があれば、その割合を上に表示します（`sliceLabel: .value` なら値を `format` の書き方で、`.name` なら名前を表示し、`.none` なら何も表示しません）。円グラフの下には各扇形の名前を並べた凡例が付きます（`legend: false` で消せます）。
+- 円グラフは枠の中でできるだけ大きく描かれます。スタイルに高さがなければ高さは 240 です。スクリーンリーダーは一枚の画像として読みます。まず `label`、続いて各扇形の値と割合です。
 
 ### QR コード
 

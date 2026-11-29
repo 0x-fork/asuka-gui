@@ -552,8 +552,9 @@ stays above it.
 ## Controls
 
 Each control binds the state it changes, and takes `disabled`. None of
-them has a label of its own but `Picker` and `Toggle`'s `title`: put a
-`Text` beside it.
+them shows a label of its own: put a `Text` beside it, as a settings
+row does. A `Toggle`'s `title` is what screen readers call it, and a
+`Picker`'s `prompt` shows only while nothing is chosen.
 
 ```asuka
 import std/time
@@ -619,7 +620,10 @@ component Settings {
 - **Toggle** is a switch, `bind on`. With `checkbox: true` it's a
   checkbox: Android's `MaterialCheckBox`, a Mac's and Windows' check
   box, a `GtkCheckButton`, a browser's check box, and on iOS, which has
-  none, a circle that fills with a checkmark, as Reminders' does.
+  none, a circle that fills with a checkmark, as Reminders' does. A
+  switch and a check box are the platform's size: grown in a `Row` or
+  stretched across a `Column`, one is centered in the space it's given,
+  so what's drawn is where its frame is (and what taps it).
 - **Slider** picks a `float` from `min` to `max` (by default 0 to 1).
 - **Segmented** is one of a few options side by side, `selected` the
   index: UIKit's segmented control, Material's segmented buttons.
@@ -805,7 +809,8 @@ opens it from the keyboard.
 how far is unknown. Its style's `color` is its fill. `ProgressRing` is
 the same in a circle: the ring fills clockwise from the top, animating
 as the value changes, and `none` shows the platform's indeterminate
-circular indicator. `Activity` is a spinner.
+circular indicator. `Activity` is a spinner, at the platform's size:
+grown or stretched, it's centered in the space it's given.
 
 ```asuka
 component Upload {
@@ -1603,8 +1608,8 @@ isn't read by screen readers: give the view around it a `label`.
 ### Charts
 
 `std/chart` draws charts: bars, lines, areas and points over a value
-axis, with the platform's text for their labels (scaled with the user's
-text size). It's written in Asuka: the scale and the marks are worked
+axis, along categories or a time axis, and pies and donuts, with the
+platform's text for their labels (scaled with the user's text size). It's written in Asuka: the scale and the marks are worked
 out once, drawn by `svg.Shape`, so it's the same on every platform.
 
 ```asuka
@@ -1636,6 +1641,59 @@ component Week(steps: [float], goal: [float]) {
   (`chart.palette`).
 - Screen readers read the chart as one image: its `label`, then each
   series' values. Its height is 200 when its style gives none.
+
+For values over time, give `dates`, a `time.Time` per value, instead of
+`labels`. Each value goes where its time is, and the ticks fall on the
+calendar's steps that suit the span, as d3's and Swift Charts' do:
+seconds, minutes, hours (every 1, 3, 6 or 12), days, weeks (from the
+user's first day of the week), months (every 1 or 3) or years. Each tick
+says what it starts, in the user's language and hour cycle: `1 PM`,
+`Jan 5` (`5 janv.`, `1月5日`), `Feb`, `2026`. Its days and hours are on
+`zone`'s clock, the device's unless you give another.
+
+```asuka check
+import std/chart
+import std/time
+
+component Weight(kilos: [float], days: [time.Time]) {
+  chart.View([chart.Series(name: "Weight", values: kilos, smooth: true)]) {
+    dates: days
+    label: "Weight since September"
+    height: 180
+  }
+}
+```
+
+`chart.Pie` draws a pie, or with `innerRadius` (a fraction of its
+radius) a donut: a sector per `chart.Slice`, its share of the whole,
+clockwise from `startAngle` (degrees from the top). `padding` is the gap
+between slices in points, the same width from the center out, as Swift
+Charts' `angularInset` makes it.
+
+```asuka check
+import std/chart
+
+component Spending {
+  chart.Pie([
+    chart.Slice(name: "Rent", value: 1200),
+    chart.Slice(name: "Food", value: 450),
+    chart.Slice(name: "Travel", value: 300),
+  ]) {
+    label: "Spending this month"
+    innerRadius: 0.6
+    padding: 2
+    format: v => "${v.fixed(0)}"
+  }
+}
+```
+
+- Each sector says its share on it when it has room (`sliceLabel:
+  .value` its value, as `format` writes it; `.name` its name; `.none`
+  nothing), and a legend under the pie names the slices (`legend:
+  false` leaves it out).
+- The pie is as large as a circle in its box can be; its height is 240
+  when its style gives none. Screen readers read it as one image: its
+  `label`, then each slice's value and share.
 
 ### QR codes
 

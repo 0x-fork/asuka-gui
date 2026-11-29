@@ -49,6 +49,21 @@ struct AsukaOffer {
         return CGSize(width: (s.width * k).rounded(.up) / k, height: (s.height * k).rounded(.up) / k)
     }
 
+    /// The largest view id is drawn at whatever its frame
+    /// (asuka_measure_max): a switch's, a check box's and a spinner's own
+    /// size, which AppKit keeps however large their frame (a check box at
+    /// its frame's leading edge). nil: it draws at its frame.
+    func drawnMax(_ id: UInt32) -> CGSize? {
+        guard let n = nodes[id], let v = n.view else { return nil }
+        switch n.kind {
+        case .toggle, .activity:
+            let s = v.intrinsicContentSize
+            return s.width > 0 && s.height > 0 ? s : nil
+        default:
+            return nil
+        }
+    }
+
     func measure(_ n: AsukaNode, _ v: NSView, _ c: AsukaOffer) -> CGSize {
         switch n.kind {
         case .text:

@@ -1,0 +1,141 @@
+import std/i18n
+import std/math
+import std/svg
+import std/time
+
+test "a chart's own format" {
+  let money = (v: float) => "${v.fixed(2)}"
+  let app = mount(View([Series(name: "Spend", kind: .bar, values: [0.5, 1.5])]) {
+    labels: ["Mon", "Tue"]
+    format: money
+  })
+  app.expect("$0.00", "$1.50", "Spend: Mon $0.50, Tue $1.50")
+  expect(summary("", [Series(name: "Spend", values: [1.5])], ["Tue"], format: money) == "Spend: Tue $1.50")
+}
+
+test "a time axis's step suits its span, as d3's does" {
+  // A day over 5 ticks: 4.8 hours each, nearer 6 hours than 3.
+  let day = interval(nsDay, 5)
+  expect(day.unit == .hour && day.step == 6)
+  // An hour: 15 minutes.
+  let hour = interval(nsHour, 5)
+  expect(hour.unit == .minute && hour.step == 15)
+  // A week: a day; a month: a week; a year: 3 months.
+  expect(interval(nsWeek, 5).unit == .day)
+  expect(interval(30 * nsDay, 5).unit == .week)
+  let year = interval(365 * nsDay, 5)
+  expect(year.unit == .month && year.step == 3)
+  // 26 years: every 5.
+  let years = interval(26 * nsYear, 5)
+  expect(years.unit == .year && years.step == 5)
+  // A few seconds: every second at the finest.
+  expect(interval(3 * nsSecond, 5).unit == .second && interval(3 * nsSecond, 5).step == 1)
+}
+
+test "ticks on the calendar, labeled by what they start" {
+  let lo = time.date(2026, 1, 5, zone: .utc)
+  let hours = timeTicks(lo, lo.addDate(days: 1), Interval(unit: .hour, step: 6, ns: 6 * nsHour), .utc, 1)
+  expect(hours.map(t => t.hour()) == [0, 6, 12, 18, 0])
+  // The fake host's reader keeps a 24-hour clock.
+  expect(hours.map(t => tickLabel(t)) == ["Jan 5", "06", "12", "18", "Jan 6"])
+  let months = timeTicks(time.date(2026, 1, 1, zone: .utc), time.date(2026, 12, 31, zone: .utc), Interval(unit: .month, step: 3, ns: 3 * nsMonth), .utc, 1)
+  expect(months.map(t => tickLabel(t)) == ["2026", "Apr", "Jul", "Oct"])
+  let years = timeTicks(time.date(1999, 6, 1, zone: .utc), time.date(2026, 6, 1, zone: .utc), Interval(unit: .year, step: 5, ns: 5 * nsYear), .utc, 1)
+  expect(years.map(t => t.year()) == [2000, 2005, 2010, 2015, 2020, 2025])
+  let minutes = timeTicks(time.date(2026, 1, 5, hour: 13, minute: 2, zone: .utc), time.date(2026, 1, 5, hour: 14, minute: 1, zone: .utc), Interval(unit: .minute, step: 15, ns: 15 * nsMinute), .utc, 1)
+  expect(minutes.map(t => tickLabel(t)) == ["13:15", "13:30", "13:45", "14"])
+  let seconds = timeTicks(time.date(2026, 1, 5, hour: 13, minute: 2, second: 50, zone: .utc), time.date(2026, 1, 5, hour: 13, minute: 3, second: 20, zone: .utc), Interval(unit: .second, step: 15, ns: 15 * nsSecond), .utc, 1)
+  expect(seconds.map(t => tickLabel(t)) == ["13:03", "03:15"])
+}
+
+test "a week starts on the reader's first day" {
+  // Wednesday January 7 to Wednesday January 28, 2026.
+  let lo = time.date(2026, 1, 7, zone: .utc)
+  let hi = time.date(2026, 1, 28, zone: .utc)
+  let iv = Interval(unit: .week, step: 1, ns: nsWeek)
+  expect(timeTicks(lo, hi, iv, .utc, 1).map(t => t.day()) == [11, 18, 25])
+  expect(timeTicks(lo, hi, iv, .utc, 2).map(t => t.day()) == [12, 19, 26])
+}
+
+test "days and hours on the axis's zone's clock" {
+  let tokyo = try time.zone("Asia/Tokyo")
+  let lo = time.date(2026, 1, 5, zone: .utc)
+  let days = timeTicks(lo, lo.addDate(days: 3), Interval(unit: .day, step: 1, ns: nsDay), tokyo, 1)
+  // Tokyo's midnights are 15:00 UTC the day before.
+  expect(days.map(t => t.utc().hour()) == [15, 15, 15])
+  expect(days.map(t => tickLabel(t)) == ["Jan 6", "Jan 7", "Jan 8"])
+  // New York's clocks go from 2:00 to 3:00 on March 8, 2026: every 3
+  // hours is still 0, 3, 6 and 9 on its clock.
+  let ny = try time.zone("America/New_York")
+  let from = time.date(2026, 3, 8, zone: ny)
+  let hours = timeTicks(from, from.add(9h), Interval(unit: .hour, step: 3, ns: 3 * nsHour), ny, 1)
+  expect(hours.map(t => t.hour()) == [0, 3, 6, 9])
+  expect(hours[2].sub(hours[1]) == 3h)
+  expect(hours[1].sub(hours[0]) == 2h)
+}
+
+test "a time axis places values by their time" {
+  let d0 = time.date(2026, 1, 1, zone: .utc)
+  let dates = [d0, d0.addDate(days: 1), d0.addDate(days: 3)]
+  let lines = timeAxis(dates, .utc, false, 3, 1)
+  expect(lines.across.xs == [0.0, 1.0 / 3, 1.0])
+  expect(lines.labels == ["Jan 1", "Jan 2", "Jan 3", "Jan 4"])
+  // More ticks: every 12 hours; a year's first day is still a day.
+  expect(timeAxis(dates, .utc, false, 5, 1).labels == ["Jan 1", "12", "Jan 2", "12", "Jan 3", "12", "Jan 4"])
+  expect(lines.spoken == ["Jan 1, 2026", "Jan 2, 2026", "Jan 4, 2026"])
+  // Bars: half the shortest gap more each side, a band of that gap.
+  let bars = timeAxis(dates, .utc, true, 5, 1)
+  expect(bars.across.xs == [0.125, 0.375, 0.875])
+  expect(bars.across.band == 0.25)
+  let app = mount(View([Series(name: "Steps", values: [1, 3, 2])]) {
+    dates: dates
+    zone: .utc
+    label: "Steps"
+  })
+  app.expect("Jan 2", "Steps. Steps: Jan 1, 2026 1, Jan 2, 2026 3, Jan 4, 2026 2")
+}
+
+test "pie slices share a turn from the start angle" {
+  let secs = sectors([Slice(value: 1), Slice(value: 3), Slice(value: -2)], math.pi / 2, 0, 100)
+  expect(secs[0].a0 == math.pi / 2)
+  expect(abs(secs[0].a1 - math.pi) < 0.0000001)
+  expect(abs(secs[1].a1 - 2.5 * math.pi) < 0.0000001)
+  expect(secs[2].a1 == secs[2].a0)
+  // A slice too thin for the gap is left out; a whole one is a disc.
+  expect(sectorPath(Sector(a0: 0, a1: 0.01, r0: 0, r1: 100), 4) == none)
+  expect(sectorPath(Sector(a0: 0, a1: 1, r0: 0, r1: 100), 4) != none)
+  expect(sectorPath(Sector(a0: 0, a1: 1, r0: 60, r1: 100), 4) != none)
+  let whole = pieMarks([Slice(value: 5)], sectors([Slice(value: 5)], 0, 50, 100), 2)
+  expect(whole.count() == 1 && whole[0].width == 50)
+}
+
+test "a sector's outline: arcs on its radii, the gap the same width" {
+  let p = sectorPath(Sector(a0: 0, a1: math.pi / 2, r0: 50, r1: 100), 0) ?? svg.Path()
+  // Moves to the top, arcs a quarter turn to the right, lines in to the
+  // hole, arcs back, closes: 5 + 13 + 5 + 13 + 1 numbers.
+  expect(p.data.count() == 37)
+  let d = p.data
+  // It starts at the top of the outer circle: (0, -100) from the center.
+  expect(d[0] == 1 && d[1] == 0.5 && abs(d[2]) < 0.0000001 && d[3] == 0.5 && d[4] == -100)
+  // The cubic ends at the right: (100, 0).
+  expect(abs(d[15] - 100) < 0.0000001 && abs(d[17]) < 0.0000001)
+  // With a 10-point gap, the outer arc starts 5 points right of the top.
+  let g = sectorPath(Sector(a0: 0, a1: math.pi / 2, r0: 50, r1: 100), 10) ?? svg.Path()
+  expect(abs(g.data[2] - 5) < 0.0000001)
+}
+
+test "a pie's legend, labels and summary" {
+  let money = (v: float) => "${v.fixed(0)}"
+  let app = mount(Pie([Slice(name: "Rent", value: 1200), Slice(name: "Food", value: 600), Slice(name: "Fun", value: 200)]) {
+    label: "Spending"
+    innerRadius: 0.6
+    format: money
+  })
+  app.expect("Rent", "Food", "Fun", "Spending. Rent $1200 (60%), Food $600 (30%), Fun $200 (10%)")
+  expect(i18n.formatPercent(0.6) == "60%")
+  let labels = sectorLabels([Slice(value: 3), Slice(value: 1)], sectors([Slice(value: 3), Slice(value: 1)], 0, 60, 100), .percent, none)
+  expect(labels.map(l => l.text) == ["75%", "25%"])
+  expect(sectorLabels([Slice(value: 1)], sectors([Slice(value: 1)], 0, 0, 100), .none, none).isEmpty())
+  // No room on a sliver.
+  expect(sectorLabels([Slice(value: 99), Slice(value: 1)], sectors([Slice(value: 99), Slice(value: 1)], 0, 0, 100), .percent, none).count() == 1)
+}

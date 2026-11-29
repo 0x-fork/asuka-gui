@@ -222,6 +222,10 @@ JNIEXPORT void JNICALL Java_dev_asuka_AsukaNative_listUnbind(JNIEnv *e, jclass c
 
 JNIEXPORT void JNICALL Java_dev_asuka_AsukaNative_runPosted(JNIEnv *e, jclass cls) { asuka_run_posted(); }
 
+JNIEXPORT void JNICALL Java_dev_asuka_AsukaNative_measureMax(JNIEnv *e, jclass cls, jfloat w, jfloat h) {
+	asuka_measure_max(w, h);
+}
+
 JNIEXPORT void JNICALL Java_dev_asuka_AsukaNative_setenv(JNIEnv *e, jclass cls, jstring key, jstring value) {
 	const char *k = (*e)->GetStringUTFChars(e, key, NULL);
 	const char *v = (*e)->GetStringUTFChars(e, value, NULL);

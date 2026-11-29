@@ -103,6 +103,39 @@ pub fn formatPercent(ratio: float, fractionDigits: int = 0) -> string = format_n
 /// user's hour cycle. No style at all is a medium date.
 pub fn formatDate(t: time.Time, date: DateStyle = .medium, time: DateStyle = .none) -> string = format_date(t.instant, date, time)
 
+/// The fields formatFields writes of a time, as CLDR's skeletons name
+/// them: each in the language's order and words, and the hours in the
+/// user's hour cycle.
+pub enum DateFields {
+  /// The year: 2026; 2026年.
+  year
+  /// The month and its year: Jan 2026; 2026年1月.
+  yearMonth
+  /// The month, abbreviated: Jan; janv.; 1月.
+  month
+  /// The day and its month: Jan 5; 5 janv.; 1月5日.
+  monthDay
+  /// The date: Jan 5, 2026; 5 janv. 2026; 2026年1月5日.
+  yearMonthDay
+  /// The weekday, abbreviated: Mon; lun.; 月.
+  weekday
+  /// The hour: 1 PM; 13 Uhr; 13時.
+  hour
+  /// The hour and the minute: 1:07 PM; 13:07.
+  hourMinute
+  /// The hour, the minute and the second: 1:07:09 PM; 13:07:09.
+  hourMinuteSecond
+  /// The minute and the second: 07:09.
+  minuteSecond
+}
+
+/// Some of a time's fields, in the language's way (a chart's axis, a
+/// calendar's header), on t's own clock: its zone's, not the device's.
+///
+///   i18n.formatFields(t, .monthDay)            // Jan 5; 5 janv.; 1月5日
+///   i18n.formatFields(t.inZone(tokyo), .hour)  // 10 PM, in Tokyo
+pub fn formatFields(t: time.Time, fields: DateFields) -> string = format_fields(t.instant, t.offset, fields)
+
 /// How long formatRelative's words are, CLDR's widths of relative
 /// times: long (3 hours ago), short (3 hr. ago), narrow (3h ago).
 pub enum RelativeStyle { long, short, narrow }
@@ -128,4 +161,5 @@ native fn format_number(n: float, flags: int, minFrac: int, maxFrac: int) -> str
 native fn format_decimal(amount: string, flags: int, minFrac: int, maxFrac: int, currency: string) -> string
 native fn format_int(n: int, flags: int) -> string
 native fn format_date(t: int, date: DateStyle, time: DateStyle) -> string
+native fn format_fields(t: int, offset: int, fields: DateFields) -> string
 native fn format_relative(t: int, now: int, style: RelativeStyle, numeric: bool) -> string

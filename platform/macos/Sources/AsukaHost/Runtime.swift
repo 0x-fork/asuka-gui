@@ -141,9 +141,13 @@ import AsukaOps
             },
             measure: { id, w, h, aw, ah, ow, oh in
                 MainActor.assumeIsolated {
-                    let s = AsukaRuntime.shared.measure(id, w, h, aw, ah)
+                    let rt = AsukaRuntime.shared
+                    let s = rt.measure(id, w, h, aw, ah)
                     ow?.pointee = s.width.isNaN ? 0 : Float(s.width)
                     oh?.pointee = s.height.isNaN ? 0 : Float(s.height)
+                    // Drawn no larger than this, whatever its frame: the
+                    // core makes its frame what's drawn.
+                    if let m = rt.drawnMax(id) { asuka_measure_max(Float(m.width), Float(m.height)) }
                 }
             },
             post: {

@@ -1,5 +1,6 @@
 import std/math
 import std/chart
+import std/time
 import std/lottie
 
 component Symbols {
@@ -429,5 +430,38 @@ component Charts {
       label: "Heart rate this week"
       height: 180
     }
+    // A time axis: a value a day over three months, ticks at the
+    // calendar's steps, labeled in the user's language.
+    chart.View([chart.Series(name: "Weight", kind: .line, smooth: true, values: weights())]) {
+      dates: weightDates()
+      label: "Weight since September"
+      height: 180
+    }
+    chart.Pie([
+      chart.Slice(name: "Rent", value: 1200),
+      chart.Slice(name: "Food", value: 450),
+      chart.Slice(name: "Travel", value: 300),
+      chart.Slice(name: "Fun", value: 150),
+    ]) {
+      label: "Spending this month"
+      innerRadius: 0.6
+      padding: 3
+      height: 220
+    }
   }
+}
+
+/// A day each for 90 days, from September 1.
+fn weightDates() -> [time.Time] {
+  let start = time.date(2026, 9, 1)
+  var out: [time.Time] = []
+  for i in 0..90 { out.push(start.addDate(days: i)) }
+  return out
+}
+
+/// A weight a day, drifting down.
+fn weights() -> [float] {
+  var out: [float] = []
+  for i in 0..90 { out.push(72 - float(i) * 0.03 + math.sin(float(i) / 4) * 0.6) }
+  return out
 }

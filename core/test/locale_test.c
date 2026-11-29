@@ -384,6 +384,58 @@ TEST(relative_cases) {
 	unload();
 }
 
+// Every case of fields_cases.txt (what package i18n's DateFormatter
+// writes of a skeleton of FieldSkeletons, on a clock offset from UTC),
+// written by the core in the language shown, with the catalog's data for
+// it: std/i18n's formatFields.
+TEST(fields_cases) {
+	load();
+	ak_uitest *a = mount_reading("en", empty_app);
+	char *text = read_file("core/test/testdata/fields_cases.txt", NULL);
+	REQUIRE(text);
+	ak_fake *fake = ak_uitest_host(a);
+	ak_environment env = fake->env;
+	int cases = 0, failures = 0;
+	char *save = NULL;
+	for (char *line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+		if (line[0] == '#') continue;
+		char *f[6] = {0};
+		int nf = 0;
+		for (char *p = line; p && nf < 6; nf++) {
+			f[nf] = p;
+			char *tab = strchr(p, '\t');
+			if (tab) *tab = 0;
+			p = tab ? tab + 1 : NULL;
+		}
+		if (nf < 6) {
+			T_FAIL("a short line");
+			continue;
+		}
+		// The reader's hour cycle: their regional formats'.
+		env.hour_cycle = atoi(f[1]);
+		ak_fake_set_environment(fake, &env);
+		ak_str *loc = ak_str_c(f[0]);
+		ak_ui_set_locale(loc);
+		ak_str *got = ak_i18n_format_fields(strtoll(f[2], NULL, 10), (int32_t)atoi(f[3]), atoi(f[4]));
+		if (strcmp(got->data, f[5]) != 0 && failures++ < 25) T_FAIL("%s (%s hours) %s at %s, fields %s: %s, want %s", f[0], f[1], f[2], f[3], f[4], got->data, f[5]);
+		ak_release(got);
+		ak_release(loc);
+		cases++;
+	}
+	CHECK(cases > 500);
+	free(text);
+	done(a);
+	unload();
+	// Without a catalog: ISO 8601's numbers, on the clock given.
+	ak_locale_reset();
+	ak_i18n_reset();
+	int64_t t = 1767618429000000000;  // 2026-01-05 13:07:09 UTC
+	check_str(ak_i18n_format_fields(t, 0, 3), "01-05");
+	check_str(ak_i18n_format_fields(t, 12 * 3600, 7), "01:07");
+	check_str(ak_i18n_format_fields(t, -14 * 3600, 4), "2026-01-04");
+	check_str(ak_i18n_format_fields(t, 0, 99), "2026-01-05");
+}
+
 // The unit of a relative time, on the device's calendar.
 TEST(relative_units) {
 	ak_zone_set_utc(true);

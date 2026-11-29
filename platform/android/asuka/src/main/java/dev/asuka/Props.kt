@@ -824,13 +824,41 @@ fun AsukaRuntime.measureNode(n: AsukaNode, w: Float, h: Float, aw: Float, ah: Fl
     if (v is Slider && w.isNaN()) {
         ws = View.MeasureSpec.makeMeasureSpec(Math.round((if (aw.isFinite()) maxOf(aw, 0f) else 200f) * d), View.MeasureSpec.EXACTLY)
     }
-    v.measure(ws, grow(spec(h, ah, -1), py))
+    // A text is as tall as its lines at its width, whatever height is
+    // left for it (as UIKit's label measures, and CSS's text): a label in
+    // a row of no height (a chart axis's) overflows it, centered, rather
+    // than being cut to nothing.
+    val plainText = v is TextView && v !is EditText && v !is android.widget.CompoundButton && v !is MaterialButton && v !is AsukaChip
+    val hs = if (plainText && h.isNaN()) View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED) else grow(spec(h, ah, -1), py)
+    v.measure(ws, hs)
     var mw = maxOf(v.measuredWidth - px, 0) / d
     var mh = maxOf(v.measuredHeight - py, 0) / d
     if (v is EditText && aw == Float.NEGATIVE_INFINITY && w.isNaN()) mw = 80f
     if (!w.isNaN()) mw = w
     if (!h.isNaN()) mh = h
     return mw to mh
+}
+
+/**
+ * The largest n's view is drawn at whatever its frame, in dp, given what
+ * it measured (the core's asuka_measure_max): a switch's, a checkbox's
+ * and a spinner's own size, which Material keeps however large their
+ * frame (a switch's track at its frame's end, a checkbox's box at its
+ * start), and a ring's square. null: it draws at its frame, so a grown
+ * or stretched one fills it.
+ */
+fun AsukaRuntime.drawnMax(n: AsukaNode, mw: Float, mh: Float): Pair<Float, Float>? = drawnMax(n.kind, n.view, density, mw, mh)
+
+/** drawnMax of a view of kind (an AsukaKind), at density px a dp. */
+fun drawnMax(kind: Int, v: View, density: Float, mw: Float, mh: Float): Pair<Float, Float>? = when {
+    v is AsukaProgressRing -> minOf(mw, mh).let { it to it }
+    kind == AsukaKind.TOGGLE && v is android.widget.CompoundButton ||
+        kind == AsukaKind.ACTIVITY && v is com.google.android.material.progressindicator.CircularProgressIndicator -> {
+        val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        v.measure(free, free)
+        (v.measuredWidth / density) to (v.measuredHeight / density)
+    }
+    else -> null
 }
 
 /** A screen reader's actions on the view (TalkBack's actions menu): u32 count, then each name. */

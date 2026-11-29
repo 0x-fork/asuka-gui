@@ -417,7 +417,7 @@ component Destination {
 
 ## 控件
 
-每个控件都用 `bind` 绑定它要修改的状态，也都接受 `disabled`。除了 `Picker` 和 `Toggle` 的 `title`，它们都不带标签：需要的话，在旁边放一个 `Text`。
+每个控件都用 `bind` 绑定它要修改的状态，也都接受 `disabled`。它们都不显示自己的标签：像设置里的一行那样，在旁边放一个 `Text`。`Toggle` 的 `title` 是屏幕阅读器读出的名称，`Picker` 的 `prompt` 只在还没有选择时显示。
 
 ```asuka
 import std/time
@@ -480,7 +480,7 @@ component Settings {
 }
 ```
 
-- **Toggle** 是开关，`bind on`。设置 `checkbox: true` 后它会变成复选框：Android 上是 `MaterialCheckBox`，Mac 和 Windows 上是各自的复选框，Linux 上是 `GtkCheckButton`，浏览器中是复选框；iOS 没有复选框，于是用一个选中后填上对勾的圆圈，和提醒事项里的一样。
+- **Toggle** 是开关，`bind on`。设置 `checkbox: true` 后它会变成复选框：Android 上是 `MaterialCheckBox`，Mac 和 Windows 上是各自的复选框，Linux 上是 `GtkCheckButton`，浏览器中是复选框；iOS 没有复选框，于是用一个选中后填上对勾的圆圈，和提醒事项里的一样。开关和复选框都是平台规定的尺寸：在 `Row` 里被 `grow` 撑大，或在 `Column` 里被拉伸时，它会居中放在分到的空间里，所以画出来的位置就是它的 frame 所在的位置（点按的范围也一样）。
 - **Slider** 在 `min` 到 `max` 之间取一个 `float`（默认是 0 到 1）。
 - **Segmented** 把几个选项并排摆出来，从中选一个，`selected` 是选中项的索引。它对应 UIKit 的分段控件和 Material 的分段按钮。Windows 没有这种控件，由 Asuka 自行绘制一个，仿照 Windows Community Toolkit 的 `Segmented`。
 - **Stepper** 用减号和加号按 `step`（默认为 1）增减一个 `float`，范围从 `min` 到 `max`（默认是 0 到 100）。它在 iOS 上是 `UIStepper`，在 macOS 上是 `NSStepper`；在其他平台上则是两个按钮（Android 上是 Material 图标按钮，Linux 上是相连的按钮，和 GNOME 的微调按钮外观一致）。
@@ -605,7 +605,7 @@ component Advanced {
 
 ## 进度与加载
 
-`Progress` 是进度条：它的 `value` 从 0 到 1；不知道进度时为 `none`。样式中的 `color` 是它的填充色。`ProgressRing` 是圆形的进度条：圆环从顶部开始顺时针填充，值变化时带有动画；为 `none` 时显示平台自己的不确定进度圆环。`Activity` 是一个加载指示器（spinner）。
+`Progress` 是进度条：它的 `value` 从 0 到 1；不知道进度时为 `none`。样式中的 `color` 是它的填充色。`ProgressRing` 是圆形的进度条：圆环从顶部开始顺时针填充，值变化时带有动画；为 `none` 时显示平台自己的不确定进度圆环。`Activity` 是一个加载指示器（spinner），尺寸由平台决定：被撑大或拉伸时，它会居中放在分到的空间里。
 
 ```asuka
 component Upload {
@@ -1131,7 +1131,7 @@ component Level(level: float) {
 
 ### 图表
 
-`std/chart` 绘制图表：在数值轴上画柱、线、面积和点，标签用平台的文字（随用户的文字大小缩放）。它是用 Asuka 写的：刻度和图形只计算一次，由 `svg.Shape` 绘制，所以在每个平台上都一样。
+`std/chart` 绘制图表：在数值轴上画柱、线、面积和点，横轴可以是分类，也可以是时间轴；它还能画饼图和环形图。标签用平台的文字（随用户的文字大小缩放）。它是用 Asuka 写的：刻度和图形只计算一次，由 `svg.Shape` 绘制，所以在每个平台上都一样。
 
 ```asuka
 import std/chart
@@ -1152,6 +1152,43 @@ component Week(steps: [float], goal: [float]) {
 - 数值轴会根据数据自动调整，并向外取整到整刻度（柱状和面积图会一直延伸到零），除非用 `low` 和 `high` 指定范围；刻度标签会尽量简短（`2.5k`）。`grid: false` 会去掉图形后面的网格线。
 - 颜色默认依次是应用的强调色和系统颜色（`chart.palette`）。
 - 屏幕阅读器把整张图表当作一张图片来读：先读 `label`，再读每个系列的值。样式里没有高度时，它的高度是 200。
+
+要画随时间变化的数据，就不用 `labels`，改为给出 `dates`：每个值对应一个 `time.Time`。每个值按它的时间摆放，刻度落在适合这段时间跨度的日历步长上，和 d3、Swift Charts 的做法一样：秒、分钟、小时（每 1、3、6 或 12 小时）、天、周（从用户一周的第一天算起）、月（每 1 或 3 个月）或年。每个刻度标出它开始的那个单位，用用户的语言和小时制书写：`1 PM`、`Jan 5`（`5 janv.`、`1月5日`）、`Feb`、`2026`。日期和小时按 `zone` 的时钟计算，默认是设备的时区。
+
+```asuka check
+import std/chart
+import std/time
+
+component Weight(kilos: [float], days: [time.Time]) {
+  chart.View([chart.Series(name: "Weight", values: kilos, smooth: true)]) {
+    dates: days
+    label: "Weight since September"
+    height: 180
+  }
+}
+```
+
+`chart.Pie` 画饼图；设置 `innerRadius`（占半径的比例）就成了环形图。每个 `chart.Slice` 画成一个扇区，大小是它在总量中所占的份额，从 `startAngle`（从正上方起算的角度）开始顺时针排列。`padding` 是扇区之间的间隙，单位是点，从圆心到外沿宽度一致，和 Swift Charts 的 `angularInset` 一样。
+
+```asuka check
+import std/chart
+
+component Spending {
+  chart.Pie([
+    chart.Slice(name: "Rent", value: 1200),
+    chart.Slice(name: "Food", value: 450),
+    chart.Slice(name: "Travel", value: 300),
+  ]) {
+    label: "Spending this month"
+    innerRadius: 0.6
+    padding: 2
+    format: v => "${v.fixed(0)}"
+  }
+}
+```
+
+- 扇区放得下时，会在上面标出自己的占比（`sliceLabel: .value` 显示值，按 `format` 书写；`.name` 显示名称；`.none` 什么都不显示）。饼图下方有图例，列出各扇区的名称（`legend: false` 可以去掉）。
+- 饼图在自己的框里尽可能画大；样式里没有高度时，它的高度是 240。屏幕阅读器把它当作一张图片来读：先读 `label`，再读每个扇区的值和占比。
 
 ### 二维码
 

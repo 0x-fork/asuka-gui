@@ -716,7 +716,11 @@ class AsukaRuntime private constructor(val app: Application) : AsukaOpHandler {
 
     @Keep
     fun measure(id: Int, w: Float, h: Float, aw: Float, ah: Float): Long {
-        val (mw, mh) = measureNode(nodes[id] ?: return 0, w, h, aw, ah)
+        val n = nodes[id] ?: return 0
+        val (mw, mh) = measureNode(n, w, h, aw, ah)
+        // Drawn no larger than this, whatever its frame: the core makes
+        // its frame what's drawn.
+        drawnMax(n, mw, mh)?.let { (xw, xh) -> AsukaNative.measureMax(xw, xh) }
         return (java.lang.Float.floatToRawIntBits(mw).toLong() shl 32) or
             (java.lang.Float.floatToRawIntBits(mh).toLong() and 0xffffffffL)
     }

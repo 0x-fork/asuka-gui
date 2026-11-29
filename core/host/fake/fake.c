@@ -1048,7 +1048,11 @@ void ak_fake_measure(ak_fake *f, ak_id id, float width, float height, float avai
 			h = (float)(16 + 20 * lines);
 		}
 		break;
-	case AK_KIND_TOGGLE: w = 51, h = 31; break;
+	case AK_KIND_TOGGLE:
+		// UISwitch's size, which it keeps whatever its frame.
+		w = 51, h = 31;
+		asuka_measure_max(w, h);
+		break;
 	case AK_KIND_PAGE_CONTROL:
 		w = (float)ak_fake_int(v, AK_PROP_PAGE_CONTROL_COUNT) * 16 + 16;
 		h = 26;
@@ -1057,7 +1061,11 @@ void ak_fake_measure(ak_fake *f, ak_id id, float width, float height, float avai
 		w = fin(avail_w) ? avail_w : 200;
 		h = 30;
 		break;
-	case AK_KIND_ACTIVITY: w = h = 20; break;
+	case AK_KIND_ACTIVITY:
+		// UIActivityIndicatorView's, likewise.
+		w = h = 20;
+		asuka_measure_max(w, h);
+		break;
 	case AK_KIND_SYMBOL: w = h = 22; break;
 	case AK_KIND_WHEEL: w = 320, h = 216; break;  // UIPickerView's
 	case AK_KIND_PICKER: {
@@ -1095,8 +1103,10 @@ void ak_fake_measure(ak_fake *f, ak_id id, float width, float height, float avai
 	case AK_KIND_PROGRESS_RING:
 		// Square: a style that sizes one side sizes the other.
 		w = h = 20;
-		if (width == width) h = width;
-		else if (height == height) w = height;
+		if (width == width) w = h = width;
+		else if (height == height) w = h = height;
+		// Drawn at that square, centered in a frame larger than it.
+		asuka_measure_max(w, h);
 		break;
 	case AK_KIND_RICH_TEXT: rich_size(v, width, avail_w, &w, &h); break;
 	case AK_KIND_CHIP: {

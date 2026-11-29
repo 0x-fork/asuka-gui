@@ -13,6 +13,8 @@ object AsukaNative {
     @JvmStatic external fun listBind(list: Int, index: Long, cell: Int)
     @JvmStatic external fun listUnbind(list: Int, cell: Int)
     @JvmStatic external fun runPosted()
+    /** From inside measure: the view measured is never drawn larger than this, in dp (asuka_measure_max). */
+    @JvmStatic external fun measureMax(width: Float, height: Float)
     @JvmStatic external fun setenv(key: String, value: String)
     @JvmStatic external fun crashStart(info: String): String
     @JvmStatic external fun crashNotify()

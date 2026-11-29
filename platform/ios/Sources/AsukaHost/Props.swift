@@ -680,6 +680,31 @@ func uiWeight(_ v: Int32) -> UIFont.Weight? {
 
     // MARK: Measuring
 
+    /// The largest view id is drawn at whatever its frame, given what it
+    /// measured (asuka_measure_max): a switch's, a checkbox's and a
+    /// spinner's own size, which UIKit keeps however large their frame (a
+    /// switch at its frame's top left), and a ring's square. nil: it draws
+    /// at its frame, so a grown or stretched one fills it.
+    func drawnMax(_ id: UInt32, _ measured: CGSize) -> CGSize? {
+        guard let n = nodes[id] else { return nil }
+        switch n.view {
+        #if os(iOS)
+        case let s as UISwitch: return s.intrinsicContentSize
+        #endif
+        case let a as UIActivityIndicatorView: return a.intrinsicContentSize
+        case let c as AsukaCheckbox:
+            let big = CGFloat.greatestFiniteMagnitude
+            return c.sizeThatFits(CGSize(width: big, height: big))
+        case let r as AsukaProgressRing:
+            // The spinner at its own size; the ring at the square it
+            // measured, centered in its frame.
+            if r.indeterminate { return r.sizeThatFits(.zero) }
+            let side = min(measured.width, measured.height)
+            return CGSize(width: side, height: side)
+        default: return nil
+        }
+    }
+
     func measure(_ id: UInt32, _ w: Float, _ h: Float, _ aw: Float, _ ah: Float) -> CGSize {
         guard let n = nodes[id] else { return .zero }
         let big = CGFloat.greatestFiniteMagnitude

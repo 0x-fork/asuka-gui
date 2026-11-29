@@ -9,6 +9,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -181,6 +182,30 @@ var symbols = map[string]string{
 	"person.fill.xmark":     "person_off",
 	"arrow.up.arrow.down":   "swap_vert",
 	"number":                "tag",
+	// Settings, devices, sync and creative tools (examples/gallery,
+	// docs, sdk/document, sdk/car, the tray and services examples).
+	"gear":                   "settings",
+	"gearshape.2":            "manufacturing",
+	"bell.slash":             "notifications_off",
+	"clock.arrow.circlepath": "history",
+	"curlybraces":            "data_object",
+	"icloud.and.arrow.up":    "cloud_upload",
+	"iphone":                 "smartphone",
+	"moon.zzz":               "bedtime",
+	"timer":                  "timer",
+	"music.note.list":        "queue_music",
+	"paintpalette":           "palette",
+	"power":                  "power_settings_new",
+	"wand.and.stars":         "auto_fix_high",
+	// Workouts (examples/workouts).
+	"figure.run":           "directions_run",
+	"figure.walk":          "directions_walk",
+	"figure.hiking":        "hiking",
+	"figure.outdoor.cycle": "directions_bike",
+	"figure.pool.swim":     "pool",
+	"figure.rower":         "rowing",
+	"figure.yoga":          "self_improvement",
+	"figure.dance":         "sports_gymnastics",
 }
 
 // fills are the SF Symbols with a ".fill" variant here.
@@ -201,6 +226,8 @@ var fills = map[string]bool{
 	"pin": true, "ellipsis.circle": true, "arrow.forward.circle": true, "arrow.backward.circle": true,
 	"arrowshape.turn.up.forward": true, "arrowshape.turn.up.backward": true,
 	"clock": true, "questionmark.bubble": true, "briefcase": true, "newspaper": true,
+	"bell.slash": true, "gearshape.2": true, "icloud.and.arrow.up": true, "moon.zzz": true,
+	"paintpalette": true,
 }
 
 // labels name the symbols for TalkBack where the Material symbol's name
@@ -231,6 +258,11 @@ var labels = map[string]string{
 	"questionmark.bubble": "Questions", "briefcase": "Jobs", "bookmark.slash": "Remove bookmark", "newspaper": "News",
 	"safari": "Open in browser", "wifi.exclamationmark": "No connection", "person.fill.checkmark": "Approved",
 	"person.fill.xmark": "Changes requested", "arrow.up.arrow.down": "Sort", "number": "Number",
+	"sparkles": "Sparkles", "gear": "Settings", "gearshape.2": "Settings", "curlybraces": "Code",
+	"icloud.and.arrow.up": "Upload", "iphone": "Phone", "moon.zzz": "Sleep", "music.note.list": "Playlist",
+	"power": "Power", "wand.and.stars": "Enhance", "figure.run": "Run", "figure.walk": "Walk",
+	"figure.hiking": "Hike", "figure.outdoor.cycle": "Cycle", "figure.pool.swim": "Swim",
+	"figure.rower": "Row", "figure.yoga": "Yoga", "figure.dance": "Dance",
 }
 
 // label is the TalkBack label of an SF Symbol name.
@@ -242,14 +274,45 @@ func label(sf, material string) string {
 	return strings.ToUpper(w[:1]) + w[1:]
 }
 
-var pathRe = regexp.MustCompile(`<path d="([^"]+)"`)
+var (
+	pathRe    = regexp.MustCompile(`<path d="([^"]+)"`)
+	viewBoxRe = regexp.MustCompile(`viewBox="([^"]+)"`)
+)
 
+// box is the viewBox every symbol's path is drawn in: Material's 960 units,
+// y from -960 to 0. The drawables, the web host's paths and the Linux
+// host's SVGs all assume it.
+const box = "0 -960 960 960"
+
+// fetch reads a Material symbol's path data, in box. The repository's
+// copy comes first; a few of its files are still the old icons' 24-unit
+// drawings without a viewBox (auto_awesome, auto_fix_high), which draw as
+// a speck outside the drawable, so a file that isn't in box is read from
+// Google Fonts' release of Material Symbols instead.
 func fetch(name string, fill bool) (string, error) {
 	file := name + "_24px.svg"
+	variant := "default"
 	if fill {
 		file = name + "_fill1_24px.svg"
+		variant = "fill1"
 	}
-	url := "https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/" + name + "/materialsymbolsoutlined/" + file
+	urls := []string{
+		"https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/" + name + "/materialsymbolsoutlined/" + file,
+		"https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/" + name + "/" + variant + "/24px.svg",
+	}
+	var errs []string
+	for _, url := range urls {
+		d, err := fetchSVG(url)
+		if err == nil {
+			return d, nil
+		}
+		errs = append(errs, err.Error())
+	}
+	return "", errors.New(strings.Join(errs, "; "))
+}
+
+// fetchSVG reads an SVG's path data, which must be in box.
+func fetchSVG(url string) (string, error) {
 	resp, err := http.Get(url)
 	if err != nil {
 		return "", err
@@ -261,6 +324,9 @@ func fetch(name string, fill bool) (string, error) {
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return "", err
+	}
+	if m := viewBoxRe.FindSubmatch(b); m == nil || string(m[1]) != box {
+		return "", fmt.Errorf("%s: not in Material's 960-unit box", url)
 	}
 	var paths []string
 	for _, m := range pathRe.FindAllStringSubmatch(string(b), -1) {

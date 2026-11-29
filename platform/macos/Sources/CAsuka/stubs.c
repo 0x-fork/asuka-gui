@@ -30,6 +30,7 @@ WEAK int64_t asuka_list_count(uint32_t list) { (void)list; return 0; }
 WEAK void asuka_list_bind(uint32_t list, int64_t index, uint32_t cell) { (void)list; (void)index; (void)cell; }
 WEAK void asuka_list_unbind(uint32_t list, uint32_t cell) { (void)list; (void)cell; }
 WEAK void asuka_run_posted(void) {}
+WEAK void asuka_measure_max(float maxWidth, float maxHeight) { (void)maxWidth, (void)maxHeight; }
 WEAK int asuka_quit_request(int ending) { (void)ending; return 0; }
 WEAK void asuka_setenv(const char *key, const char *value) { (void)key; (void)value; }
 WEAK void asuka_set_app_dir(const char *path) { (void)path; }

@@ -143,6 +143,15 @@ ak_str *ak_i18n_format_number(double v, int flags, int min_frac, int max_frac);
 ak_str *ak_i18n_format_decimal(const ak_str *digits, int flags, int min_frac, int max_frac, const ak_str *currency);
 ak_str *ak_i18n_format_int(int64_t v, int flags);
 ak_str *ak_i18n_format_date(int64_t ns, int date_style, int time_style);
+// The skeletons of std/i18n's DateFields, which every catalog with dates
+// has the patterns of first (package i18n's FieldSkeletons): y, yMMM,
+// MMM, MMMd, yMMMd, EEE, j, jm, jms, ms.
+#define AK_I18N_FIELDS 10
+// ak_i18n_format_fields writes the fields (an index of AK_I18N_FIELDS)
+// of the wall clock at ns, offset seconds east of UTC, in the language
+// shown's pattern for them and the user's hour cycle: "Jan 5", "5 janv.",
+// "1月5日". Without a catalog's dates, ISO 8601's numbers. Owned.
+ak_str *ak_i18n_format_fields(int64_t ns, int32_t offset, int fields);
 // The relative times a catalog's language carries: 7 units (second ...
 // year) in 3 widths, 3 parts each (i18n/compile.go).
 #define AK_I18N_RELATIVE_SLOTS 63

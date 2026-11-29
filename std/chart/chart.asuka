@@ -1,17 +1,26 @@
 // Package std/chart draws charts: lines, areas, bars and points over a
-// value axis, as Swift Charts' and Material's do. It's Asuka: the scale,
-// its ticks and the marks' geometry are worked out here, the marks drawn
-// by svg.Shape (the platform's vector drawing), the axes' labels the
-// platform's text, scaled with the user's text size. Screen readers get a
-// summary: the label, then each series' values.
+// value axis, along categories or a time axis, and pies and donuts, as
+// Swift Charts' and Material's do. It's Asuka: the scales, their ticks
+// and the marks' geometry are worked out here, the marks drawn by
+// svg.Shape (the platform's vector drawing), the labels the platform's
+// text, scaled with the user's text size. Screen readers get a summary:
+// the label, then each series' values.
 //
 //   chart.View([chart.Series(name: "Steps", kind: .bar, values: steps)]) {
 //     labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 //     label: "Steps this week"
 //     height: 180
 //   }
+//
+//   chart.Pie([chart.Slice(name: "Rent", value: 1200), chart.Slice(name: "Food", value: 450)]) {
+//     innerRadius: 0.6
+//     label: "Spending"
+//   }
 
+import std/i18n
+import std/math
 import std/svg
+import std/time
 
 /// How a series is drawn.
 pub enum Kind {
@@ -25,7 +34,7 @@ pub enum Kind {
   points
 }
 
-/// One set of values: one per label, from the first.
+/// One set of values: one per label (or per date), from the first.
 pub struct Series {
   name: string = ""
   kind: Kind = .line
@@ -39,12 +48,12 @@ pub struct Series {
   width: float = 0
 }
 
-/// The colors series take, in turn, when they give none: the app's
-/// accent, then the system's colors.
+/// The colors series and slices take, in turn, when they give none: the
+/// app's accent, then the system's colors.
 pub let palette: [Color] = [.accent, .orange, .green, .purple, .pink, .blue]
 
-/// The plot's inset, top and bottom, in points: room for a line's width
-/// and a dot.
+/// The plot's inset, top and bottom (and a time axis's sides), in
+/// points: room for a line's width and a dot.
 let inset = 4.0
 
 /// The value axis: its range and its ticks, from lo up to hi.
@@ -175,18 +184,35 @@ fn countOf(series: [Series], labels: [string]) -> int {
   return n
 }
 
-/// A point of the plot: x a fraction of its width, f a fraction up its
-/// height inside the inset, plus points (dx, dy).
-fn at(x: float, f: float, dx: float = 0, dy: float = 0) -> svg.Point = svg.Point(fx: x, x: dx, fy: 1 - f, y: inset * (2 * f - 1) + dy)
+/// Where values go across the plot: each value's place, a fraction of
+/// its width; the band a value has (a bar's room), a fraction too; and
+/// the inset at its sides, in points.
+struct Across {
+  xs: [float]
+  band: float
+  side: float
+}
 
-/// A monotone curve's tangent at value i (Fritsch–Carlson): in fractions
-/// up per fraction across.
-fn slope(ys: [float], i: int, slot: float) -> float {
+/// Categories across: n slots, each value centered in its own.
+fn categories(n: int) -> Across {
+  let slot = 1.0 / float(max(n, 1))
+  var xs: [float] = []
+  for j in range(n) { xs.push(slot * (float(j) + 0.5)) }
+  return Across(xs: xs, band: slot, side: 0)
+}
+
+/// A point of the plot: x a fraction of its width inside the side inset,
+/// f a fraction up its height inside the inset, plus points (dx, dy).
+fn at(a: Across, x: float, f: float, dx: float = 0, dy: float = 0) -> svg.Point = svg.Point(fx: x, x: a.side * (1 - 2 * x) + dx, fy: 1 - f, y: inset * (2 * f - 1) + dy)
+
+/// A monotone curve's tangent at value i (Fritsch–Carlson), the values
+/// at places xs: in fractions up per fraction across.
+fn slope(xs: [float], ys: [float], i: int) -> float {
   let n = ys.count()
-  let hasL = i > 0
-  let hasR = i + 1 < n
-  let l = if hasL { (ys[i] - ys[i - 1]) / slot } else { 0.0 }
-  let r = if hasR { (ys[i + 1] - ys[i]) / slot } else { 0.0 }
+  let hasL = i > 0 && xs[i] > xs[i - 1]
+  let hasR = i + 1 < n && xs[i + 1] > xs[i]
+  let l = if hasL { (ys[i] - ys[i - 1]) / (xs[i] - xs[i - 1]) } else { 0.0 }
+  let r = if hasR { (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) } else { 0.0 }
   if hasL && hasR {
     if l * r <= 0 { return 0 } // a peak or a valley: flat, so it doesn't overshoot
     return 2 / (1 / l + 1 / r)
@@ -196,22 +222,23 @@ fn slope(ys: [float], i: int, slot: float) -> float {
 }
 
 /// A series' line: straight, or a monotone cubic when it's smooth.
-fn trace(s: Series, sc: Scale, n: int) -> svg.Path {
-  let slot = 1.0 / float(n)
+fn trace(s: Series, sc: Scale, a: Across) -> svg.Path {
   var ys: [float] = []
-  for v in s.values { ys.push(sc.at(v)) }
+  for (j, v) in s.values.enumerated() {
+    if j < a.xs.count() { ys.push(sc.at(v)) }
+  }
   var p = svg.Path()
   for (j, y) in ys.enumerated() {
-    let x = slot * (float(j) + 0.5)
+    let x = a.xs[j]
     if j == 0 {
-      p = p.move(at(x, y))
+      p = p.move(at(a, x, y))
     } else if !s.smooth {
-      p = p.line(at(x, y))
+      p = p.line(at(a, x, y))
     } else {
-      let x0 = x - slot
+      let x0 = a.xs[j - 1]
       let y0 = ys[j - 1]
-      let d = slot / 3
-      p = p.cubic(at(x0 + d, y0 + slope(ys, j - 1, slot) * d), at(x - d, y - slope(ys, j, slot) * d), at(x, y))
+      let d = (x - x0) / 3
+      p = p.cubic(at(a, x0 + d, y0 + slope(a.xs, ys, j - 1) * d), at(a, x - d, y - slope(a.xs, ys, j) * d), at(a, x, y))
     }
   }
   return p
@@ -219,14 +246,13 @@ fn trace(s: Series, sc: Scale, n: int) -> svg.Path {
 
 /// The grid and the marks: bars first, then areas, lines and points over
 /// them.
-fn marks(series: [Series], sc: Scale, n: int, grid: bool) -> [svg.Layer] {
+fn marks(series: [Series], sc: Scale, a: Across, grid: bool) -> [svg.Layer] {
   var out: [svg.Layer] = []
-  if n == 0 { return out }
-  let slot = 1.0 / float(n)
+  if a.xs.isEmpty() { return out }
   if grid {
     for t in sc.ticks {
       let f = sc.at(t)
-      out.push(svg.Layer(path: svg.Path().move(at(0, f)).line(at(1, f)), stroke: .separator, width: 1))
+      out.push(svg.Layer(path: svg.Path().move(svg.Point(fx: 0, fy: 1 - f, y: inset * (2 * f - 1))).line(svg.Point(fx: 1, fy: 1 - f, y: inset * (2 * f - 1))), stroke: .separator, width: 1))
     }
   }
   let base = sc.at(min(max(0, sc.lo), sc.hi))
@@ -234,37 +260,39 @@ fn marks(series: [Series], sc: Scale, n: int, grid: bool) -> [svg.Layer] {
   for (i, s) in series.enumerated() {
     if s.kind == .bar { bars.push(i) }
   }
-  let group = slot * 0.7
+  let group = a.band * 0.7
   for (bi, i) in bars.enumerated() {
     let s = series[i]
     let bw = group / float(bars.count())
     var p = svg.Path()
     for (j, v) in s.values.enumerated() {
-      let x0 = slot * (float(j) + 0.5) - group / 2 + float(bi) * bw + bw * 0.08
+      if j >= a.xs.count() { break }
+      let x0 = a.xs[j] - group / 2 + float(bi) * bw + bw * 0.08
       let f = sc.at(v)
-      p = p.rect(at(x0, max(f, base)), at(x0 + bw * 0.84, min(f, base)), radius: 4)
+      p = p.rect(at(a, x0, max(f, base)), at(a, x0 + bw * 0.84, min(f, base)), radius: 4)
     }
     out.push(svg.Layer(path: p, fill: colorOf(s, i)))
   }
   for kind in [Kind.area, Kind.line, Kind.points] {
     for (i, s) in series.enumerated() {
       if s.kind != kind || s.values.isEmpty() { continue }
+      let n = min(s.values.count(), a.xs.count())
       let c = colorOf(s, i)
       if kind == .points {
         let d = if s.width > 0 { s.width } else { 7.0 }
         var p = svg.Path()
         for (j, v) in s.values.enumerated() {
-          let x = slot * (float(j) + 0.5)
+          if j >= n { break }
+          let x = a.xs[j]
           let f = sc.at(v)
-          p = p.ellipse(at(x, f, dx: -d / 2, dy: -d / 2), at(x, f, dx: d / 2, dy: d / 2))
+          p = p.ellipse(at(a, x, f, dx: -d / 2, dy: -d / 2), at(a, x, f, dx: d / 2, dy: d / 2))
         }
         out.push(svg.Layer(path: p, fill: c))
         continue
       }
-      let line = trace(s, sc, n)
+      let line = trace(s, sc, a)
       if kind == .area {
-        let last = slot * (float(s.values.count() - 1) + 0.5)
-        let fill = line.line(at(last, base)).line(at(slot * 0.5, base)).close()
+        let fill = line.line(at(a, a.xs[n - 1], base)).line(at(a, a.xs[0], base)).close()
         out.push(svg.Layer(path: fill, fill: c.opacity(0.35), fade: c.opacity(0.04)))
       }
       let w = if s.width > 0 { s.width } else { 2.0 }
@@ -277,13 +305,262 @@ fn marks(series: [Series], sc: Scale, n: int, grid: bool) -> [svg.Layer] {
 /// A series' color: its own, or the palette's i-th.
 fn colorOf(s: Series, i: int) -> Color = s.color ?? palette[i % palette.count()]
 
+// ---- The time axis ----
+
+/// A unit of the calendar a time axis steps by.
+enum Unit {
+  second
+  minute
+  hour
+  day
+  week
+  month
+  year
+}
+
+/// A time axis's step: every step units, about ns long.
+struct Interval {
+  unit: Unit
+  step: int
+  ns: int
+}
+
+let nsSecond = 1_000_000_000
+let nsMinute = 60 * nsSecond
+let nsHour = 60 * nsMinute
+let nsDay = 24 * nsHour
+let nsWeek = 7 * nsDay
+let nsMonth = 30 * nsDay
+let nsYear = 365 * nsDay
+
+/// The steps a time axis takes, shortest first (d3-scale's): then whole
+/// years, 1, 2 or 5 times a power of ten of them.
+let intervals: [Interval] = [
+  Interval(unit: .second, step: 1, ns: nsSecond),
+  Interval(unit: .second, step: 5, ns: 5 * nsSecond),
+  Interval(unit: .second, step: 15, ns: 15 * nsSecond),
+  Interval(unit: .second, step: 30, ns: 30 * nsSecond),
+  Interval(unit: .minute, step: 1, ns: nsMinute),
+  Interval(unit: .minute, step: 5, ns: 5 * nsMinute),
+  Interval(unit: .minute, step: 15, ns: 15 * nsMinute),
+  Interval(unit: .minute, step: 30, ns: 30 * nsMinute),
+  Interval(unit: .hour, step: 1, ns: nsHour),
+  Interval(unit: .hour, step: 3, ns: 3 * nsHour),
+  Interval(unit: .hour, step: 6, ns: 6 * nsHour),
+  Interval(unit: .hour, step: 12, ns: 12 * nsHour),
+  Interval(unit: .day, step: 1, ns: nsDay),
+  Interval(unit: .day, step: 2, ns: 2 * nsDay),
+  Interval(unit: .week, step: 1, ns: nsWeek),
+  Interval(unit: .month, step: 1, ns: nsMonth),
+  Interval(unit: .month, step: 3, ns: 3 * nsMonth),
+  Interval(unit: .year, step: 1, ns: nsYear),
+]
+
+/// A step of a power of ten times 1, 2 or 5, the closest to raw (d3's
+/// tickStep).
+fn tickStep(raw: float) -> float {
+  if raw <= 0 { return 1 }
+  var p = 1.0
+  while p * 10 <= raw { p = p * 10 }
+  while p > raw { p = p / 10 }
+  let e = raw / p
+  if e >= 7.0710678 { return 10 * p }
+  if e >= 3.1622776 { return 5 * p }
+  if e >= 1.4142136 { return 2 * p }
+  return p
+}
+
+/// The step for about count ticks over span nanoseconds, as d3-scale's
+/// time scale picks it: the step whose length is closest (by ratio) to
+/// the span over count; past a year, whole years.
+fn interval(span: int, count: int) -> Interval {
+  let target = float(span) / float(max(count, 1))
+  var i = 0
+  while i < intervals.count() && float(intervals[i].ns) <= target { i = i + 1 }
+  if i == intervals.count() {
+    let years = max(1, int(tickStep(target / float(nsYear))))
+    return Interval(unit: .year, step: years, ns: years * nsYear)
+  }
+  if i == 0 { return intervals[0] }
+  let a = intervals[i - 1]
+  let b = intervals[i]
+  return if target / float(a.ns) < float(b.ns) / target { a } else { b }
+}
+
+/// The weekday's number, Sunday 1 to Saturday 7 (as Region's
+/// firstWeekday).
+fn weekdayNumber(w: time.Weekday) -> int = match w {
+  .sunday => 1
+  .monday => 2
+  .tuesday => 3
+  .wednesday => 4
+  .thursday => 5
+  .friday => 6
+  .saturday => 7
+}
+
+/// t rounded down to its unit's start, on its own clock: the second, the
+/// minute, the hour, the day, the week's first day (firstWeekday), the
+/// month's first, the year's first; a year a multiple of step.
+fn floorTo(t: time.Time, unit: Unit, step: int, firstWeekday: int) -> time.Time = match unit {
+  .second => t.truncate(1ns * nsSecond)
+  .minute => t.truncate(1ns * nsMinute)
+  .hour => t.truncate(1ns * nsHour)
+  .day => t.startOfDay()
+  .week => t.startOfDay().addDate(days: -((weekdayNumber(t.weekday()) - firstWeekday + 7) % 7))
+  .month => time.date(t.year(), t.month(), 1, zone: t.zone)
+  .year => time.date(t.year() - ((t.year() % step) + step) % step, 1, 1, zone: t.zone)
+}
+
+/// The unit's start after t's (a year's: step years on).
+fn next(t: time.Time, unit: Unit, step: int) -> time.Time {
+  let n = match unit {
+    // A whole second, minute or hour on, back on its start: a clock set
+    // back or forward half an hour lands it there again.
+    .second => t.add(1ns * nsSecond).truncate(1ns * nsSecond)
+    .minute => t.add(1ns * nsMinute).truncate(1ns * nsMinute)
+    .hour => t.add(1ns * nsHour).truncate(1ns * nsHour)
+    .day => t.addDate(days: 1)
+    .week => t.addDate(days: 7)
+    .month => t.addDate(months: 1)
+    .year => t.addDate(years: step)
+  }
+  // Never back: an hour a clock repeats is still an hour on.
+  return if n.isAfter(t) { n } else { t.add(1ns * nsHour) }
+}
+
+/// Whether t is one of the step's ticks: its field a multiple of step
+/// (a day's of the month from the 1st, a month's from January), as
+/// d3-time's intervals' every.
+fn onStep(t: time.Time, iv: Interval) -> bool = match iv.unit {
+  .second => t.second() % iv.step == 0
+  .minute => t.minute() % iv.step == 0
+  .hour => t.hour() % iv.step == 0
+  .day => (t.day() - 1) % iv.step == 0
+  .week => true
+  .month => (t.month() - 1) % iv.step == 0
+  .year => t.year() % iv.step == 0
+}
+
+/// The ticks from lo to hi, both included, at iv's steps on zone's
+/// clock.
+fn timeTicks(lo: time.Time, hi: time.Time, iv: Interval, zone: time.Zone, firstWeekday: int) -> [time.Time] {
+  var out: [time.Time] = []
+  var t = floorTo(lo.inZone(zone), iv.unit, iv.step, firstWeekday)
+  var guard = 0
+  while !t.isAfter(hi) && guard < 5000 {
+    if !t.isBefore(lo) && onStep(t, iv) { out.push(t) }
+    t = next(t, iv.unit, iv.step)
+    guard = guard + 1
+  }
+  return out
+}
+
+/// A tick's label: the first field that isn't at its start says what it
+/// is (d3's multi-scale format), in the language's way: 07:30 (a minute's
+/// second), 1:15 PM, 1 PM, Jan 5, Jan, 2026. An axis that steps by days
+/// or less says a month's first day, and a year's, as a day (Jan 1).
+fn tickLabel(t: time.Time, unit: Unit = .year) -> string {
+  let days = unit != .month && unit != .year
+  let f: i18n.DateFields = if t.second() != 0 {
+    .minuteSecond
+  } else if t.minute() != 0 {
+    .hourMinute
+  } else if t.hour() != 0 {
+    .hour
+  } else if t.day() != 1 || days {
+    .monthDay
+  } else if t.month() != 1 {
+    .month
+  } else {
+    .year
+  }
+  return i18n.formatFields(t, f)
+}
+
+/// A value's time as screen readers say it: its date, or its day and its
+/// time of day when the values aren't all at midnight.
+fn spokenTime(t: time.Time, timeOfDay: bool) -> string {
+  if timeOfDay {
+    return "{i18n.formatFields(t, .monthDay)} {i18n.formatFields(t, .hourMinute)}"
+  }
+  return i18n.formatFields(t, .yearMonthDay)
+}
+
+/// A time axis: the values' places by their dates, from the first to
+/// the last (half the shortest gap more each side when there are bars,
+/// so they fit), and the ticks for about count of them.
+struct TimeAxis {
+  across: Across
+  ticks: [time.Time]
+  /// The ticks' places, fractions of the plot's width.
+  at: [float]
+  labels: [string]
+  /// What screen readers call each value.
+  spoken: [string]
+}
+
+fn timeAxis(dates: [time.Time], zone: time.Zone, bars: bool, count: int, firstWeekday: int) -> TimeAxis {
+  var lo = 0
+  var hi = 0
+  for (i, d) in dates.enumerated() {
+    if i == 0 || d.instant < lo { lo = d.instant }
+    if i == 0 || d.instant > hi { hi = d.instant }
+  }
+  // The shortest gap between two values: a bar's band.
+  var sorted: [int] = []
+  for d in dates { sorted.push(d.instant) }
+  sorted = sorted.sorted()
+  var gap = 0
+  for (i, v) in sorted.enumerated() {
+    if i > 0 && v > sorted[i - 1] && (gap == 0 || v - sorted[i - 1] < gap) { gap = v - sorted[i - 1] }
+  }
+  if gap == 0 { gap = nsDay }
+  if bars || hi == lo {
+    lo = lo - gap / 2
+    hi = hi + gap / 2
+  }
+  let span = max(hi - lo, 1)
+  var xs: [float] = []
+  for d in dates { xs.push(float(d.instant - lo) / float(span)) }
+  let iv = interval(span, count)
+  let from = time.unixNano(lo, zone: zone)
+  let to = time.unixNano(hi, zone: zone)
+  let ticks = timeTicks(from, to, iv, zone, firstWeekday)
+  var at: [float] = []
+  var labels: [string] = []
+  for t in ticks {
+    at.push(float(t.instant - lo) / float(span))
+    labels.push(tickLabel(t, iv.unit))
+  }
+  let timeOfDay = dates.any(d => {
+    let z = d.inZone(zone)
+    return z.hour() != 0 || z.minute() != 0 || z.second() != 0
+  })
+  var spoken: [string] = []
+  for d in dates { spoken.push(spokenTime(d.inZone(zone), timeOfDay)) }
+  return TimeAxis(across: Across(xs: xs, band: float(gap) / float(span), side: inset), ticks: ticks, at: at, labels: labels, spoken: spoken)
+}
+
+/// About how many ticks a time axis of this width takes: one per 72
+/// points, at least 2 (5 before it's laid out).
+fn tickCount(width: float) -> int = if width <= 0 { 5 } else { max(2, int(width / 72)) }
+
 /// A chart: the plot, its value labels along its leading side and its
-/// category labels along its bottom. Its height is 200 when its style
-/// gives none.
+/// category labels, or its time axis, along its bottom. Its height is
+/// 200 when its style gives none.
 pub component View(series: [Series]) {
   /// The categories along the bottom, one per value; with none, the
   /// values are numbered from 1.
   prop labels: [string] = []
+  /// The time of each value, one per value, from the first: the bottom
+  /// is then a time axis, each value placed by its time, its ticks at
+  /// the calendar's steps the span suits (seconds, minutes, hours, days,
+  /// weeks, months or years) and labeled in the user's language.
+  prop dates: [time.Time] = []
+  /// The clock a time axis's days and hours are on: the device's zone
+  /// unless another is given.
+  prop zone: time.Zone = .local
   /// What screen readers say the chart is ("Steps this week"); they
   /// read each series' values after it.
   prop label: string = ""
@@ -297,8 +574,15 @@ pub component View(series: [Series]) {
   /// none: as many digits as the ticks need, thousands as k.
   prop format: (fn(float) -> string)? = none
 
+  /// The plot's width, once it's laid out: how many time ticks fit.
+  state width = 0.0
+
   let scale = valueScale(series, low, high)
-  let count = countOf(series, labels)
+  let timed = !dates.isEmpty()
+  let axis = if timed { timeAxis(dates, zone, series.any(s => s.kind == .bar), tickCount(width), i18n.region().firstWeekday) } else { none }
+  let count = if let x = axis { x.across.xs.count() } else { countOf(series, labels) }
+  let across = if let x = axis { x.across } else { categories(count) }
+  let spokenLabels = if let x = axis { if labels.isEmpty() { x.spoken } else { labels } } else { labels }
   // Fewer category labels when they'd crowd.
   let every = if count > 12 { (count + 5) / 6 } else { 1 }
   let ticks = scale.ticks.reversed()
@@ -307,7 +591,7 @@ pub component View(series: [Series]) {
   Column {
     height: 200
     role: .image
-    label: summary(label, series, labels, format)
+    label: summary(label, series, spokenLabels, format)
     grid: Grid(columns: [.auto, .fr(1)], rows: [.fr(1), .auto])
     // The value labels: each centered on its tick (zero-high rows,
     // spaced from the plot's top to its bottom, inset as it is).
@@ -331,28 +615,64 @@ pub component View(series: [Series]) {
         }
       }
     }
-    svg.Shape(marks(series, scale, count, grid)) {
+    Column {
       gridColumn: .line(2)
       gridRow: .line(1)
       minHeight: 40
+      on layout(f) { width = f.width }
+      svg.Shape(marks(series, scale, across, grid)) { grow: 1 }
     }
-    // The category labels: each centered under its value (a bar's
-    // center), in a cell of the plot's width over the count.
-    Row {
-      gridColumn: .line(2)
-      gridRow: .line(2)
-      margin: Edges(top: 6)
-      a11yHidden: true
-      for i in xs key i {
-        Row {
-          grow: 1
-          basis: 0
-          justify: .center
-          if i % every == 0 {
-            Text(labels.get(i) ?? "{i + 1}") {
-              font: .caption
-              color: .secondaryLabel
-              lines: 1
+    if let x = axis {
+      // The time labels: each centered under its tick, placed by its
+      // time (zero-wide boxes, inset as the plot is), the row as high as
+      // a label.
+      Column {
+        gridColumn: .line(2)
+        gridRow: .line(2)
+        margin: Edges(top: 6)
+        padding: [0, inset]
+        a11yHidden: true
+        Column {
+          Text(" ") {
+            font: .caption
+            opacity: 0
+          }
+          for (i, l) in x.labels.enumerated() key i {
+            Row {
+              absolute: true
+              top: 0
+              left: 1% * (x.at[i] * 100)
+              width: 0
+              justify: .center
+              Text(l) {
+                font: .caption
+                color: .secondaryLabel
+                lines: 1
+                shrink: 0
+              }
+            }
+          }
+        }
+      }
+    } else {
+      // The category labels: each centered under its value (a bar's
+      // center), in a cell of the plot's width over the count.
+      Row {
+        gridColumn: .line(2)
+        gridRow: .line(2)
+        margin: Edges(top: 6)
+        a11yHidden: true
+        for i in xs key i {
+          Row {
+            grow: 1
+            basis: 0
+            justify: .center
+            if i % every == 0 {
+              Text(labels.get(i) ?? "{i + 1}") {
+                font: .caption
+                color: .secondaryLabel
+                lines: 1
+              }
             }
           }
         }
@@ -372,12 +692,274 @@ fn range(n: int) -> [int] {
   return out
 }
 
-test "a chart's own format" {
-  let money = (v: float) => "${v.fixed(2)}"
-  let app = mount(View([Series(name: "Spend", kind: .bar, values: [0.5, 1.5])]) {
-    labels: ["Mon", "Tue"]
-    format: money
-  })
-  app.expect("$0.00", "$1.50", "Spend: Mon $0.50, Tue $1.50")
-  expect(summary("", [Series(name: "Spend", values: [1.5])], ["Tue"], format: money) == "Spend: Tue $1.50")
+// ---- Pies and donuts ----
+
+/// A sector of a pie or a donut: its share of the whole is its value
+/// over all the slices' (a slice of 0 or less takes none).
+pub struct Slice {
+  name: string = ""
+  value: float = 0
+  /// Its color; none: the next of the palette (the app's accent first).
+  color: Color? = none
+}
+
+/// What a pie's sectors say on them.
+pub enum SliceLabel {
+  /// Nothing: the legend names them.
+  none
+  /// Its share: 25%, in the language's way.
+  percent
+  /// Its value, as format writes it.
+  value
+  /// Its name.
+  name
+}
+
+/// A sector's place: from angle a0 to a1, radians clockwise from the
+/// top, between radii r0 and r1, in points.
+struct Sector {
+  a0: float
+  a1: float
+  r0: float
+  r1: float
+}
+
+/// The point at radius r and angle a (radians clockwise from the top)
+/// from the box's center.
+fn polar(r: float, a: float, dx: float = 0, dy: float = 0) -> svg.Point = svg.Point(fx: 0.5, fy: 0.5, x: r * math.sin(a) + dx, y: -r * math.cos(a) + dy)
+
+/// asin, from atan2.
+fn asin(x: float) -> float = math.atan2(x, math.sqrt(max(0, 1 - x * x)))
+
+/// An arc at radius r from angle a0 to a1 (either way round), as cubic
+/// curves of a quarter turn at most, onto p, which is at its start.
+fn arc(p: svg.Path, r: float, a0: float, a1: float) -> svg.Path {
+  let turn = a1 - a0
+  let n = max(1, int(math.ceil(abs(turn) / (math.pi / 2) - 0.000001)))
+  let step = turn / float(n)
+  let k = 4.0 / 3 * math.tan(step / 4) * r
+  var q = p
+  for i in range(n) {
+    let s = a0 + step * float(i)
+    let e = s + step
+    q = q.cubic(polar(r, s, dx: k * math.cos(s), dy: k * math.sin(s)), polar(r, e, dx: -k * math.cos(e), dy: -k * math.sin(e)), polar(r, e))
+  }
+  return q
+}
+
+/// A sector's outline with a gap of pad points along each of its edges
+/// shared with its neighbors (pad / 2 each side), as d3's arc pads one:
+/// the gap the same width from the center out. none: the gap leaves
+/// nothing of it.
+fn sectorPath(s: Sector, pad: float) -> svg.Path? {
+  let sweep = s.a1 - s.a0
+  if sweep <= 0 || s.r1 <= 0 { return none }
+  let h = pad / 2
+  // The angle the gap takes at radius r, each side.
+  let inner = (r: float) => if r <= h { math.pi } else { asin(h / r) }
+  let o = inner(s.r1)
+  if 2 * o >= sweep { return none }
+  var p = svg.Path().move(polar(s.r1, s.a0 + o))
+  p = arc(p, s.r1, s.a0 + o, s.a1 - o)
+  let i = if s.r0 > 0 { inner(s.r0) } else { math.pi }
+  if s.r0 > 0 && 2 * i < sweep {
+    p = p.line(polar(s.r0, s.a1 - i))
+    p = arc(p, s.r0, s.a1 - i, s.a0 + i)
+  } else {
+    // The edges meet before the hole (or the center): at the point h
+    // from both, on the sector's middle.
+    let mid = (s.a0 + s.a1) / 2
+    let d = if h > 0 { h / math.sin(min(sweep, 2 * math.pi - 0.000001) / 2) } else { 0.0 }
+    if d >= s.r1 { return none }
+    p = p.line(polar(max(d, 0), mid))
+  }
+  return p.close()
+}
+
+/// The sectors of the slices: shares of a whole turn from start
+/// (radians clockwise from the top), between radii r0 and r1.
+fn sectors(slices: [Slice], start: float, r0: float, r1: float) -> [Sector] {
+  var total = 0.0
+  for s in slices { total = total + max(s.value, 0) }
+  var out: [Sector] = []
+  var a = start
+  for s in slices {
+    let sweep = if total > 0 { max(s.value, 0) / total * 2 * math.pi } else { 0.0 }
+    out.push(Sector(a0: a, a1: a + sweep, r0: r0, r1: r1))
+    a = a + sweep
+  }
+  return out
+}
+
+/// A slice's color: its own, or the palette's i-th.
+fn sliceColor(s: Slice, i: int) -> Color = s.color ?? palette[i % palette.count()]
+
+/// The pie's layers: a sector per slice, a whole ring or disc for a
+/// slice that's all of it.
+fn pieMarks(slices: [Slice], secs: [Sector], pad: float) -> [svg.Layer] {
+  var out: [svg.Layer] = []
+  for (i, s) in secs.enumerated() {
+    let c = sliceColor(slices[i], i)
+    if s.a1 - s.a0 >= 2 * math.pi - 0.000001 {
+      if s.r0 > 0 {
+        let r = (s.r0 + s.r1) / 2
+        out.push(svg.Layer(path: svg.Path().ellipse(polar(r, 0, dx: -r, dy: 0), polar(r, 0, dx: r, dy: 2 * r)), stroke: c, width: s.r1 - s.r0))
+      } else {
+        out.push(svg.Layer(path: svg.Path().ellipse(polar(s.r1, 0, dx: -s.r1, dy: 0), polar(s.r1, 0, dx: s.r1, dy: 2 * s.r1)), fill: c))
+      }
+      continue
+    }
+    if let p = sectorPath(s, pad) { out.push(svg.Layer(path: p, fill: c)) }
+  }
+  return out
+}
+
+/// A slice's share as screen readers and the sectors say it.
+fn share(v: float, total: float) -> string = i18n.formatPercent(if total > 0 { max(v, 0) / total } else { 0.0 })
+
+/// What screen readers say of a pie: the label, then each slice, its
+/// value and its share.
+fn pieSummary(label: string, slices: [Slice], format: (fn(float) -> string)?) -> string {
+  var total = 0.0
+  for s in slices { total = total + max(s.value, 0) }
+  var parts: [string] = []
+  if !label.isEmpty() { parts.push(label) }
+  var vals: [string] = []
+  for s in slices {
+    let said = if let f = format { f(s.value) } else { spoken(s.value) }
+    let name = if s.name.isEmpty() { "" } else { "{s.name} " }
+    vals.push("{name}{said} ({share(s.value, total)})")
+  }
+  if !vals.isEmpty() { parts.push(vals.joined(separator: ", ")) }
+  return parts.joined(separator: ". ")
+}
+
+/// A sector's label and where it goes: its middle, from the box's
+/// center, in points.
+struct SectorLabel {
+  text: string
+  x: float
+  y: float
+}
+
+/// The labels the sectors have room for: on each one's middle, halfway
+/// across a donut's ring (at 0.62 of a pie's radius), when its arc there
+/// is longer than the label (about 7 points a character) and the ring
+/// thicker than a line of it.
+fn sectorLabels(slices: [Slice], secs: [Sector], what: SliceLabel, format: (fn(float) -> string)?) -> [SectorLabel] {
+  var out: [SectorLabel] = []
+  if what == .none { return out }
+  var total = 0.0
+  for s in slices { total = total + max(s.value, 0) }
+  for (i, s) in secs.enumerated() {
+    let sl = slices[i]
+    let text = match what {
+      .percent => share(sl.value, total)
+      .value => if let f = format { f(sl.value) } else { spoken(sl.value) }
+      .name => sl.name
+      .none => ""
+    }
+    let r = if s.r0 > 0 { (s.r0 + s.r1) / 2 } else { s.r1 * 0.62 }
+    let room = r * (s.a1 - s.a0)
+    if text.isEmpty() || room < float(text.count()) * 7 + 8 || s.r1 - s.r0 < 18 { continue }
+    let mid = (s.a0 + s.a1) / 2
+    out.push(SectorLabel(text: text, x: r * math.sin(mid), y: -r * math.cos(mid)))
+  }
+  return out
+}
+
+/// A pie, or a donut with innerRadius: a sector per slice, each its
+/// share of a whole turn from startAngle, clockwise, its label on it,
+/// and a legend of the slices' names under it. As large as its box
+/// allows; its height is 240 when its style gives none.
+pub component Pie(slices: [Slice]) {
+  /// What screen readers say the chart is ("Spending in March"); they
+  /// read each slice, its value and its share, after it.
+  prop label: string = ""
+  /// The hole in the middle, a fraction of the radius: 0 a pie, 0.618 a
+  /// donut as Swift Charts draws one.
+  prop innerRadius: float = 0
+  /// Where the first slice starts: degrees clockwise from the top.
+  prop startAngle: float = 0
+  /// The gap between neighboring slices, in points (the same width from
+  /// the center out).
+  prop padding: float = 0
+  /// What each sector says on it, when it has room.
+  prop sliceLabel: SliceLabel = .percent
+  /// A legend under the pie: each slice's color and name.
+  prop legend = true
+  /// A slice's value as its sector and screen readers say it; none: its
+  /// digits.
+  prop format: (fn(float) -> string)? = none
+
+  /// The pie's box, once it's laid out.
+  state box = Frame()
+
+  let radius = max(0, min(box.width, box.height) / 2)
+  let secs = sectors(slices, startAngle * math.pi / 180, radius * min(max(innerRadius, 0), 0.95), radius)
+  let texts = sectorLabels(slices, secs, sliceLabel, format)
+
+  Column {
+    height: 240
+    gap: 12
+    role: .image
+    label: pieSummary(label, slices, format)
+    Column {
+      grow: 1
+      minHeight: 40
+      a11yHidden: true
+      on layout(f) { box = f }
+      svg.Shape(pieMarks(slices, secs, padding)) {
+        absolute: true
+        top: 0
+        bottom: 0
+        left: 0
+        right: 0
+      }
+      for (i, l) in texts.enumerated() key i {
+        Row {
+          absolute: true
+          left: box.width / 2 + l.x
+          top: box.height / 2 + l.y
+          width: 0
+          height: 0
+          justify: .center
+          align: .center
+          Text(l.text) {
+            font: .caption.bold()
+            color: #ffffff
+            lines: 1
+            shrink: 0
+          }
+        }
+      }
+    }
+    if legend {
+      Row {
+        wrap: true
+        justify: .center
+        gap: 12
+        a11yHidden: true
+        for (i, s) in slices.enumerated() key i {
+          if !s.name.isEmpty() {
+            Row {
+              gap: 6
+              align: .center
+              Column {
+                width: 8
+                height: 8
+                radius: 4
+                background: sliceColor(s, i)
+              }
+              Text(s.name) {
+                font: .caption
+                color: .secondaryLabel
+                lines: 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }
