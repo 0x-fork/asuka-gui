@@ -689,7 +689,7 @@ final class FrameSampler: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         guard tapToFocus, g.state == .ended else { return }
         let p = g.location(in: preview)
         if focus(layerPoint: p) {
-            events?.focusPoint(point: Point(x: p.x / max(preview.bounds.width, 1), y: p.y / max(preview.bounds.height, 1)))
+            events?.focusPoint(point: Point(x: Double(p.x / max(preview.bounds.width, 1)), y: Double(p.y / max(preview.bounds.height, 1))))
         }
     }
     #else
@@ -698,7 +698,7 @@ final class FrameSampler: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         guard tapToFocus, g.state == .ended else { return }
         let p = g.location(in: preview)
         if focus(viewPoint: p) {
-            events?.focusPoint(point: Point(x: p.x / max(preview.bounds.width, 1), y: 1 - p.y / max(preview.bounds.height, 1)))
+            events?.focusPoint(point: Point(x: Double(p.x / max(preview.bounds.width, 1)), y: Double(1 - p.y / max(preview.bounds.height, 1))))
         }
     }
     #endif

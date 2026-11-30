@@ -9,6 +9,10 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # The prebuilt libraries built for every target (with the oldest Xcode
+  # Asuka supports, as a release does), published nowhere: run before a
+  # tag to find what an older SDK can't build, every target's at once.
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -21,7 +25,9 @@ jobs:
   # the libraries target, not the runner's), Android's the NDK's.
   prebuilt:
     strategy:
-      fail-fast: true
+      # A check (workflow_dispatch) reports every target's; a release
+      # stops at the first failure.
+      fail-fast: ${{ github.event_name == 'push' }}
       matrix:
         include:
           - { target: ios-arm64, os: macos-15 }
@@ -56,8 +62,9 @@ jobs:
       - name: an NDK
         run: ls -d $ANDROID_HOME/ndk/* 2>/dev/null || sdkmanager "ndk;27.1.12297006"
       - name: build
-        run: go run ./cmd/asuka prebuilt build --target ${{ matrix.target }} --version "${GITHUB_REF_NAME#v}" --out "dist/prebuilt/${{ matrix.target }}"
+        run: go run ./cmd/asuka prebuilt build --target ${{ matrix.target }} --version "${TAG#v}" --out "dist/prebuilt/${{ matrix.target }}"
         env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
           ASUKA_CACHE: ${{ runner.temp }}/asuka-cache
           # Not `macOS && '' || 'zig'`: '' is falsy, so that's always zig.
           ASUKA_CC: ${{ runner.os != 'macOS' && 'zig' || '' }}
@@ -68,6 +75,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: prebuilt
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
