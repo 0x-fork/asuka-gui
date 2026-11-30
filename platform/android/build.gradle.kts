@@ -130,7 +130,12 @@ subprojects {
 val robolectricAndroid = listOf("7.0.0_r1-robolectric-r1-i7", "14-robolectric-10818077-i7", "15-robolectric-12650502-i7").mapIndexed { i, v ->
     configurations.create("robolectricAndroid$i").also { c -> dependencies.add(c.name, "org.robolectric:android-all-instrumented:$v") }
 }
-repositories { mavenCentral() }
+repositories {
+    // Google's mirror of Maven Central first: Central answers CI's runners
+    // 429 (too many requests) at times.
+    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+    mavenCentral()
+}
 val robolectricJars = tasks.register<Sync>("robolectricJars") {
     from(robolectricAndroid)
     into(layout.buildDirectory.dir("robolectric"))
