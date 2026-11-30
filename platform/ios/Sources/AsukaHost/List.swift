@@ -49,6 +49,16 @@ final class AsukaListCell: UICollectionViewListCell {
 final class AsukaListView: UICollectionView {
     weak var owner: AsukaList?
 
+    /// Every animated scroll comes through here: the list's own, the
+    /// app's, VoiceOver's, and UIKit's, which animates the offset back
+    /// within the content when an animated update shrinks it (rows
+    /// measured smaller than estimated). The list hears of it after
+    /// UIKit has ended the one it replaces (scrollViewDidEndScrollingAnimation).
+    override func setContentOffset(_ p: CGPoint, animated: Bool) {
+        super.setContentOffset(p, animated: animated)
+        if animated { owner?.animatingScroll(to: p) }
+    }
+
     override func layoutSubviews() {
         owner?.willLayout()
         super.layoutSubviews()
@@ -411,9 +421,10 @@ final class AsukaWeakList {
             scroll(to: CGPoint(x: collection.contentOffset.x, y: maxOffsetY), animated: animated)
             return
         }
-        if bottom { stuck = false }
-        scrollingToEnd = false
         collection.scrollToItem(at: p, at: .top, animated: animated)
+        // After the scroll it replaces has ended (to the end, it would have
+        // left the list there).
+        if bottom { stuck = false }
     }
 
     /// Scrolls to an offset the core gives (from the content's start,
@@ -422,16 +433,28 @@ final class AsukaWeakList {
     /// as it is then (scrollViewDidEndScrollingAnimation).
     func scroll(to p: CGPoint, animated: Bool) {
         let end = bottom && p.y >= maxOffsetY - 1
-        if bottom { stuck = end }
         let to = end ? CGPoint(x: p.x, y: maxOffsetY) : p
         let o = collection.contentOffset
-        // Already there: nothing to animate. UIKit would still run an
-        // animation of no distance, setting the offset it started at as
-        // layout keeps the list at its end, and its own end would decide
-        // whether the list is.
-        guard abs(to.x - o.x) > 0.5 || abs(to.y - o.y) > 0.5 else { return }
-        scrollingToEnd = animated && end
-        collection.setContentOffset(to, animated: animated)
+        // Already there: nothing to animate (UIKit would still run an
+        // animation of no distance).
+        if abs(to.x - o.x) > 0.5 || abs(to.y - o.y) > 0.5 {
+            collection.setContentOffset(to, animated: animated)
+        }
+        // After the scroll it replaces has ended, which decides for itself.
+        if bottom { stuck = end }
+    }
+
+    /// An animated scroll has started, whoever started it
+    /// (AsukaListView.setContentOffset): one to the end is a scroll to the
+    /// end, which layout leaves alone and whose end leaves the list at its
+    /// end, wherever it stopped. UIKit's own are among them: an animated
+    /// update that leaves the content shorter (a row measured smaller than
+    /// estimated) animates the offset back to the end, by the difference,
+    /// and layout keeping the list at its end meanwhile makes it stop short.
+    /// Either is no reason for the list to stop following its end.
+    func animatingScroll(to p: CGPoint) {
+        guard bottom else { return }
+        scrollingToEnd = p.y >= maxOffsetY - 1
     }
 
     // MARK: Updates
@@ -498,7 +521,6 @@ final class AsukaWeakList {
                 collection.layoutIfNeeded()
                 let end = CGPoint(x: collection.contentOffset.x, y: maxOffsetY)
                 if abs(end.y - collection.contentOffset.y) > 0.5 {
-                    scrollingToEnd = true
                     collection.setContentOffset(end, animated: true)
                 }
             }

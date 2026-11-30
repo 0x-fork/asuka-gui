@@ -476,8 +476,8 @@ func devAndroidOn(dir string, o *devOptions, stop <-chan os.Signal, platform str
 
 // androidPlayer is the player on the device serial: the shell app
 // installed when it changed, the core without an app pushed to its files,
-// started connected to the loop through adb reverse (its stop removes
-// it).
+// started connected to the loop through adb reverse (made again each
+// time adb forgets it, keepReverse; its stop removes it).
 func androidPlayer(app *asukaApp, tc *androidToolchain, work, serial string, loop *devLoop) (devPlayer, error) {
 	pkg := androidPackage(app.bundleID)
 	// The device's loopback reaches this computer's, on the same port.
@@ -485,6 +485,9 @@ func androidPlayer(app *asukaApp, tc *androidToolchain, work, serial string, loo
 	if err := tc.run(work, nil, tc.adb, "-s", serial, "reverse", "tcp:"+port, "tcp:"+port); err != nil {
 		return devPlayer{}, err
 	}
+	// And again whenever adb has forgotten it (its connection to the
+	// device made again): a player started after would reach nothing.
+	unkeep := keepReverse(tc, serial, port)
 	var startPlayer func() error // started, as installed
 	launch := func() error {
 		start := time.Now()
@@ -542,6 +545,7 @@ func androidPlayer(app *asukaApp, tc *androidToolchain, work, serial string, loo
 		launch: launch,
 		stop: func() {
 			// Started from the launcher after, it runs what it has.
+			unkeep()
 			exec.Command(tc.adb, "-s", serial, "shell", "am", "force-stop", pkg).Run()
 			exec.Command(tc.adb, "-s", serial, "shell", "run-as", pkg, "rm", "-f", "files/asuka/dev").Run()
 			exec.Command(tc.adb, "-s", serial, "reverse", "--remove", "tcp:"+port).Run()

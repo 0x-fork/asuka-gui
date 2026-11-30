@@ -193,26 +193,17 @@ static uint8_t *read_file(const char *path, size_t *n) {
 	return p;
 }
 
-// The environment event: a phone-sized window, the platform (bits 2-4)
-// Linux's.
+// The environment event: a phone-sized window, Linux's. Encoded as the
+// Linux host encodes its events (ak_event_append), so it follows the wire:
+// bytes written by hand fell behind it once (the folds' fields), and the
+// core dropped the event as short, leaving the root no size.
 static void environment(void) {
-	uint8_t b[64];
-	size_t n = 0;
-	uint32_t id = 0;
-	uint16_t kind = AK_EVENT_ENVIRONMENT;
-	memcpy(b + n, &id, 4), n += 4;
-	memcpy(b + n, &kind, 2), n += 2;
-	float f[9] = {390, 844, 0, 0, 0, 0, 0, 2, 1};
-	memcpy(b + n, f, sizeof f), n += sizeof f;
-	b[n++] = 6 << 2;
-	b[n++] = 0;
-	for (int i = 0; i < 3; i++) {
-		uint32_t z = 0;
-		memcpy(b + n, &z, 4), n += 4;
-	}
-	b[n++] = 1;
-	b[n++] = 0;
-	asuka_event(b, n);
+	ak_event ev = {.kind = AK_EVENT_ENVIRONMENT,
+	               .env = {.width = 390, .height = 844, .scale = 2, .font_scale = 1, .platform = AK_PLATFORM_LINUX, .first_weekday = 1}};
+	ak_buf b = {0};
+	ak_event_append(&b, &ev);
+	asuka_event(b.data, b.len);
+	ak_buf_free(&b);
 }
 
 int main(int argc, char **argv) {

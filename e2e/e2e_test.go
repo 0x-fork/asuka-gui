@@ -647,6 +647,29 @@ func lastLines(text string, n int) string {
 func TestCounterAndroid(t *testing.T) { counter(t, androidApp(t, "counter", "dev.asuka.counter")) }
 func TestNotesAndroid(t *testing.T)   { notes(t, androidApp(t, "notes", "dev.asuka.notes")) }
 func TestChatAndroid(t *testing.T)    { chat(t, androidApp(t, "chat", "dev.asuka.chat")) }
+
+// TestRelaunchAndroid: the app relaunched outside asuka dev, after adb's
+// connection to the device was made again (as an emulator settling after
+// it boots, adbd restarting or a cable plugged in again make it, which
+// forgets the device's reverse forwards), still reaches asuka dev and
+// shows the app: asuka dev makes its forward again (keepReverse).
+func TestRelaunchAndroid(t *testing.T) {
+	s := androidApp(t, "counter", "dev.asuka.counter")
+	waitFor(t, s, []string{"Count: 0", "Add"})
+	if out, err := s.adb("reconnect"); err != nil {
+		t.Fatalf("adb reconnect: %v\n%s", err, out)
+	}
+	// Gone from adb's devices, then back.
+	until(t, func() bool {
+		out, _ := s.adb("get-state")
+		return strings.TrimSpace(out) != "device"
+	}, func() string { return "the device never went with adb reconnect" })
+	if out, err := s.adb("wait-for-device"); err != nil {
+		t.Fatalf("adb wait-for-device: %v\n%s", err, out)
+	}
+	s.relaunch()
+	waitFor(t, s, []string{"Count: 0", "Add"})
+}
 func TestNavigationAndroid(t *testing.T) {
 	navigation(t, androidApp(t, "navigation", "dev.asuka.navigation"))
 }
