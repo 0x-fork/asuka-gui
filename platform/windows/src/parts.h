@@ -132,6 +132,11 @@ void wh_dev_perf_print(HDC dc, RECT win);
 // a package identity: Windows installs and updates it, and its manifest
 // declares what an unpackaged app registers as it runs (dock.c).
 bool wh_packaged(void);
+// wh_msi_installed reports whether a Windows Installer package (asuka
+// build's MSI) installed the app, for every user of the PC: it updates
+// it, and it registered the app's URL scheme, file types, Start menu
+// shortcut and toasts' activator for the machine (dock.c).
+bool wh_msi_installed(void);
 
 // ---- focus.c: the keyboard's focus, Tab (RFC 0010) ----
 void wh_focus_start(void);

@@ -130,6 +130,8 @@ bool wh_packaged(void) {
 	return f && f(&n, NULL) != APPMODEL_ERROR_NO_PACKAGE;
 }
 
+bool wh_msi_installed(void) { return H.config.installer && !strcmp(H.config.installer, "msi"); }
+
 static const GUID IID_BadgeManagerStatics = {0x33400FAA, 0x6DD5, 0x4105, {0xAE, 0xBC, 0x9B, 0x50, 0xFC, 0xA4, 0x92, 0xDA}};
 static const GUID IID_BadgeFactory = {0xEDF255CE, 0x0618, 0x4D59, {0x94, 0x8A, 0x5A, 0x61, 0x04, 0x0C, 0x52, 0xF9}};
 

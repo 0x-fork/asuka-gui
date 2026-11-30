@@ -7,8 +7,8 @@
 | `ios` | `<Name>.ipa`，已为 App Store 签名 | 装有 Xcode 的 Mac | TestFlight、App Store（`asuka publish`） |
 | `android` | `<Name>.aab`，用你的上传密钥签名 | 装有 JDK、Android SDK 和 NDK 的任意系统 | Google Play（`asuka publish`） |
 | `mac` | `darwin-<arch>/`：`<Name>.app` 及其 `.zip` 和 `.dmg`（Apple 芯片；`--arch amd64`：Intel）；或 `.pkg`（`--appstore`） | 装有 Xcode 命令行工具的 Mac | 签名并公证后的 `.dmg` 或 `.zip`；Mac App Store |
-| `windows` | `windows-<arch>/`：`<Name>/`（内含 `.exe` 及其资源）、安装程序（`-setup.exe`）、文件夹的 `.zip`，以及 `.msix`（`--package msix`） | 装有 clang 的 Windows，或装有 Zig 的任意系统 | 安装程序、`.zip`；MSIX 可以上架 Microsoft Store，也可以旁加载 |
-| `linux` | `linux-<arch>/`：一个安装前缀目录、一个 `.tar.gz`、一个 `.deb`、一个 `.rpm`（用你的 OpenPGP 密钥签名）、一个 AppImage、一份 Flatpak 清单 | 装有 C 编译器的 Linux，或装有 Zig 的任意系统 | `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak；apt 和 dnf 软件源（`asuka publish --repo`） |
+| `windows` | `windows-<arch>/`：`<Name>/`（内含 `.exe` 及其资源）、安装程序（`-setup.exe`）、文件夹的 `.zip`、`.msi`（`--package msi`）以及 `.msix`（`--package msix`） | 装有 clang 的 Windows，或装有 Zig 的任意系统 | 安装程序、`.zip`；MSI 由 IT 部门部署；MSIX 可以上架 Microsoft Store，也可以旁加载 |
+| `linux` | `linux-<arch>/`：一个安装前缀目录、一个 `.tar.gz`、一个 `.deb`、一个 `.rpm`（用你的 OpenPGP 密钥签名）、一个 AppImage、一个 Flatpak（清单；装了 flatpak-builder 时还有 `.flatpak` 包） | 装有 C 编译器的 Linux，或装有 Zig 的任意系统 | `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak；apt 和 dnf 软件源（`asuka publish --repo`） |
 | `web` | `web/`，一个静态网站 | 装有 Zig 的任意系统 | 任意 Web 服务器或 CDN |
 
 不加 `--platform` 时，在 Mac、Windows PC 或 Linux 机器上会为当前这台电脑构建。构建使用平台的编译器（Apple 平台用 Xcode 的，Android 用 NDK 的，Windows 和 Linux 用系统的）；[Zig](https://ziglang.org/download) 用来为 Web 构建，以及在其他系统上为 Windows 和 Linux 构建（设置 `ASUKA_CC=zig` 则在所有地方都用它）。桌面构建里有什么，见[桌面端](desktop.md#桌面应用是怎么构成的)。
@@ -260,18 +260,26 @@ asuka build --platform windows --arch arm64  # 在 Arm PC 上原生运行
 
 - `<name>-<version>-windows-amd64-setup.exe`：安装程序。和如今大多数 Windows 应用一样，一键即可安装：它为运行它的用户安装应用，不需要管理员权限，也不提任何问题，装到 `%LOCALAPPDATA%\Programs\<Name>`（应用在这里可以[自我更新](#自动更新)），在“开始”菜单里放一个快捷方式，并在“设置”的“已安装的应用”里列出应用及其版本、发布者、大小和卸载程序，装好后打开应用。再次运行（新版本的安装程序）会就地更新应用：如果应用正开着，会先征得同意再关闭它；旧版本有而新版本没有的文件会被删掉。卸载程序是应用文件夹里的 `Uninstall <Name>.exe`，它会移除应用、快捷方式以及应用注册过的内容（URL scheme、文件类型、通知）；应用保存的数据会保留。为了方便脚本和 IT 部门使用，两者都支持用 `/S` 静默安装或卸载（这时安装程序不会打开应用），安装程序还可以用 `/D=<folder>` 指定别的安装文件夹，用法和 NSIS 的安装程序相同。两者都使用用户的 Windows 显示语言，只要是 Asuka 已翻译的语言都可以（否则用英语；阿拉伯语和希伯来语从右到左显示），并用目录文件里 `asuka.appName` 的译名来称呼应用：取应用的语言中用户最能读懂的那一种（见[系统显示的内容](i18n.md#系统显示的内容)）。用 `/LANG=de` 可以指定另一种语言。“开始”菜单和“已安装的应用”里显示的是应用的 `name`，和应用自己创建的快捷方式一致。
 - `<name>-<version>-windows-amd64.zip`：压缩好的文件夹，解压到哪里都能用。它是便携版，放在用户有写权限的位置时同样能自我更新。
+- `<name>-<version>-windows-amd64.msi`：加上 `--package msi` 时生成。这是一个 Windows Installer 包，供 IT 部门用 Intune、Configuration Manager 或组策略部署，或者直接运行 `msiexec`。它以管理员权限为这台电脑的所有用户安装应用，装到 `Program Files\<Name>`（用 `INSTALLDIR=` 指定别的文件夹，之后的版本也会装到那里），在“开始”菜单里放一个快捷方式（设置了 `windows.desktopShortcut` 时桌面上也放一个），并在“已安装的应用”中列出它的图标、版本、发布者和 `windows.homepage`。它还为这台电脑的所有用户注册应用的 URL scheme、文件类型和通知，应用自己就不再注册这些。
+
+  ```sh
+  msiexec /i notes-1.2.0-windows-amd64.msi /qn   # 静默安装，需要管理员
+  msiexec /x notes-1.2.0-windows-amd64.msi /qn   # 全部卸载
+  ```
+
+  不加 `/qn` 时，它会请求管理员权限，只显示 Windows Installer 的进度，不提任何问题。新版本的 MSI 会替换已安装的版本（和 WiX 一样的重大升级），“已安装的应用”里只留下一项；旧版本的 MSI 不能装在新版本上。每个版本的 MSI 都有同一个升级代码，它是由应用的 `id` 生成的 GUID（所以各个版本要保持 `id` 不变；以前用别的工具做过 MSI 的话，用 `windows.upgradeCode` 沿用那时的升级代码）；版本号必须是 Windows Installer 能比较的，最大 255.255.65535。MSI 装好的应用不会自我更新（`update.unsupported()` 返回 `.managed`）：它的文件归 Windows Installer 管，绕过它替换文件，下次修复时又会被改回去。像分发第一个版本那样分发每个版本的 MSI，装上第一个版本的那套部署也会装上下一个。
 - `<name>-<version>-windows-amd64.msix`：加上 `--package msix` 时生成。它把应用打成一个包，用于上架 [Microsoft Store](https://partner.microsoft.com/dashboard) 或旁加载（`Add-AppxPackage`、应用安装程序、Intune）。它的清单把应用声明为完全信任（full trust）的桌面应用，并声明磁贴图像、URL scheme、文件类型和通知的激活器（打包的应用无法在运行时注册这些），还会声明目录文件里的语言（源语言排在最前；没有目录文件时为英语），Microsoft Store 会据此列出应用支持的语言。这些图像都由 `icon` 生成：Windows 绘制它们时用到的每一种缩放比例（100% 到 400%）各有一份，任务栏、“开始”菜单、标题栏和文件资源管理器需要的各个尺寸也各有一份，而且图标背后不加底板，所以任务栏显示的就是图标本身，在任何显示器上都很清晰。有目录文件时，应用在各个语言中的名称和描述分别取自该语言的 `asuka.appName` 和 `asuka.appDescription`（某个语言没有写时用源语言的，源语言也没有时用 `name` 和 `linux.summary`）：“开始”菜单、任务栏、“已安装的应用”和 Microsoft Store 会用用户的 Windows 语言显示它们；如果应用不支持用户的语言，就显示源语言的版本。这些文字和图像都放在包里的 `resources.pri` 中，构建会像 Windows SDK 的 `makepri` 那样生成它。Microsoft Store 接受未签名的包，由它负责签名：把 `windows.identityName` 和 `windows.publisherId` 设为合作伙伴中心“产品标识”页面给出的值，再上传即可。如果要旁加载，就像 `.exe` 一样给它签名（见下文），所用证书的使用者必须是 `windows.publisherId`（默认是 `CN=` 加上 `windows.publisher`），并且受这台 PC 信任。MSIX 由 Windows 负责安装、更新和卸载，应用不会自我更新（`update.unsupported()` 返回 `.managed`）。
 
-`--package installer,msix` 可以从 `zip`、`installer` 和 `msix` 中挑选要生成的几种；在 `asuka.toml` 的 `windows.packages` 里写同样的内容，则对每次构建都生效。默认生成安装程序和 `.zip`：
+`--package installer,msix` 可以从 `zip`、`installer`、`msi` 和 `msix` 中挑选要生成的几种；在 `asuka.toml` 的 `windows.packages` 里写同样的内容，则对每次构建都生效。默认生成安装程序和 `.zip`：
 
 ```toml
 [windows]
-packages = ["installer", "zip", "msix"]
+packages = ["installer", "zip", "msi", "msix"]
 publisher = "Example Inc."
 homepage = "https://example.com"
 ```
 
-为了让 SmartScreen 知道应用出自谁手，要用导出为 `.pfx` 的代码签名证书给它签名。构建会为 `.exe`、安装程序及其卸载程序，以及 MSIX 签名。
+为了让 SmartScreen 知道应用出自谁手，要用导出为 `.pfx` 的代码签名证书给它签名。构建会为 `.exe`、安装程序及其卸载程序、MSI 以及 MSIX 签名。
 
 ```sh
 ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --platform windows
@@ -317,17 +325,18 @@ Linux 构建可以在任何系统上完成，构建时不需要安装 GTK（应�
   ```
 
 - `my-notes-<version>-linux-<arch>.AppImage`：单个文件形式的应用，下载后直接运行即可，要求发行版自带 GTK 4.14 和 libadwaita 1.5（AppImage 里不包含它们）；desktop 文件和图标放在 AppImage 工具和启动器能找到的位置。在没有 FUSE 的环境（比如容器）里，可以加上 `--appimage-extract-and-run` 运行。配置了[自动更新](#自动更新)时，它会像 `.tar.gz` 的前缀一样自我更新，并且带有 AppImageUpdate、appimageupdatetool 和 AppImageLauncher 读取的更新信息（`--appimage-updateinformation` 会打印出来）：指向最新 GitHub release 里的 `.zsync`，或者 `url` 下的那个，由 `asuka build` 写在更新包旁边。有你的 OpenPGP 密钥时，它会像 `appimagetool --sign` 那样签名：签名和公钥放在运行时的几个段里，AppImageUpdate 和 appimageupdatetool 会校验：一旦签过名，用别的密钥签名或者没有签名的更新都会被拒绝。它用 [AppImage 运行时](https://github.com/AppImage/type2-runtime)制作，运行时只下载一次，放进构建缓存并校验；要离线构建，把 `ASUKA_APPIMAGE_RUNTIME` 设为你自己的 `runtime-x86_64` 或 `runtime-aarch64` 即可。
-- `<id>.yml`：一份 [Flatpak](https://flatpak.org) 清单，基于 GNOME 运行时打包上面那个文件夹（其中的 `bin` 和 `share`）：
+- `my-notes-<version>-linux-<arch>.flatpak`：一个 [Flatpak](https://flatpak.org) 包，以及构建它所用的清单 `<id>.yml`。它基于 GNOME 运行时（`linux.flatpakRuntime`，默认 50）打包上面那个文件夹的 `bin` 和 `share`，带上 GTK 应用需要的权限（Wayland 和作为后备的 X11、GPU、网络）、应用所用的包要求的权限（`platform/audio` 要声音服务器，`platform/bluetooth` 要 BlueZ），以及这些包在 GNOME SDK 里编译的库（`platform/pdf` 的 Poppler）。装了 `flatpak-builder` 的机器上（Linux，且是本机的架构），`asuka build` 会用它构建这个包，第一次会为你从 Flathub 安装运行时和 SDK；在别的机器上只写出清单，并说明原因（`sudo apt install flatpak-builder`、`sudo dnf install flatpak-builder`）。用户这样安装，运行时从 Flathub 下载：
 
   ```sh
-  flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50   # 只需一次
-  flatpak-builder --user --install --force-clean build dist/linux-amd64/com.example.notes.yml
+  flatpak install --user my-notes-1.0-linux-amd64.flatpak
   flatpak run com.example.notes
   ```
 
+  Flathub 用它自己仓库里的清单构建应用：提交这份清单，把来源换成 release 里的 `.tar.gz`（`type: archive`，写上 `url` 和 `sha256`）。Flathub 要求 ID 至少有三段（`com.example.notes`），metainfo 里要有简介、描述、许可证、开发者和至少一张截图（`linux.screenshots`），图标至少 256 像素：这些构建都会按 `asuka.toml` 写好。
+
 运行应用的机器需要 GTK 4.14 和 libadwaita 1.5 或更高版本（GNOME 运行时 46 及以上都满足）。应用的 ID 就是它的 application ID：desktop 文件、图标、D-Bus 名称（再次启动时会显示第一个实例的窗口）以及数据目录（`~/.local/share/<id>`）都以它命名。ID 只能包含字母、数字、`_` 和 `-`，至少要有两段，并且每一段都不能以数字开头。
 
-`--package deb,appimage` 只生成其中几种，可选 `tar.gz`、`deb`、`rpm`、`appimage` 和 `flatpak`（清单）；`asuka.toml` 的 `linux.packages` 对每次构建都起同样的作用。配置了[自动更新](#自动更新)的构建无论如何都会写出更新包，也就是那个 `.tar.gz`。这些格式都由 `asuka build` 自己写出，在任何系统上都可以，不需要 `dpkg`、`rpmbuild` 或 `mksquashfs`。
+`--package deb,appimage` 只生成其中几种，可选 `tar.gz`、`deb`、`rpm`、`appimage` 和 `flatpak`（清单和包）；`asuka.toml` 的 `linux.packages` 对每次构建都起同样的作用。配置了[自动更新](#自动更新)的构建无论如何都会写出更新包，也就是那个 `.tar.gz`。除了 Flatpak 包，这些格式都由 `asuka build` 自己写出，在任何系统上都可以，不需要 `dpkg`、`rpmbuild` 或 `mksquashfs`。
 
 通过 `.deb`、`.rpm` 或 Flatpak 安装的应用由它们负责更新，应用不会自我更新（`update.unsupported()` 返回 `.managed`）；能自我更新的是解压到用户自己前缀下的 `.tar.gz`，以及放在用户可写文件夹里的 AppImage。
 
@@ -345,6 +354,7 @@ keywords = ["memo"]
 license = "MIT"
 developer = "Example Inc."
 homepage = "https://example.com"
+screenshots = ["https://example.com/notes.png"]
 flatpakRuntime = "50"
 packages = ["tar.gz", "deb", "rpm", "appimage", "flatpak"]   # 默认全部生成
 maintainer = "Example Inc. <dev@example.com>"
@@ -505,7 +515,7 @@ component UpdateBanner {
 }
 ```
 
-`await update.unsupported()` 会告诉你应用为什么不能自我更新；能更新时返回 none。不能更新的情况有：开发构建，或者没有配置 `updates` 的构建（`.notConfigured`）；由系统包管理器（`.deb`、`.rpm`）、Flatpak、Snap、Mac App Store 或 Microsoft Store 安装的应用（`.managed`：由它们负责更新）；直接在磁盘映像里运行，或在下载位置运行、被 macOS 做了路径随机化（translocation）的 Mac 应用（`.translocated`：需要用户把它移到“应用程序”文件夹）；所在文件夹用户没有写权限（`.notWritable`）；在手机上（`.notAvailable`）。遇到这些情况，窗口不会在后台检查，用户手动检查时则会说明原因。
+`await update.unsupported()` 会告诉你应用为什么不能自我更新；能更新时返回 none。不能更新的情况有：开发构建，或者没有配置 `updates` 的构建（`.notConfigured`）；由系统包管理器（`.deb`、`.rpm`）、Flatpak、Snap、Mac App Store、Microsoft Store 或 Windows 的 MSI 安装的应用（`.managed`：由它们负责更新）；直接在磁盘映像里运行，或在下载位置运行、被 macOS 做了路径随机化（translocation）的 Mac 应用（`.translocated`：需要用户把它移到“应用程序”文件夹）；所在文件夹用户没有写权限（`.notWritable`）；在手机上（`.notAvailable`）。遇到这些情况，窗口不会在后台检查，用户手动检查时则会说明原因。
 
 `update.setChannel("beta")` 让应用也接收某个渠道的预发布版本，适合那些选择加入 beta 的用户。一个版本属于哪个渠道，取决于其预发布标识中的字母部分（`1.4.0-beta.2` 属于 `beta`）；`"*"` 表示接收所有预发布版本。正式版本在每个渠道都会推送。`update.setFeed(url)` 让应用读取 `asuka.toml` 之外的另一个更新源（比如按用户账号选定的）：可以是清单的 URL、GitHub Releases，或者带有 `{target}`、`{version}` 和 `{channel}` 的服务器 URL；签名验证照常进行。`update.compareVersions(a, b)` 按更新器的规则比较两个版本。
 
@@ -524,7 +534,7 @@ component UpdateBanner {
 
 没有私钥时，构建只生成应用本身，不写任何更新文件，并会提示这一点。`--version 1.2.0` 可以构建与 `asuka.toml` 中不同的版本（CI 会从标签中取版本号）。Windows 的文件夹和 Linux 的前缀中还会多出一个 `.asuka-files`，列出这个版本安装了哪些文件。这样下次更新时，就能删掉新版本中已不再需要的文件，同时不会碰你自己放进去的任何文件。
 
-`asuka publish` 会构建并上传这些文件，连同这次构建用于分发的安装包（Mac 的 `.zip` 和 `.dmg`；Windows 的安装程序、`.zip` 和 `.msix`；Linux 的 `.deb`、`.rpm` 和 AppImage，它的 `.tar.gz` 本身就是更新包）。清单最后上传，确保应用读到清单时，清单里引用的文件都已经就位：
+`asuka publish` 会构建并上传这些文件，连同这次构建用于分发的安装包（Mac 的 `.zip` 和 `.dmg`；Windows 的安装程序、`.zip`、`.msi` 和 `.msix`；Linux 的 `.deb`、`.rpm`、AppImage 和 Flatpak 包，它的 `.tar.gz` 本身就是更新包）。清单最后上传，确保应用读到清单时，清单里引用的文件都已经就位：
 
 ```sh
 asuka publish --platform mac --sign "Developer ID Application: …" --notarize asuka
@@ -569,7 +579,7 @@ feed = "https://api.example.com/updates?target={target}&version={version}&channe
 ### 各平台如何完成更新
 
 - macOS：新的应用包会先经过检查（代码签名有效，与正在运行的应用属于同一团队且标识符相同，并去掉隔离属性），然后放在应用旁边，等应用退出——不管以什么方式退出。随后由一个辅助进程把它换到旧应用的位置；如果应用请求了重新启动，就通过 Launch Services 打开新版本，这样程序坞（Dock）里只会保留一个图标。应用所在的文件夹必须是用户可写的：管理员用户可以放在 `/Applications`，否则放在 `~/Applications`。
-- Windows：在应用运行期间替换文件夹中的各项内容。每一项都先重命名挪到一边，只要有一项替换不了，就全部恢复原状；正在运行的 `.exe` 会被重命名（Windows 允许这样做），并在下次启动时删除。文件夹必须属于当前用户（不能放在 `Program Files` 下）：要么是安装程序装的（`%LOCALAPPDATA%\Programs\<Name>`），要么是解压在用户目录中的 `.zip`；更新后，“已安装的应用”里显示的就是更新后的版本。MSIX 则通过 Microsoft Store 或应用安装程序更新。
+- Windows：在应用运行期间替换文件夹中的各项内容。每一项都先重命名挪到一边，只要有一项替换不了，就全部恢复原状；正在运行的 `.exe` 会被重命名（Windows 允许这样做），并在下次启动时删除。文件夹必须属于当前用户（不能放在 `Program Files` 下）：要么是安装程序装的（`%LOCALAPPDATA%\Programs\<Name>`），要么是解压在用户目录中的 `.zip`；更新后，“已安装的应用”里显示的就是更新后的版本。MSIX 则通过 Microsoft Store 或应用安装程序更新；MSI 装的应用由下一个版本的 MSI 更新，按第一次的方式部署（按机器安装的应用，文件归 Windows Installer 管，所在文件夹只有管理员能写）。
 - Linux：在 tar 包解压到的前缀（例如 `~/.local`）中，只替换应用自己的文件（`bin/notes`、`share/notes/`、desktop 文件、图标、metainfo 和 MIME 类型），每个文件都通过重命名替换，然后刷新桌面缓存（`update-desktop-database`、`update-mime-database`）。AppImage：新的 AppImage 先在它旁边由增量做出（或者下载）并校验，再通过重命名替换原来的文件（无论用户给它起了什么名字，只要放在用户可写的文件夹里，比如 `~/Applications`）；重启时运行新的 AppImage，如果原来是解压运行的（`--appimage-extract-and-run`），新的也会解压运行。Flatpak、Snap 或发行版的软件包则通过各自的渠道更新，这时应用不会自我更新。
 
 ### 手机：应用代码的更新
@@ -664,7 +674,7 @@ sha256sum dist/linux-amd64/*.deb    # 不管在哪里构建这个版本，结果
 
 - 在手机上：iOS 用 `--distribution development` 构建；Android 用 Play 内部测试轨道上的构建（`asuka publish --platform android --track internal`），这样安装的就是 Play 根据 `.aab` 生成的 APK。TestFlight 和 Play 内部测试还能发现模拟器上发现不了的问题。
 - 在 Mac 上：在另一台 Mac 上下载签名并公证过的 `.dmg`，把应用拖到“应用程序”文件夹后运行（Gatekeeper 检查的正是下载来的文件）；`spctl --assess --type execute -vv Notes.app` 可以告诉你 Gatekeeper 会如何判定它。
-- 在 Windows 和 Linux 上：在一台从未装过这个应用的机器上运行文件夹，Linux 上则是 `.deb`、`.rpm`、AppImage、`.tar.gz` 或 Flatpak（Linux 需要 GTK 4.14 和 libadwaita 1.5 或更高版本）。
+- 在 Windows 和 Linux 上：在一台从未装过这个应用的机器上运行文件夹、安装程序或 MSI，Linux 上则是 `.deb`、`.rpm`、AppImage、`.tar.gz` 或 Flatpak（Linux 需要 GTK 4.14 和 libadwaita 1.5 或更高版本）。
 - 在 Web 上：通过 HTTPS 提供构建好的网站，并在你支持的每个浏览器中测试。
 
 ## 在 CI 中

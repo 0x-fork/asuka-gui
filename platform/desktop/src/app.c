@@ -57,6 +57,7 @@ void dsk_config_load(dsk_config *c) {
 	c->update_key = dup_or_null(dsk_json_str(j, "updateKey", NULL));
 	c->update_target = dup_or_null(dsk_json_str(j, "updateTarget", NULL));
 	c->alternate_icons = dup_or_null(dsk_json_str(j, "alternateIcons", NULL));
+	c->installer = dup_or_null(dsk_json_str(j, "installer", NULL));
 	const dsk_json *s = dsk_json_get(j, "settings");
 	if (s && s->type == DSK_JOBJ && s->n) {
 		c->setting_keys = calloc(s->n, sizeof *c->setting_keys);
@@ -132,7 +133,7 @@ void dsk_dirs_find(dsk_dirs *d, int platform, const char *data) {
 
 void dsk_config_free(dsk_config *c) {
 	char **s[] = {&c->name, &c->id, &c->version, &c->build, &c->accent, &c->scheme, &c->file_types, &c->lang,
-		&c->direction, &c->update_feed, &c->update_key, &c->update_target, &c->alternate_icons};
+		&c->direction, &c->update_feed, &c->update_key, &c->update_target, &c->alternate_icons, &c->installer};
 	for (size_t i = 0; i < sizeof s / sizeof *s; i++) free(*s[i]);
 	for (size_t i = 0; i < c->nsettings; i++) {
 		free(c->setting_keys[i]);

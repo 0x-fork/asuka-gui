@@ -137,7 +137,7 @@ func buildWindows(app *asukaApp, o *buildOptions) error {
 		return err
 	}
 	// What a build before made that this one doesn't goes.
-	removeUnmade(app, o, "windows", goarch, map[string]string{pkgZip: ".zip", pkgInstaller: "-setup.exe", pkgMSIX: ".msix"}, pkgs)
+	removeUnmade(app, o, "windows", goarch, map[string]string{pkgZip: ".zip", pkgInstaller: "-setup.exe", pkgMSI: ".msi", pkgMSIX: ".msix"}, pkgs)
 	if pkgs[pkgZip] {
 		// The folder, zipped, named for its version and architecture.
 		zip := releaseFile(app, o, "windows", goarch, ".zip")
@@ -152,6 +152,13 @@ func buildWindows(app *asukaApp, o *buildOptions) error {
 			return fmt.Errorf("the installer: %w", err)
 		}
 		fmt.Printf("asuka: %s (installs for the user: %%LOCALAPPDATA%%\\Programs\\%s)\n", setup, sanitizeExe(name))
+	}
+	if pkgs[pkgMSI] {
+		msi, err := writeWindowsMSI(app, o, out, exe, goarch)
+		if err != nil {
+			return fmt.Errorf("the MSI: %w", err)
+		}
+		fmt.Printf("asuka: %s (installs for every user: %%ProgramFiles%%\\%s; msiexec /i %s /qn)\n", msi, sanitizeExe(name), filepath.Base(msi))
 	}
 	if pkgs[pkgMSIX] {
 		msix, err := writeMSIX(app, o, out, exe, goarch)

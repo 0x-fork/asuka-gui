@@ -134,7 +134,7 @@ func publishDesktop(app *asukaApp, o *publishOptions) error {
 		return err
 	}
 	// The packages to hand out go with the update: the .zip and .dmg; the
-	// .zip, installer and .msix; the .deb, .rpm and AppImage (Linux's
+	// .zip, installer, .msi and .msix; the .deb, .rpm, AppImage and Flatpak (Linux's
 	// .tar.gz is the update's archive).
 	// The AppImage is both, uploaded once.
 	for _, f := range releaseAssets(app, &b, goos, arch) {
@@ -278,6 +278,10 @@ func assetType(name string) string {
 		return "application/vnd.microsoft.portable-executable"
 	case ".msix":
 		return "application/msix"
+	case ".msi":
+		return "application/x-msi"
+	case ".flatpak":
+		return "application/vnd.flatpak"
 	case ".json":
 		return "application/json"
 	case ".zsync":

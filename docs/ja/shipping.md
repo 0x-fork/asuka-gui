@@ -7,8 +7,8 @@
 | `ios` | `<Name>.ipa`（App Store 向けに署名済み） | Xcode のある Mac | TestFlight、App Store（`asuka publish`） |
 | `android` | `<Name>.aab`（アップロード鍵で署名済み） | JDK、Android SDK、NDK があればどのシステムでも | Google Play（`asuka publish`） |
 | `mac` | `darwin-<arch>/`：`<Name>.app` とその `.zip`、`.dmg`（Apple シリコン向け。`--arch amd64` で Intel 向け）、または `.pkg`（`--appstore`） | Xcode のコマンドラインツールのある Mac | 署名・公証済みの `.dmg` か `.zip`、Mac App Store |
-| `windows` | `windows-<arch>/`：`<Name>/`（`.exe` とそのアセット）、インストーラー（`-setup.exe`）、フォルダーの `.zip`、`.msix`（`--package msix`） | clang のある Windows、または Zig のあるどのシステムでも | インストーラー、`.zip`。MSIX は Microsoft Store での配布、またはサイドロード |
-| `linux` | `linux-<arch>/`：インストールプレフィックス、`.tar.gz`、`.deb`、`.rpm`（自分の OpenPGP 鍵で署名）、AppImage、Flatpak マニフェスト | C コンパイラーのある Linux、または Zig のあるどのシステムでも | `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak。apt と dnf のリポジトリ（`asuka publish --repo`） |
+| `windows` | `windows-<arch>/`：`<Name>/`（`.exe` とそのアセット）、インストーラー（`-setup.exe`）、フォルダーの `.zip`、`.msi`（`--package msi`）、`.msix`（`--package msix`） | clang のある Windows、または Zig のあるどのシステムでも | インストーラー、`.zip`。MSI は IT 部門の配布で。MSIX は Microsoft Store での配布、またはサイドロード |
+| `linux` | `linux-<arch>/`：インストールプレフィックス、`.tar.gz`、`.deb`、`.rpm`（自分の OpenPGP 鍵で署名）、AppImage、Flatpak（マニフェストと、flatpak-builder があれば `.flatpak` のバンドル） | C コンパイラーのある Linux、または Zig のあるどのシステムでも | `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak。apt と dnf のリポジトリ（`asuka publish --repo`） |
 | `web` | `web/`（静的サイト） | Zig のあるどのシステムでも | 任意の Web サーバーや CDN |
 
 `--platform` を省略すると、Mac、Windows PC、Linux マシンでは、そのコンピューター向けにビルドします。ビルドにはプラットフォームのコンパイラーを使います（Apple のプラットフォームでは Xcode のもの、Android では NDK のもの、Windows と Linux ではシステムのもの）。[Zig](https://ziglang.org/download) は、Web 向けにビルドするときと、ほかのシステムから Windows と Linux 向けにビルドするときに使います（`ASUKA_CC=zig` を指定すると、どこでも Zig を使います）。デスクトップのビルドの中身は[デスクトップ](desktop.md#デスクトップアプリの構成)を参照してください。
@@ -260,18 +260,26 @@ asuka build --platform windows --arch arm64  # Arm の PC でネイティブに�
 
 - `<name>-<version>-windows-amd64-setup.exe`：インストーラーです。いまの Windows アプリの多くと同じく、ワンクリックでインストールできます。実行したユーザーだけのために、管理者権限なしで、何も尋ねずに `%LOCALAPPDATA%\Programs\<Name>`（アプリが[自分自身を更新](#自動アップデート)できる場所）にインストールし、「スタート」メニューにショートカットを置きます。また、「設定」の「インストールされているアプリ」に、バージョン、発行元、サイズ、アンインストーラーとともに登録します。そのあとアプリを開きます。もう一度（新しいバージョンのものを）実行すると、アプリをその場で更新します。アプリが開いていれば、確認したうえで先に閉じます。前のバージョンにあって今回のバージョンにないものは削除します。アンインストーラーはアプリのフォルダーにある `Uninstall <Name>.exe` で、アプリ、ショートカット、アプリが登録したもの（URL スキーム、ファイルの種類、通知の登録）を取り除きます。アプリが保存したデータは残ります。スクリプトや IT 部門向けに、NSIS のインストーラーと同じく、どちらも `/S` を付けるとサイレントに実行でき（このときインストーラーはアプリを開きません）、インストーラーは `/D=<folder>` で別のフォルダーにインストールできます。どちらもユーザーの Windows の表示言語で表示されます。Asuka が翻訳されている言語ならどれでもよく、それ以外は英語になり、アラビア語とヘブライ語では右から左に表示されます。アプリの名前は、アプリの言語のうちユーザーにいちばん合うもので、カタログの `asuka.appName` を使います（[システムが表示するもの](i18n.md#システムが表示するもの)）。`/LANG=de` で別の言語を指定できます。「スタート」メニューと「インストールされているアプリ」に表示されるのはアプリの `name` で、アプリ自身が作るショートカットと同じです。
 - `<name>-<version>-windows-amd64.zip`：フォルダーを zip にしたもので、どこにでも展開できます。ポータブル版で、ユーザーが書き込める場所にあれば、これも自分自身を更新します。
+- `<name>-<version>-windows-amd64.msi`：`--package msi` を付けたときに作られます。Windows Installer のパッケージで、IT 部門が Intune、Configuration Manager、グループ ポリシーで配布したり、`msiexec` で実行したりします。管理者の権限で PC のすべてのユーザーにアプリをインストールし、インストール先は `Program Files\<Name>`（`INSTALLDIR=` で別のフォルダーにでき、以降のバージョンもそこに入ります）です。「スタート」メニューにショートカットを置き（`windows.desktopShortcut` を設定するとデスクトップにも）、「インストールされているアプリ」にアイコン、バージョン、発行元、`windows.homepage` とともに表示されます。アプリの URL スキーム、ファイルの種類、通知も PC のすべてのユーザーに登録するので、アプリ自身はそれらを登録しません。
+
+  ```sh
+  msiexec /i notes-1.2.0-windows-amd64.msi /qn   # サイレントに（管理者として）
+  msiexec /x notes-1.2.0-windows-amd64.msi /qn   # すべて削除
+  ```
+
+  `/qn` を付けないと、管理者の権限を求め、Windows Installer の進行状況だけを表示し、何も質問しません。新しいバージョンの MSI はインストール済みのバージョンを置き換え（WiX と同じメジャーアップグレード）、「インストールされているアプリ」には 1 つだけが残ります。古いバージョンの MSI は新しいバージョンの上にはインストールできません。どのバージョンの MSI も同じアップグレードコードを持ちます。これはアプリの `id` から作る GUID なので、`id` はバージョンをまたいで変えないでください（以前ほかのツールで作った MSI のものを使い続けるには `windows.upgradeCode`）。バージョンは Windows Installer が比較できるもの、つまり 255.255.65535 までです。MSI が入れたアプリは自分自身を更新しません（`update.unsupported()` は `.managed`）。そのファイルは Windows Installer が管理していて、それを通さずに置き換えても次の修復で元に戻ってしまうからです。最初のバージョンと同じように各バージョンの MSI を配布すれば、最初のものをインストールした配布の仕組みが次のものもインストールします。
 - `<name>-<version>-windows-amd64.msix`：`--package msix` を付けたときに作られます。アプリをパッケージにしたもので、[Microsoft Store](https://partner.microsoft.com/dashboard) での配布とサイドロード（`Add-AppxPackage`、アプリ インストーラー、Intune）に使います。マニフェストでは、アプリを完全信頼（full trust）のデスクトップアプリとして宣言し、タイルの画像、URL スキーム、ファイルの種類、通知のアクティベーターも宣言します。パッケージ化されたアプリは、これらを実行時に登録できないためです。カタログの言語も宣言し（ソース言語が先頭、カタログがなければ英語）、Microsoft Store はそれをアプリの対応言語として表示します。画像はすべて `icon` から作られます。Windows が描画に使う各拡大率（100% から 400%）のものと、タスクバー、「スタート」メニュー、タイトルバー、エクスプローラーが求める各サイズのものがあり、アイコンの背後にプレートを敷かないので、タスクバーにはアイコンがそのまま、どのディスプレイでもくっきりと表示されます。カタログがある場合、各言語でのアプリの名前と説明は、その言語の `asuka.appName` と `asuka.appDescription` です（その言語にない場合はソース言語のもの、それもなければ `name` と `linux.summary`）。「スタート」メニュー、タスクバー、「インストールされているアプリ」、Microsoft Store は、これらをユーザーの Windows の言語で表示し、アプリがその言語に対応していなければソース言語で表示します。これらの文言と画像は、パッケージの `resources.pri` に入っています。ビルドは、Windows SDK の `makepri` と同じようにこのファイルを作ります。Microsoft Store は署名されていないパッケージを受け付け、Store 側で署名します。`windows.identityName` と `windows.publisherId` をパートナー センターの「製品 ID」に表示される値にして、アップロードしてください。サイドロードする場合は、`.exe` と同じように署名します（後述）。証明書は、サブジェクトが `windows.publisherId`（既定では `CN=` と `windows.publisher`）で、その PC が信頼しているものである必要があります。MSIX のインストール、更新、削除は Windows が行い、アプリ自身は更新しません（`update.unsupported()` は `.managed`）。
 
-`--package installer,msix` のように指定すると、`zip`、`installer`、`msix` のうち指定したものだけを作ります。`asuka.toml` の `windows.packages` に書くと、同じ指定がすべてのビルドに適用されます。既定ではインストーラーと `.zip` です。
+`--package installer,msix` のように指定すると、`zip`、`installer`、`msi`、`msix` のうち指定したものだけを作ります。`asuka.toml` の `windows.packages` に書くと、同じ指定がすべてのビルドに適用されます。既定ではインストーラーと `.zip` です。
 
 ```toml
 [windows]
-packages = ["installer", "zip", "msix"]
+packages = ["installer", "zip", "msi", "msix"]
 publisher = "Example Inc."
 homepage = "https://example.com"
 ```
 
-SmartScreen が発行元を認識できるように、`.pfx` 形式でエクスポートしたコード署名証明書でアプリに署名します。ビルドは `.exe`、インストーラーとそのアンインストーラー、MSIX に署名します。
+SmartScreen が発行元を認識できるように、`.pfx` 形式でエクスポートしたコード署名証明書でアプリに署名します。ビルドは `.exe`、インストーラーとそのアンインストーラー、MSI、MSIX に署名します。
 
 ```sh
 ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --platform windows
@@ -317,17 +325,18 @@ asuka build --platform linux --arch arm64   # amd64 または arm64
   ```
 
 - `my-notes-<version>-linux-<arch>.AppImage`：アプリを 1 つのファイルにまとめたもの。ダウンロードしてそのまま実行できます。GTK 4.14 と libadwaita 1.5 は含まれないので、それらのあるディストリビューションが必要です。デスクトップファイルとアイコンは、AppImage のツールやランチャーが見つけられる場所に置かれます。FUSE のない環境（コンテナーなど）では `--appimage-extract-and-run` を付けて実行します。[アップデート](#自動アップデート)を設定していれば、`.tar.gz` のプレフィックスと同じように自分自身を更新します。また、AppImageUpdate、appimageupdatetool、AppImageLauncher が読むアップデート情報も持っています（`--appimage-updateinformation` で表示できます）。指す先は GitHub の最新リリースの `.zsync`、または `url` の下のもので、`asuka build` がアップデートの隣に書き出します。OpenPGP 鍵があれば、`appimagetool --sign` と同じ方法で署名され、署名と公開鍵がランタイムのセクションに入ります。AppImageUpdate と appimageupdatetool はこれを検証します。一度署名したら、別の鍵で署名されたアップデートや署名のないアップデートは拒否されます。[AppImage ランタイム](https://github.com/AppImage/type2-runtime)を使って作られ、ランタイムは初回に一度だけダウンロードされてビルドキャッシュに入り、チェックサムが検証されます。オフラインでビルドするには、手元の `runtime-x86_64` または `runtime-aarch64` を `ASUKA_APPIMAGE_RUNTIME` に指定します。
-- `<id>.yml`：そのフォルダー（`bin`、`share`）を GNOME ランタイム上でパッケージにする [Flatpak](https://flatpak.org) のマニフェスト
+- `my-notes-<version>-linux-<arch>.flatpak`：[Flatpak](https://flatpak.org) のバンドルと、そのもとになるマニフェスト `<id>.yml`。そのフォルダーの `bin` と `share` を GNOME ランタイム（`linux.flatpakRuntime`、既定は 50）上でパッケージにしたもので、GTK のアプリに必要な権限（Wayland とフォールバックの X11、GPU、ネットワーク）と、アプリが使うパッケージが求める権限（`platform/audio` ならサウンドサーバー、`platform/bluetooth` なら BlueZ）、それらのパッケージが GNOME SDK でビルドするライブラリ（`platform/pdf` の Poppler）を含みます。`flatpak-builder` がインストールされているマシン（Linux で、そのマシンのアーキテクチャー向け）では、`asuka build` がそれでバンドルをビルドします。初回はランタイムと SDK を Flathub からユーザーにインストールします。それ以外のマシンではマニフェストだけを書き出し、その理由を表示します（`sudo apt install flatpak-builder`、`sudo dnf install flatpak-builder`）。ユーザーは次のようにインストールし、ランタイムは Flathub から取得されます。
 
   ```sh
-  flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50   # 初回のみ
-  flatpak-builder --user --install --force-clean build dist/linux-amd64/com.example.notes.yml
+  flatpak install --user my-notes-1.0-linux-amd64.flatpak
   flatpak run com.example.notes
   ```
 
+  Flathub は自分のリポジトリにあるマニフェストからアプリをビルドします。このマニフェストを、ソースをリリースの `.tar.gz`（`type: archive` と、その `url`、`sha256`）にして提出します。Flathub が求めるのは、3 つ以上の要素からなる ID（`com.example.notes`）、メタ情報の概要・説明・ライセンス・開発者・スクリーンショット 1 枚以上（`linux.screenshots`）、256 ピクセル以上のアイコンで、ビルドは `asuka.toml` からこれらを用意します。
+
 アプリを動かす環境には、GTK 4.14 と libadwaita 1.5 以降が必要です（GNOME ランタイム 46 以降に含まれています）。アプリの ID は application ID でもあり、デスクトップファイル、アイコン、D-Bus 名（二回目に起動すると、最初に起動したアプリのウィンドウが表示されます）、データディレクトリ（`~/.local/share/<id>`）の名前になります。ID は英字、数字、`_`、`-` だけからなり、二つ以上の部分に分かれていて、どの部分も数字で始まってはいけません。
 
-`--package deb,appimage` のように指定すると、`tar.gz`、`deb`、`rpm`、`appimage`、`flatpak`（マニフェスト）のうち一部だけを作ります。`asuka.toml` の `linux.packages` を書けば、すべてのビルドで同じ指定になります。[自動アップデート](#自動アップデート)を設定したビルドは、どちらにしてもアップデートのアーカイブである `.tar.gz` を書き出します。どの形式も `asuka build` 自身がどのシステムからでも書き出すので、`dpkg`、`rpmbuild`、`mksquashfs` は要りません。
+`--package deb,appimage` のように指定すると、`tar.gz`、`deb`、`rpm`、`appimage`、`flatpak`（マニフェストとバンドル）のうち一部だけを作ります。`asuka.toml` の `linux.packages` を書けば、すべてのビルドで同じ指定になります。[自動アップデート](#自動アップデート)を設定したビルドは、どちらにしてもアップデートのアーカイブである `.tar.gz` を書き出します。Flatpak のバンドル以外は `asuka build` 自身がどのシステムからでも書き出すので、`dpkg`、`rpmbuild`、`mksquashfs` は要りません。
 
 `.deb`、`.rpm`、Flatpak でインストールされたアプリは、それらの仕組みで更新され、アプリ自身は更新しません（`update.unsupported()` は `.managed`）。自分自身を更新するのは、ユーザーのプレフィックスに展開した `.tar.gz` と、ユーザーが書き込めるフォルダーに置いた AppImage です。
 
@@ -345,6 +354,7 @@ keywords = ["memo"]
 license = "MIT"
 developer = "Example Inc."
 homepage = "https://example.com"
+screenshots = ["https://example.com/notes.png"]
 flatpakRuntime = "50"
 packages = ["tar.gz", "deb", "rpm", "appimage", "flatpak"]   # デフォルトはすべて
 maintainer = "Example Inc. <dev@example.com>"
@@ -505,7 +515,7 @@ component UpdateBanner {
 }
 ```
 
-`await update.unsupported()` は、アプリが自分自身を更新できない理由を返し、更新できるときは none を返します。更新できないのは、開発ビルドや `updates` のないビルド（`.notConfigured`）、システムのパッケージ（`.deb`、`.rpm`）・Flatpak・Snap・Mac App Store・Microsoft Store でインストールされたアプリ（`.managed`。更新はそれらが行います）、ディスクイメージから直接、またはダウンロードした場所から実行されていて macOS に App Translocation されている Mac アプリ（`.translocated`。ユーザーが「アプリケーション」フォルダーに移動する必要があります）、ユーザーが書き込めないフォルダーにあるアプリ（`.notWritable`）、そしてスマートフォン（`.notAvailable`）です。こうした場合、ウィンドウはバックグラウンドでは確認せず、ユーザーが確認したときにその理由を伝えます。
+`await update.unsupported()` は、アプリが自分自身を更新できない理由を返し、更新できるときは none を返します。更新できないのは、開発ビルドや `updates` のないビルド（`.notConfigured`）、システムのパッケージ（`.deb`、`.rpm`）・Flatpak・Snap・Mac App Store・Microsoft Store・Windows の MSI でインストールされたアプリ（`.managed`。更新はそれらが行います）、ディスクイメージから直接、またはダウンロードした場所から実行されていて macOS に App Translocation されている Mac アプリ（`.translocated`。ユーザーが「アプリケーション」フォルダーに移動する必要があります）、ユーザーが書き込めないフォルダーにあるアプリ（`.notWritable`）、そしてスマートフォン（`.notAvailable`）です。こうした場合、ウィンドウはバックグラウンドでは確認せず、ユーザーが確認したときにその理由を伝えます。
 
 `update.setChannel("beta")` を呼ぶと、ベータ版を選んだユーザーに向けて、そのチャンネルのプレリリースも提示します。バージョンのチャンネルは、プレリリース部分の英字です（`1.4.0-beta.2` なら `beta`）。`"*"` を指定すると、すべてのプレリリースを受け取ります。正式リリースはどのチャンネルでも提示されます。`update.setFeed(url)` を使うと、`asuka.toml` とは別のフィード（ユーザーのアカウントごとに選んだものなど）を読みます。マニフェストの URL、GitHub のリリース、または `{target}`、`{version}`、`{channel}` を含むサーバーの URL を指定できます。その場合も、署名はいつもどおり検証されます。`update.compareVersions(a, b)` は、アップデーターと同じ規則でバージョンを比較します。
 
@@ -524,7 +534,7 @@ Web ではインストールするものはありません。`check()` はブラ
 
 秘密鍵がなければ、アプリをビルドするだけでアップデート用のファイルは書き出さず、その旨を表示します。`--version 1.2.0` を指定すると、`asuka.toml` とは別のバージョンとしてビルドします（CI ではタグからバージョンを取ります）。Windows のフォルダーと Linux のプレフィックスには `.asuka-files` も入ります。これはそのバージョンがインストールするファイルの一覧です。アップデートの際に、次のバージョンにはもうないファイルを削除し、それ以外のファイルには一切手を付けないために使います。
 
-`asuka publish` はビルドしてから、これらを配布用のパッケージ（Mac の `.zip` と `.dmg`、Windows のインストーラー、`.zip`、`.msix`、Linux の `.deb`、`.rpm`、AppImage。Linux の `.tar.gz` はアップデートのアーカイブそのものです）と一緒にアップロードします。マニフェストは最後にアップロードするので、ファイルがまだ揃っていないマニフェストをアプリが読むことはありません。
+`asuka publish` はビルドしてから、これらを配布用のパッケージ（Mac の `.zip` と `.dmg`、Windows のインストーラー、`.zip`、`.msi`、`.msix`、Linux の `.deb`、`.rpm`、AppImage、Flatpak のバンドル。Linux の `.tar.gz` はアップデートのアーカイブそのものです）と一緒にアップロードします。マニフェストは最後にアップロードするので、ファイルがまだ揃っていないマニフェストをアプリが読むことはありません。
 
 ```sh
 asuka publish --platform mac --sign "Developer ID Application: …" --notarize asuka
@@ -569,7 +579,7 @@ feed = "https://api.example.com/updates?target={target}&version={version}&channe
 ### 各プラットフォームでの更新の仕組み
 
 - macOS：新しいバンドルは検証されたうえで（コード署名が有効で、実行中のアプリと同じチームと識別子であることを確かめ、検疫属性を取り除きます）、アプリが終了するまでその隣で待機します。アプリがどのように終了しても、ヘルパーが古いバンドルを新しいバンドルに置き換えます。アプリが再起動を求めていた場合は Launch Services でアプリを開くので、Dock のアイコンは一つのままです。アプリのフォルダーは、ユーザーが書き込めるものである必要があります。管理者なら `/Applications`、または `~/Applications` です。
-- Windows：アプリの実行中にフォルダーの中身が置き換えられます。各ファイルはまず名前を変えて脇に退避し、一つでも置き換えられなければすべて元に戻します。実行中の `.exe` は名前を変え（Windows はこれを許可しています）、次回の起動時に削除します。フォルダーはユーザーのもの（`Program Files` ではない場所）である必要があります。インストーラーがインストールしたもの（`%LOCALAPPDATA%\Programs\<Name>`）か、ユーザーのプロファイル内に展開した `.zip` です。更新後は、「インストールされているアプリ」に更新先のバージョンが表示されます。MSIX は、Microsoft Store かアプリ インストーラーを通じて更新されます。
+- Windows：アプリの実行中にフォルダーの中身が置き換えられます。各ファイルはまず名前を変えて脇に退避し、一つでも置き換えられなければすべて元に戻します。実行中の `.exe` は名前を変え（Windows はこれを許可しています）、次回の起動時に削除します。フォルダーはユーザーのもの（`Program Files` ではない場所）である必要があります。インストーラーがインストールしたもの（`%LOCALAPPDATA%\Programs\<Name>`）か、ユーザーのプロファイル内に展開した `.zip` です。更新後は、「インストールされているアプリ」に更新先のバージョンが表示されます。MSIX は、Microsoft Store かアプリ インストーラーを通じて更新されます。MSI でインストールしたアプリは、最初と同じように配布した次のバージョンの MSI で更新されます（マシン単位のアプリのファイルは Windows Installer が管理していて、そのフォルダーには管理者しか書き込めません）。
 - Linux：tarball のプレフィックス（`~/.local` など）にある、そのアプリのファイルだけ（`bin/notes`、`share/notes/`、デスクトップファイル、アイコン、metainfo、MIME タイプ）を一つずつリネームで置き換え、そのあとデスクトップのキャッシュを更新します（`update-desktop-database`、`update-mime-database`）。AppImage では、新しい AppImage をその隣に差分から作って（またはダウンロードして）検証し、リネームで元のファイルと置き換えます（ユーザーが付けた名前のまま。`~/Applications` のように、ユーザーが書き込めるフォルダーにあることが条件です）。再起動すると新しい AppImage が起動し、元の AppImage が展開して実行されていた（`--appimage-extract-and-run`）なら、新しいものも展開して実行されます。Flatpak、Snap、ディストリビューションのパッケージはそれぞれの仕組みで更新されるため、その場合アプリは自分自身を更新しません。
 
 ### スマートフォン：アプリのコードのアップデート
@@ -664,7 +674,7 @@ sha256sum dist/linux-amd64/*.deb    # このバージョンをどこでビルド
 
 - スマートフォン：iOS は `--distribution development` でビルドしたもの、Android は Play の内部テストトラックから入れたもの（`asuka publish --platform android --track internal`）です。後者では、Play が `.aab` から作る APK がインストールされます。TestFlight と Play の内部テストでは、シミュレーターでは確かめられないことも確認できます。
 - Mac：署名・公証済みの `.dmg` を別の Mac でダウンロードし、アプリを「アプリケーション」フォルダーにドラッグして試します（Gatekeeper が確認するのはダウンロードしたものです）。`spctl --assess --type execute -vv Notes.app` で、Gatekeeper がどう判断するかがわかります。
-- Windows と Linux：フォルダー、Linux では `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak を、そのアプリを一度も入れたことのないマシンで試します（Linux では GTK 4.14 と libadwaita 1.5 以降のあるマシン）。
+- Windows と Linux：フォルダー、インストーラー、MSI、Linux では `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak を、そのアプリを一度も入れたことのないマシンで試します（Linux では GTK 4.14 と libadwaita 1.5 以降のあるマシン）。
 - Web：ビルドしたサイトを HTTPS で配信し、サポートする各ブラウザーで試します。
 
 ## CI での配布

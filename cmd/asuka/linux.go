@@ -45,7 +45,8 @@ import (
 // .tar.gz of it, to unpack into ~/.local or /usr/local; a .deb and an
 // .rpm that install it under /usr, depending on the distribution's GTK;
 // an AppImage of it (packages.go: each written in Go); and a Flatpak
-// manifest that packages it, for flatpak-builder.
+// manifest that packages it, which flatpak-builder builds into a bundle
+// where it's installed (linux_flatpak.go).
 
 // flatpakRuntime is the GNOME runtime the Flatpak manifest asks for
 // (asuka.toml's linux.flatpakRuntime overrides it): the host needs GTK
@@ -173,7 +174,7 @@ func buildLinux(app *asukaApp, o *buildOptions) error {
 	}
 	// What a build before made that this one doesn't goes.
 	manifest := filepath.Join(base, app.bundleID+".yml")
-	removeUnmade(app, o, "linux", arch, map[string]string{pkgTarGz: ".tar.gz", pkgDeb: ".deb", pkgRPM: ".rpm", pkgAppImage: ".AppImage"}, pkgs)
+	removeUnmade(app, o, "linux", arch, map[string]string{pkgTarGz: ".tar.gz", pkgDeb: ".deb", pkgRPM: ".rpm", pkgAppImage: ".AppImage", pkgFlatpak: ".flatpak"}, pkgs)
 	if !pkgs[pkgFlatpak] {
 		os.Remove(manifest)
 	}
@@ -225,11 +226,25 @@ func buildLinux(app *asukaApp, o *buildOptions) error {
 		if err := os.WriteFile(manifest, []byte(flatpakManifest(app, exe)), 0o644); err != nil {
 			return err
 		}
-		fmt.Printf("asuka: %s, a Flatpak: flatpak-builder --user --install --force-clean build %s\n", manifest, filepath.Base(manifest))
+		bundle, why, err := writeFlatpakBundle(app, o, manifest, arch)
+		if err != nil {
+			return fmt.Errorf("the Flatpak: %w", err)
+		}
+		if bundle != "" {
+			fmt.Printf("asuka: %s, a Flatpak: flatpak install --user %s (its runtime from Flathub)\n", bundle, filepath.Base(bundle))
+		} else {
+			fmt.Printf("asuka: %s, a Flatpak's manifest; no bundle: %s. With flatpak-builder: flatpak-builder --user --install-deps-from=flathub --repo=repo build %s, then flatpak build-bundle repo %s %s stable\n",
+				manifest, why, filepath.Base(manifest), filepath.Base(releaseFile(app, o, "linux", arch, ".flatpak")), app.bundleID)
+		}
+		if strings.Count(app.bundleID, ".") < 2 {
+			fmt.Printf("asuka: Flathub wants an ID of three parts or more (com.example.%s), not %s\n", exe, app.bundleID)
+		}
 	}
 	l := app.cfg.Linux
 	if l.Summary == "" || l.Description == "" || l.License == "" || l.Developer == "" {
 		fmt.Println("asuka: software centers and Flathub want linux.summary, description, license and developer in asuka.toml (the AppStream metainfo's)")
+	} else if pkgs[pkgFlatpak] && len(l.Screenshots) == 0 {
+		fmt.Println("asuka: Flathub wants a screenshot of the app: linux.screenshots in asuka.toml")
 	}
 	return nil
 }
@@ -409,6 +424,21 @@ func metainfo(app *asukaApp, icon bool, now time.Time) string {
 	if l.Homepage != "" {
 		fmt.Fprintf(&b, "  <url type=\"homepage\">%s</url>\n", e(l.Homepage))
 	}
+	if len(l.Screenshots) > 0 {
+		b.WriteString("  <screenshots>\n")
+		for i, s := range l.Screenshots {
+			kind := ""
+			if i == 0 {
+				kind = ` type="default"`
+			}
+			fmt.Fprintf(&b, "    <screenshot%s>\n      <image>%s</image>\n    </screenshot>\n", kind, e(strings.TrimSpace(s)))
+		}
+		b.WriteString("  </screenshots>\n")
+	}
+	if a := strings.TrimSpace(app.cfg.Accent); a != "" {
+		// The banner's color behind the app in software centers.
+		fmt.Fprintf(&b, "  <branding>\n    <color type=\"primary\" scheme_preference=\"light\">%s</color>\n  </branding>\n", e(a))
+	}
 	b.WriteString("  <content_rating type=\"oars-1.1\"/>\n")
 	b.WriteString("  <requires>\n    <display_length compare=\"ge\">360</display_length>\n  </requires>\n")
 	b.WriteString("  <supports>\n    <control>pointing</control>\n    <control>keyboard</control>\n    <control>touch</control>\n  </supports>\n")
@@ -419,12 +449,10 @@ func metainfo(app *asukaApp, icon bool, now time.Time) string {
 
 // flatpakManifest is a flatpak-builder manifest that packages the build's
 // prefix (beside it, in the directory named exe) on the GNOME runtime:
-// its bin, its lib (the core, the plugins' libraries) and its share.
+// its bin (the app, one executable) and its share (its assets, desktop
+// file, icons, metainfo and MIME types, which Flatpak exports).
 func flatpakManifest(app *asukaApp, exe string) string {
-	rt := app.cfg.Linux.FlatpakRuntime
-	if rt == "" {
-		rt = flatpakRuntime
-	}
+	rt := flatpakRuntimeVersion(app)
 	dirs := "bin share"
 	return fmt.Sprintf(`# A Flatpak of %[1]s, from asuka build --platform linux (the binary it built,
 # for one architecture): flatpak-builder --user --install --force-clean build %[2]s.yml

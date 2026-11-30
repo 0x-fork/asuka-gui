@@ -169,6 +169,9 @@ typedef struct {
 	char *update_feed, *update_key, *update_target;
 	// The executable's alternate icons' names, comma-separated (Windows).
 	char *alternate_icons;
+	// What installed the app when it isn't its folder as asuka build made
+	// it: "msi", a Windows Installer package, per machine (Windows).
+	char *installer;
 	// What asuka.toml says to the app's packages, by key
 	// ("analytics.measurementId"): asuka_desktop_app_setting's.
 	char **setting_keys, **setting_values;

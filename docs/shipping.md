@@ -16,8 +16,8 @@ GitHub's releases or an S3 bucket (see [Updates](#updates)).
 | `ios` | `<Name>.ipa`, signed for the App Store | a Mac with Xcode | TestFlight, the App Store (`asuka publish`) |
 | `android` | `<Name>.aab`, signed with your upload key | any system with a JDK, the Android SDK and the NDK | Google Play (`asuka publish`) |
 | `mac` | `darwin-<arch>/`: `<Name>.app`, its `.zip` and a `.dmg` (Apple silicon; `--arch amd64`: Intel); or a `.pkg` (`--appstore`) | a Mac with Xcode's command line tools | the `.dmg` or the `.zip`, signed and notarized; the Mac App Store |
-| `windows` | `windows-<arch>/`: `<Name>/`, the `.exe` and its assets, an installer (`-setup.exe`), its `.zip`, and an `.msix` (`--package msix`) | Windows with clang, or any system with Zig | the installer, the `.zip`; the MSIX in the Microsoft Store, or sideloaded |
-| `linux` | `linux-<arch>/`: an install prefix, a `.tar.gz`, a `.deb`, an `.rpm` (signed with your OpenPGP key), an AppImage, a Flatpak manifest | Linux with a C compiler, or any system with Zig | the `.deb`, the `.rpm`, the AppImage, the `.tar.gz`, a Flatpak; an apt and a dnf repository (`asuka publish --repo`) |
+| `windows` | `windows-<arch>/`: `<Name>/`, the `.exe` and its assets, an installer (`-setup.exe`), its `.zip`, an `.msi` (`--package msi`) and an `.msix` (`--package msix`) | Windows with clang, or any system with Zig | the installer, the `.zip`; the MSI through IT's deployments; the MSIX in the Microsoft Store, or sideloaded |
+| `linux` | `linux-<arch>/`: an install prefix, a `.tar.gz`, a `.deb`, an `.rpm` (signed with your OpenPGP key), an AppImage, a Flatpak (its manifest, and its `.flatpak` bundle where flatpak-builder is installed) | Linux with a C compiler, or any system with Zig | the `.deb`, the `.rpm`, the AppImage, the `.tar.gz`, a Flatpak; an apt and a dnf repository (`asuka publish --repo`) |
 | `web` | `web/`, a static site | any system with Zig | any web server or CDN |
 
 Without `--platform`, on a Mac, a Windows PC or a Linux machine, it
@@ -596,6 +596,35 @@ or Windows SDK):
 - `<name>-<version>-windows-amd64.zip`, the folder zipped, to unzip
   anywhere: a portable copy, which updates itself too where the user
   can write.
+- `<name>-<version>-windows-amd64.msi`, with `--package msi`: a Windows
+  Installer package, for IT departments, which deploy it with Intune,
+  Configuration Manager or Group Policy, or run `msiexec`. It installs the
+  app for every user of the PC, with an administrator's rights, into
+  `Program Files\<Name>` (`INSTALLDIR=` another folder, which the next
+  versions install in too), with a shortcut in the Start menu (and on
+  the desktop, with `windows.desktopShortcut`), and lists it in Installed
+  apps with its icon, version, publisher and `windows.homepage`. It
+  registers the app's URL scheme, file types and notifications for every
+  user of the PC, which the app then doesn't register for itself.
+
+  ```sh
+  msiexec /i notes-1.2.0-windows-amd64.msi /qn   # silently, as an administrator
+  msiexec /x notes-1.2.0-windows-amd64.msi /qn   # removes it all
+  ```
+
+  Without `/qn` it asks for an administrator and shows Windows
+  Installer's progress, and no questions. A newer version's MSI replaces
+  the version installed (a major upgrade, as WiX's), leaving one entry in
+  Installed apps; an older version's won't install over a newer one.
+  Every version's MSI has the same upgrade code, a GUID made of the
+  app's `id` (keep the `id` from version to version; `windows.upgradeCode`
+  keeps the one of an MSI another tool made before), and the version
+  must be one Windows Installer compares: 255.255.65535 at most. The app
+  doesn't update itself where the MSI put it (`update.unsupported()` is
+  `.managed`): Windows Installer owns its files, and a repair would
+  put back what an update replaced behind its back. Hand out each
+  version's MSI, as the first was: the deployment that installed it
+  installs the next.
 - `<name>-<version>-windows-amd64.msix`, with `--package msix`: the app
   as a package, for the [Microsoft Store](https://partner.microsoft.com/dashboard)
   and for sideloading (`Add-AppxPackage`, App Installer, Intune). Its
@@ -623,20 +652,20 @@ or Windows SDK):
   Windows installs, updates and removes an MSIX; the app doesn't update
   itself (`update.unsupported()` is `.managed`).
 
-`--package installer,msix` makes some of them, of `zip`, `installer`
-and `msix`; `asuka.toml`'s `windows.packages` says the same for every
+`--package installer,msix` makes some of them, of `zip`, `installer`,
+`msi` and `msix`; `asuka.toml`'s `windows.packages` says the same for every
 build. By default it's the installer and the `.zip`:
 
 ```toml
 [windows]
-packages = ["installer", "zip", "msix"]
+packages = ["installer", "zip", "msi", "msix"]
 publisher = "Example Inc."
 homepage = "https://example.com"
 ```
 
 Sign the app, so SmartScreen knows who it's from, with a code signing
 certificate exported as a `.pfx`: the build signs the `.exe`, the
-installer and its uninstaller, and the MSIX.
+installer and its uninstaller, the MSI and the MSIX.
 
 ```sh
 ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --platform windows
@@ -732,14 +761,31 @@ C compiler on Linux, with Zig elsewhere. In `dist/linux-amd64`
   into the build cache and checked; to build offline, set
   `ASUKA_APPIMAGE_RUNTIME` to a `runtime-x86_64` or `runtime-aarch64`
   of yours.
-- `<id>.yml`, a [Flatpak](https://flatpak.org) manifest that packages
-  that folder (its `bin` and `share`) on the GNOME runtime:
+- `my-notes-<version>-linux-<arch>.flatpak`, a [Flatpak](https://flatpak.org)
+  bundle, and `<id>.yml`, the manifest it's built from: the folder's
+  `bin` and `share` on the GNOME runtime (`linux.flatpakRuntime`, 50 by
+  default), with the permissions a GTK app needs (Wayland and X11's
+  fallback, the GPU, the network) and those the app's packages ask for
+  (the sound server for `platform/audio`, BlueZ for `platform/bluetooth`),
+  and the libraries they build in the GNOME SDK (Poppler for
+  `platform/pdf`). Where `flatpak-builder` is installed (on Linux, for
+  its own architecture), `asuka build` builds the bundle with it,
+  installing the runtime and the SDK from Flathub for you the first
+  time; elsewhere it writes the manifest and says so (`sudo apt install
+  flatpak-builder`, `sudo dnf install flatpak-builder`). Users install
+  the bundle, the runtime coming from Flathub:
 
   ```sh
-  flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50   # once
-  flatpak-builder --user --install --force-clean build dist/linux-amd64/com.example.notes.yml
+  flatpak install --user my-notes-1.0-linux-amd64.flatpak
   flatpak run com.example.notes
   ```
+
+  Flathub builds apps from a manifest in its own repository: submit this
+  one with its source the release's `.tar.gz` (`type: archive`, its
+  `url` and `sha256`). Flathub wants an ID of three parts or more
+  (`com.example.notes`), the metainfo's summary, description, license,
+  developer and a screenshot (`linux.screenshots`), and a 256-pixel icon
+  at least: the build writes them from `asuka.toml`.
 
 The app needs GTK 4.14 and libadwaita 1.5 or later where it runs (the
 GNOME runtime 46 or later has them). Its ID is its application ID: it
@@ -749,11 +795,11 @@ shows the first's window), and its data directory
 parts or more, none starting with a digit.
 
 `--package deb,appimage` makes some of them alone, of `tar.gz`, `deb`,
-`rpm`, `appimage` and `flatpak` (the manifest); `asuka.toml`'s
-`linux.packages` says the same for every build. A build with
-[updates](#updates) writes the update's archive, the `.tar.gz`, either
-way. Each is written by `asuka build` itself, from any system: no
-`dpkg`, `rpmbuild` or `mksquashfs` needed.
+`rpm`, `appimage` and `flatpak` (the manifest and the bundle);
+`asuka.toml`'s `linux.packages` says the same for every build. A build
+with [updates](#updates) writes the update's archive, the `.tar.gz`,
+either way. Each but the Flatpak's bundle is written by `asuka build`
+itself, from any system: no `dpkg`, `rpmbuild` or `mksquashfs` needed.
 
 An app the `.deb`, the `.rpm` or Flatpak installed is updated by them,
 not by itself (`update.unsupported()` is `.managed`): the `.tar.gz`
@@ -774,6 +820,7 @@ keywords = ["memo"]
 license = "MIT"
 developer = "Example Inc."
 homepage = "https://example.com"
+screenshots = ["https://example.com/notes.png"]
 flatpakRuntime = "50"
 packages = ["tar.gz", "deb", "rpm", "appimage", "flatpak"]   # all by default
 maintainer = "Example Inc. <dev@example.com>"
@@ -1030,8 +1077,8 @@ component UpdateBanner {
 `await update.unsupported()` says why the app can't update itself, or
 none when it can: a development build or one without `updates`
 (`.notConfigured`), an app the system's packages (the `.deb`, the
-`.rpm`), Flatpak, Snap, the Mac App Store or the Microsoft Store
-installed (`.managed`: they update it), a Mac app run from its
+`.rpm`), Flatpak, Snap, the Mac App Store, the Microsoft Store or a
+Windows MSI installed (`.managed`: they update it), a Mac app run from its
 disk image or from where it was downloaded, which macOS translocates
 (`.translocated`: the user moves it to Applications), a folder the user
 can't write (`.notWritable`), a phone (`.notAvailable`). The window
@@ -1100,8 +1147,9 @@ it from the tag). A Windows folder and a Linux prefix also get
 update removes what the next one no longer has, and nothing of yours.
 
 `asuka publish` builds and uploads them, with the build's packages to
-hand out (the Mac's `.zip` and `.dmg`; Windows' installer, `.zip` and
-`.msix`; Linux's `.deb`, `.rpm` and AppImage, its `.tar.gz` being the
+hand out (the Mac's `.zip` and `.dmg`; Windows' installer, `.zip`,
+`.msi` and `.msix`; Linux's `.deb`, `.rpm`, AppImage and Flatpak bundle,
+its `.tar.gz` being the
 update's archive), the manifests last,
 so no app reads a manifest whose files aren't there yet:
 
@@ -1179,7 +1227,10 @@ The signatures are the ones `asuka build` made: the server only chooses.
   launch. The folder must be the user's (not `Program Files`): the
   installer's (`%LOCALAPPDATA%\Programs\<Name>`), or the `.zip` unzipped
   in their profile; Installed apps then shows the version the app
-  updated to. An MSIX updates through the Store or App Installer.
+  updated to. An MSIX updates through the Store or App Installer, an MSI
+  by the next version's MSI, deployed as it was (a per-machine app's
+  files are Windows Installer's, in a folder only an administrator
+  writes).
 - Linux: the tarball's prefix, such as `~/.local`: the app's files alone
   (`bin/notes`, `share/notes/`, its desktop file, icons, metainfo and MIME
   types), each by a rename, then the desktop's caches
@@ -1390,7 +1441,7 @@ Run the release build where your users will, before you release it:
   (a download is what Gatekeeper checks), the app dragged to
   Applications; `spctl --assess --type execute -vv Notes.app` says what
   Gatekeeper will make of it.
-- On Windows and Linux: the folder, or on Linux the `.deb`, `.rpm`,
+- On Windows and Linux: the folder, the installer or the MSI, or on Linux the `.deb`, `.rpm`,
   AppImage, `.tar.gz` or Flatpak, on a machine that has never had the app
   (Linux: with GTK 4.14 and libadwaita 1.5 or later).
 - On the web: the built site served over HTTPS, in each browser you

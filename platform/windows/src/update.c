@@ -123,6 +123,10 @@ static void m_info(wh_reply *r, const uint8_t *a, size_t n) {
 		reason = "notConfigured", message = "updates aren't set up for this app (asuka.toml's updates: a feed and a key)";
 	} else if (wh_packaged() || wcsstr(low, L"\\windowsapps\\")) {
 		reason = "managed", message = "a package manager or an app store installed the app, and updates it";  // MSIX: the Store, App Installer
+	} else if (wh_msi_installed()) {
+		// Its files are Windows Installer's: replaced behind its back, a
+		// repair would put the old ones back. The next MSI updates it.
+		reason = "managed", message = "the app's Windows Installer package installed it, and its next one updates it";
 	} else if (!has_file_list(dir)) {
 		reason = "notInstalled", message = "the app isn't in a folder asuka build made (its .asuka-files)";
 	} else if (!writable(dir)) {
@@ -730,7 +734,7 @@ void wh_relaunch_wait(void) {
 // update replaced the version the installer wrote there.
 static void installed_entry(const wchar_t *dir) {
 	const char *version = H.config.version;
-	if (!version || !*version || wh_packaged()) return;
+	if (!version || !*version || wh_packaged() || wh_msi_installed()) return;
 	wchar_t *id = wh_wide(wh_app_user_model_id(), -1);
 	wchar_t key[600];
 	swprintf(key, WH_LEN(key), L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%ls", id);

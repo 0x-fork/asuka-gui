@@ -32,6 +32,11 @@ type Config struct {
 	// executable has (platform/appicon), comma-separated: icon groups
 	// 201, 202 and on, in this order (Windows).
 	AlternateIcons string `json:"alternateIcons,omitempty"`
+	// Installer is what installed the app, when it isn't its folder as
+	// asuka build made it: "msi", a Windows Installer package (into
+	// Program Files, for every user), which updates it and registers its
+	// URL scheme, file types and toasts for the machine.
+	Installer string `json:"installer,omitempty"`
 	// Settings are what asuka.toml says to the app's packages, by key
 	// ("analytics.measurementId": platform/analytics'), which their C
 	// reads (asuka_desktop_app_setting).

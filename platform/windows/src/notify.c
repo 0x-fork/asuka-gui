@@ -329,7 +329,9 @@ void wh_take_toast_launch(int *argc, wchar_t **argv) {
 static void topup(void);
 
 void wh_start_toasts(void) {
-	if (H.launched_for_toast || activator_registered()) {
+	// An MSI registered the activator for the machine as it installed the
+	// app.
+	if (H.launched_for_toast || wh_msi_installed() || activator_registered()) {
 		start_activator();
 		// A repeating notification's next times, scheduled ahead again
 		// (once a launch).
@@ -382,22 +384,28 @@ static void *toasts(char **err) {
 	GetModuleFileNameW(NULL, exe, WH_LEN(exe));
 	wchar_t *icon = NULL;
 	// A packaged app is registered already: its package's manifest names
-	// it, its icon and its activator.
-	bool packaged = wh_packaged();
-	if (wh_app_icon() && !packaged) {
+	// it, its icon and its activator; an MSI's, by its Start menu shortcut
+	// (the machine's, with the AppUserModelID and the activator) and the
+	// machine's registry.
+	bool registered = wh_packaged();
+	if (wh_msi_installed() && !registered) {
+		SetCurrentProcessExplicitAppUserModelID(aumid);
+		registered = true;
+	}
+	if (wh_app_icon() && !registered) {
 		char *p = wh_cache_path("asuka-notify-icon.png");
 		icon = wh_wide(p, -1);
 		free(p);
 		write_icon_png(wh_app_icon(), 64, icon);
 	}
 	char *e = NULL;
-	if (!packaged && !start_shortcut(aumid, exe, &e)) {
+	if (!registered && !start_shortcut(aumid, exe, &e)) {
 		*err = wh_alloc(strlen(e) + 32);
 		sprintf(*err, "platform/notify: %s", e);
 		free(e), free(aumid), free(icon);
 		return NULL;
 	}
-	if (!packaged) {
+	if (!registered) {
 		wchar_t idkey[600];
 		swprintf(idkey, WH_LEN(idkey), L"Software\\Classes\\AppUserModelId\\%ls", aumid);
 		reg_set(idkey, L"DisplayName", H.app_namew ? H.app_namew : L"Asuka");
@@ -405,7 +413,7 @@ static void *toasts(char **err) {
 		SetCurrentProcessExplicitAppUserModelID(aumid);
 	}
 	free(icon);
-	if (!packaged && !register_activator(aumid, exe)) {
+	if (!registered && !register_activator(aumid, exe)) {
 		*err = wh_strdup("platform/notify: couldn't register the toasts' activator");
 		free(aumid);
 		return NULL;

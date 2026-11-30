@@ -572,8 +572,9 @@ Linux のビルドが、デスクトップファイル、AppStream の metainfo�
 | `license` | 文字列 | なし | アプリのライセンスを SPDX 式で書きます（`MIT`、`GPL-3.0-or-later`、`LicenseRef-proprietary`）。 |
 | `developer` | 文字列 | なし | 開発者の名前です。 |
 | `homepage` | 文字列 | なし | アプリの Web ページです。 |
-| `flatpakRuntime` | 文字列 | 最近のもの | Flatpak のマニフェストが要求する GNOME ランタイムのバージョンで、46 以降です。 |
-| `packages` | 文字列の配列 | すべて | ビルドがアプリを配布する形式です。`tar.gz`、`deb`、`rpm`、`appimage`、`flatpak`（マニフェスト）から選びます。`--package` で上書きできます。 |
+| `screenshots` | 文字列の配列 | なし | アプリのスクリーンショットで、PNG か JPEG の https の URL です。最初のものがソフトウェアセンターで最初に表示されます。Flathub には 1 枚以上が必要です。 |
+| `flatpakRuntime` | 文字列 | 最近のもの | Flatpak が要求する GNOME ランタイムのバージョンで、46 以降です。 |
+| `packages` | 文字列の配列 | すべて | ビルドがアプリを配布する形式です。`tar.gz`、`deb`、`rpm`、`appimage`、`flatpak`（マニフェストと、flatpak-builder がインストールされていれば `.flatpak` のバンドル）から選びます。`--package` で上書きできます。 |
 | `maintainer` | 文字列 | `developer` | `.deb` と `.rpm` に書かれる保守担当者です（`"Name <email>"`）。 |
 | `debDepends` | 文字列の配列 | なし | `.deb` が追加で依存するパッケージです。Debian の書式で書きます（`"libfoo1 (>= 1.2)"`、`"a \| b"`）。 |
 | `rpmRequires` | 文字列の配列 | なし | `.rpm` が追加で依存するパッケージです。RPM の書式で書きます（`"foo >= 1.2"`、`"(a or b)"`）。 |
@@ -584,16 +585,17 @@ Linux のビルドが、デスクトップファイル、AppStream の metainfo�
 
 ## windows
 
-Windows ビルドのインストーラーと MSIX に書き込むアプリの情報と、アプリの配布形式です。
+Windows ビルドのインストーラー、MSI、MSIX に書き込むアプリの情報と、アプリの配布形式です。
 
 | キー | 型 | デフォルト | 説明 |
 |---|---|---|---|
-| `packages` | 文字列の配列 | `["zip", "installer"]` | ビルドがアプリを配布する形式です。`zip` はアプリのフォルダーを zip にしたもの、`installer` はアプリをユーザー単位でインストールするセットアップ用の `.exe`、`msix` は Microsoft Store での配布とサイドロード用のパッケージです。`--package` で上書きできます。 |
+| `packages` | 文字列の配列 | `["zip", "installer"]` | ビルドがアプリを配布する形式です。`zip` はアプリのフォルダーを zip にしたもの、`installer` はアプリをユーザー単位でインストールするセットアップ用の `.exe`、`msi` は IT 部門が配布する、PC のすべてのユーザーにアプリをインストールする Windows Installer のパッケージ、`msix` は Microsoft Store での配布とサイドロード用のパッケージです。`--package` で上書きできます。 |
 | `publisher` | 文字列 | アプリの名前 | アプリの発行元で、「インストールされているアプリ」と Microsoft Store に表示されます。 |
 | `homepage` | 文字列 | なし | アプリの Web ページで、「インストールされているアプリ」に表示されます。 |
-| `desktopShortcut` | 真偽値 | `false` | インストーラーが「スタート」メニューのショートカットに加えて、デスクトップにもショートカットを置きます。 |
+| `desktopShortcut` | 真偽値 | `false` | インストーラーと MSI が「スタート」メニューのショートカットに加えて、デスクトップにもショートカットを置きます。 |
 | `identityName` | 文字列 | アプリの `id` | MSIX パッケージの名前です。Microsoft Store で配布するときは、パートナー センターに表示される Package/Identity/Name の値にします。 |
 | `publisherId` | 文字列 | `"CN="` と `publisher` | MSIX パッケージの発行元で、署名に使う証明書のサブジェクトです（`"CN=Example Inc., O=Example Inc., C=US"`）。Microsoft Store で配布するときは、パートナー センターに表示される Package/Identity/Publisher の値にします。 |
+| `upgradeCode` | 文字列 | アプリの `id` から作る GUID | MSI のアップグレードコードで、GUID です（`"0A1B2C3D-1111-2222-3333-444455556666"`）。どのバージョンの MSI も同じものを持ち、新しいバージョンはこれでインストール済みの古いバージョンを置き換えます。以前ほかのツールで MSI を作っていたなら、そのときのものを設定します。 |
 
 [配布](shipping.md#windows)を参照してください。
 

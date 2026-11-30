@@ -219,7 +219,7 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 在 Wear OS 上运行 | Compose for Wear OS、Horologist；Flutter 和 React Native 都没有 | ✓ `asuka dev --platform wearos`、`asuka build --platform wearos`（独立应用的 `.aab` 或 `.apk`）和 `asuka publish --platform wearos`（Google Play 的 Wear OS 轨道）：手表上的 Android 宿主，Wear 的外观，圆形屏幕的安全区域，滑动返回，旋转输入滚动内容和调节控件，列表在边缘缩小（[Wear OS](watch.md#wear-os)） |
 | 手表的复杂功能、卡片和常亮屏幕 | WidgetKit 的复杂功能和智能叠放；Wear OS 的 ComplicationDataSourceService、Tiles、环境模式 | ✓ `asuka.toml` 中手表尺寸的小组件，由 `platform/widget` 填充：Apple Watch 的复杂功能，Wear OS 的复杂功能和（`rectangular` 的）卡片；应用在常亮屏幕上变暗后继续显示（[复杂功能和卡片](watch.md#复杂功能和卡片)） |
 | 测试 | XCTest、Jest 加 React Native Testing Library | ✓ `asuka test`：`test` 块，应用无需设备即可挂载（`mount`、`app.tap`、`app.expect`），设备相关的包都有测试替身（见[测试](testing.md)） |
-| 发布构建和签名 | Xcode、EAS Build | ✓ `asuka build`：应用预先编译；生成 `.ipa`、`.aab`、经过签名和公证的 `.app` 及其 `.dmg` 和 `.zip`（或 Mac App Store 用的 `.pkg`）、包含已签名 `.exe` 的 Windows 文件夹及其安装程序、`.zip` 和 MSIX、附带 `.deb`、`.rpm`（用你的 OpenPGP 密钥签名）、AppImage、`.tar.gz` 和 Flatpak 清单的 Linux 安装前缀、静态网站（见[发布](shipping.md)） |
+| 发布构建和签名 | Xcode、EAS Build | ✓ `asuka build`：应用预先编译；生成 `.ipa`、`.aab`、经过签名和公证的 `.app` 及其 `.dmg` 和 `.zip`（或 Mac App Store 用的 `.pkg`）、包含已签名 `.exe` 的 Windows 文件夹及其安装程序、`.zip`、MSI 和 MSIX、附带 `.deb`、`.rpm`（用你的 OpenPGP 密钥签名）、AppImage、`.tar.gz` 和 Flatpak（清单，装了 flatpak-builder 时还有打好的包）的 Linux 安装前缀、静态网站（见[发布](shipping.md)） |
 | 可安装、能离线使用的 Web 应用 | Expo 的 Web：一个清单，外加自己写的 service worker（Workbox） | ✓ `asuka build --platform web`：生成清单，以及一个保存网站文件的 service worker；每次构建都在后台下载，并在页面重新加载时接管（见[离线](web.md#离线)） |
 | 上传到应用商店 | Xcode、EAS Submit | ✓ `asuka publish`：TestFlight、App 审核、Google Play 的各个发布轨道；Mac App Store 和 Mac 的 TestFlight；桌面构建及其签名更新 |
 | GUI 测试 | XCUITest、Detox、Maestro | ✓ `asuka test --gui`：在 iOS 模拟器、Android 模拟器、手机、无头 Chrome 或这台电脑上运行应用的流程（`flows/*.flow`：`tap Add`、`type hello`、`see Count: 1`、`back`）（见[GUI 测试](testing.md#gui-测试流程)）；桌面应用也可以执行操作步骤并截图（`ASUKA_SCRIPT`、`ASUKA_SNAPSHOT`） |
@@ -236,7 +236,7 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 平台 | Mac、Windows、Linux | Mac、Windows、Linux；iOS 和 Android（Tauri 2） | Mac、Windows、Linux | Windows、Mac（配合 React Native 的 iOS 和 Android） | Mac、Windows、Linux、iOS、Android、Web |
 | 界面由什么呈现 | Chromium 里的 HTML 和 CSS | 系统 web view（WKWebView、WebView2、WebKitGTK）里的 HTML 和 CSS | 系统 web view 里的 HTML 和 CSS | 平台的原生视图 | 平台的原生控件：AppKit；Win32 和通用控件，按 Windows 11 的样子绘制；GTK 4 和 libadwaita |
 | 应用使用的语言 | JavaScript（页面之外还有 Node.js） | Rust，加上页面里的 JavaScript | Go，加上页面里的 JavaScript | JavaScript | Asuka（原生包里还可以有 Swift、C 或 JavaScript） |
-| 分发形式 | electron-builder：`.dmg`、`.pkg`、`.zip`；NSIS、MSI、AppX；`.deb`、`.rpm`、AppImage、Snap、Flatpak | `.app`、`.dmg`；MSI、NSIS；`.deb`、`.rpm`、AppImage | `.app`；NSIS；一个二进制文件 | Xcode 的归档；MSIX | `asuka build`：附带 `.dmg` 和 `.zip` 并经过签名和公证的 `.app`，或 Mac App Store 的 `.pkg`；按用户安装的安装程序（`.exe`）、`.zip`、用于 Microsoft Store 和旁加载的 MSIX；`.deb`、`.rpm` 和 AppImage（已签名）、`.tar.gz`、Flatpak 清单，都在任意系统上用 Go 写出；还有签名的 apt 和 dnf 软件源，`asuka publish --repo` 会把每个版本加进去 |
+| 分发形式 | electron-builder：`.dmg`、`.pkg`、`.zip`；NSIS、MSI、AppX；`.deb`、`.rpm`、AppImage、Snap、Flatpak | `.app`、`.dmg`；MSI、NSIS；`.deb`、`.rpm`、AppImage | `.app`；NSIS；一个二进制文件 | Xcode 的归档；MSIX | `asuka build`：附带 `.dmg` 和 `.zip` 并经过签名和公证的 `.app`，或 Mac App Store 的 `.pkg`；按用户安装的安装程序（`.exe`）、`.zip`、供 IT 部门部署的按机器安装的 MSI（静默安装、重大升级）、用于 Microsoft Store 和旁加载的 MSIX；`.deb`、`.rpm` 和 AppImage（已签名）、`.tar.gz`，都在任意系统上用 Go 写出；Flatpak 包，装了 flatpak-builder 时由它构建（否则只有清单）；还有签名的 apt 和 dnf 软件源，`asuka publish --repo` 会把每个版本加进去 |
 | 随应用分发的内容 | Chromium 和 Node.js | 应用的二进制文件（web view 用系统自带的） | 应用的二进制文件（同上） | 一个 JavaScript 引擎和 React Native 的运行时 | 一个可执行文件，即预先编译好的应用；Linux 上的 GTK 4 和 libadwaita 由系统提供；除非应用显示了 `WebView`，否则不带 web view |
 
 web view 应用在所有系统上都长得一样，完全按它的 HTML 和 CSS 呈现，并且能用上 Web 生态里的各种库。Asuka 应用则和各平台的原生应用看起来一样（不设置任何样式的应用，在 Mac 上就是一个 Mac 应用，在 Linux 上就是一个 GNOME 应用，在 Windows 上就是一个 Windows 11 应用），也能获得它们的无障碍支持、文本输入和菜单，同时所有平台共用同一套布局引擎。`asuka build` 在任何系统上都能构建 Windows 和 Linux 版本（借助 Zig，不需要安装 GTK）；Mac 版本则需要一台装了 Xcode 的 Mac。
@@ -278,7 +278,7 @@ web view 应用在所有系统上都长得一样，完全按它的 HTML 和 CSS 
 | 应用图标上的进度和提醒 | `setProgressBar`、`flashFrame`、`dock.bounce` | Dock 和任务栏 | ✓ `dock.setProgress`、`dock.requestAttention`（Linux：支持 Unity 启动器 API 的 dock） |
 | 强调色、增强对比度、降低透明度 | `systemPreferences` | 强调色和辅助功能设置 | ✓ `platform/appearance`（Linux 上没有降低透明度） |
 | 正在播放和媒体键 | （无：只能在页面里用 `navigator.mediaSession`） | 正在播放 | ✓ `platform/nowplaying`（`MPNowPlayingInfoCenter`；窗口的 SystemMediaTransportControls；一个 MPRIS 播放器） |
-| 自动更新：签名的版本、增量更新、Sparkle 式窗口 | `autoUpdater`（Squirrel）、electron-updater | 更新器及其插件 | ✓ `platform/update`（`update.UpdateWindow`、`update.AppMenu()`、`checkForUpdates`、`check`、`install`、`relaunch`；Ed25519 签名、增量更新、更新渠道；GitHub releases、S3 存储桶或任意 HTTPS 目录，或者你自己的服务器；`asuka publish --platform mac\|windows\|linux`）；AppImage 会用由增量做出的新文件替换自己的文件，并带有 AppImageUpdate 读取的更新信息（一个 `.zsync`）；由系统包管理器、Flatpak 或应用商店安装的应用通过它们更新；Web 上刷新页面即可 |
+| 自动更新：签名的版本、增量更新、Sparkle 式窗口 | `autoUpdater`（Squirrel）、electron-updater | 更新器及其插件 | ✓ `platform/update`（`update.UpdateWindow`、`update.AppMenu()`、`checkForUpdates`、`check`、`install`、`relaunch`；Ed25519 签名、增量更新、更新渠道；GitHub releases、S3 存储桶或任意 HTTPS 目录，或者你自己的服务器；`asuka publish --platform mac\|windows\|linux`）；AppImage 会用由增量做出的新文件替换自己的文件，并带有 AppImageUpdate 读取的更新信息（一个 `.zsync`）；由系统包管理器、Flatpak、MSI 或应用商店安装的应用通过它们更新；Web 上刷新页面即可 |
 
 ## 尚未支持
 

@@ -570,8 +570,9 @@ Linux 构建的 desktop 文件、AppStream metainfo 和软件包对应用的描�
 | `license` | 字符串 | 无 | 应用的许可证，写成 SPDX 表达式：`MIT`、`GPL-3.0-or-later`、`LicenseRef-proprietary`。 |
 | `developer` | 字符串 | 无 | 开发者的名称。 |
 | `homepage` | 字符串 | 无 | 应用的网页。 |
-| `flatpakRuntime` | 字符串 | 一个较新的版本 | Flatpak manifest 所要求的 GNOME 运行时版本，46 或更高。 |
-| `packages` | 字符串数组 | 全部 | 构建用哪些形式分发应用：`tar.gz`、`deb`、`rpm`、`appimage` 和 `flatpak`（清单）。`--package` 会覆盖它。 |
+| `screenshots` | 字符串数组 | 无 | 应用的截图，PNG 或 JPEG 的 https 地址，第一张是软件中心最先展示的那张。Flathub 要求至少一张。 |
+| `flatpakRuntime` | 字符串 | 一个较新的版本 | Flatpak 所要求的 GNOME 运行时版本，46 或更高。 |
+| `packages` | 字符串数组 | 全部 | 构建用哪些形式分发应用：`tar.gz`、`deb`、`rpm`、`appimage` 和 `flatpak`（清单；装了 flatpak-builder 时还有 `.flatpak` 包）。`--package` 会覆盖它。 |
 | `maintainer` | 字符串 | `developer` | `.deb` 和 `.rpm` 中写明的维护者：`"Name <email>"`。 |
 | `debDepends` | 字符串数组 | 无 | `.deb` 额外依赖的软件包，按 Debian 的语法书写：`"libfoo1 (>= 1.2)"`、`"a \| b"`。 |
 | `rpmRequires` | 字符串数组 | 无 | `.rpm` 额外依赖的软件包，按 RPM 的语法书写：`"foo >= 1.2"`、`"(a or b)"`。 |
@@ -582,16 +583,17 @@ Linux 构建的 desktop 文件、AppStream metainfo 和软件包对应用的描�
 
 ## windows
 
-Windows 构建的安装程序和 MSIX 里关于应用的信息，以及应用以哪些形式分发。
+Windows 构建的安装程序、MSI 和 MSIX 里关于应用的信息，以及应用以哪些形式分发。
 
 | 键 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `packages` | 字符串数组 | `["zip", "installer"]` | 构建以哪些形式分发应用：`zip` 是压缩好的应用文件夹；`installer` 是为当前用户安装应用的安装程序（`.exe`）；`msix` 是用于 Microsoft Store 和旁加载的包。`--package` 会覆盖这个设置。 |
+| `packages` | 字符串数组 | `["zip", "installer"]` | 构建以哪些形式分发应用：`zip` 是压缩好的应用文件夹；`installer` 是为当前用户安装应用的安装程序（`.exe`）；`msi` 是为这台电脑的所有用户安装应用的 Windows Installer 包，供 IT 部门部署；`msix` 是用于 Microsoft Store 和旁加载的包。`--package` 会覆盖这个设置。 |
 | `publisher` | 字符串 | 应用的名称 | 应用的发布者，显示在“已安装的应用”和 Microsoft Store 中。 |
 | `homepage` | 字符串 | 无 | 应用的网页，显示在“已安装的应用”中。 |
-| `desktopShortcut` | 布尔值 | `false` | 除了“开始”菜单里的快捷方式，安装程序还会在桌面上放一个。 |
+| `desktopShortcut` | 布尔值 | `false` | 除了“开始”菜单里的快捷方式，安装程序和 MSI 还会在桌面上放一个。 |
 | `identityName` | 字符串 | 应用的 `id` | MSIX 包的名称。上架 Microsoft Store 时，填合作伙伴中心给出的 Package/Identity/Name。 |
 | `publisherId` | 字符串 | `"CN="` 加上 `publisher` | MSIX 包的发布者，也就是为它签名的证书的使用者（`"CN=Example Inc., O=Example Inc., C=US"`）。上架 Microsoft Store 时，填合作伙伴中心给出的 Package/Identity/Publisher。 |
+| `upgradeCode` | 字符串 | 由应用的 `id` 生成的 GUID | MSI 的升级代码，一个 GUID（`"0A1B2C3D-1111-2222-3333-444455556666"`）。每个版本的 MSI 都用同一个，新版本靠它替换已安装的旧版本。以前用别的工具做过 MSI 的话，把它设成那时的升级代码。 |
 
 见[打包与发布](shipping.md#windows)。
 

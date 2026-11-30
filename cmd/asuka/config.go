@@ -353,11 +353,16 @@ type appConfig struct {
 		License   string `json:"license"`
 		Developer string `json:"developer"`
 		Homepage  string `json:"homepage"`
+		// Screenshots are images of the app's (https URLs, PNG or JPEG),
+		// the first the one software centers show first: Flathub wants
+		// one at least.
+		Screenshots []string `json:"screenshots"`
 		// FlatpakRuntime is the GNOME runtime's version the Flatpak manifest
 		// asks for (default: a recent one; 46 or later).
 		FlatpakRuntime string `json:"flatpakRuntime"`
 		// Packages are what a build hands the app out in: "tar.gz",
-		// "deb", "rpm", "appimage" and "flatpak" (the manifest); default
+		// "deb", "rpm", "appimage" and "flatpak" (the manifest, and the
+		// bundle where flatpak-builder is installed); default
 		// all of them (--package overrides it).
 		Packages []string `json:"packages"`
 		// Maintainer is who the .deb and .rpm say maintains them, "Name
@@ -381,9 +386,10 @@ type appConfig struct {
 	// Windows is what a Windows build's installer and MSIX say of the app.
 	Windows struct {
 		// Packages are what a build hands the app out in: "zip",
-		// "installer" (a per-user setup .exe) and "msix" (for the
-		// Microsoft Store and sideloading); default zip and installer
-		// (--package overrides it).
+		// "installer" (a per-user setup .exe), "msi" (a per-machine
+		// Windows Installer package) and "msix" (for the Microsoft Store
+		// and sideloading); default zip and installer (--package
+		// overrides it).
 		Packages []string `json:"packages"`
 		// Publisher is who makes the app, as Installed apps and the
 		// Store show it (default: the app's name); Homepage, its web page.
@@ -399,6 +405,10 @@ type appConfig struct {
 		// Center's Package/Identity/Name and Package/Identity/Publisher.
 		IdentityName string `json:"identityName"`
 		PublisherID  string `json:"publisherId"`
+		// UpgradeCode is the MSI's upgrade code, a GUID every version's
+		// package has (default: one made of the app's ID): an app that
+		// had MSIs of another tool's keeps theirs.
+		UpgradeCode string `json:"upgradeCode"`
 	} `json:"windows"`
 	// Bluetooth is what an app of platform/bluetooth asks of the
 	// platforms beyond what importing the package gives (docs/bluetooth.md).

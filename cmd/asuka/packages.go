@@ -16,13 +16,15 @@ import (
 
 // The packages a desktop build hands the app out in, besides the app
 // itself: on the Mac its .zip and a .dmg; on Windows the folder's .zip,
-// an installer (windows_installer.go) and an MSIX (windows_msix.go); on
+// an installer (windows_installer.go), an MSI (windows_msi.go) and an
+// MSIX (windows_msix.go); on
 // Linux a .tar.gz of the prefix, a .deb, an .rpm, an AppImage and a
 // Flatpak manifest, each written in Go (internal/distpkg) or built with
 // Zig, from any system. --package picks some, else asuka.toml's
 // mac.packages, windows.packages or linux.packages, else the platform's
-// defaults: all but the MSIX, which is for the Store and sideloading,
-// and wants the app's package identity.
+// defaults: on Windows the .zip and the installer (the MSI is for IT
+// departments' deployments, the MSIX for the Store and sideloading,
+// which wants the app's package identity).
 
 // The packages, as --package and asuka.toml name them.
 const (
@@ -35,12 +37,13 @@ const (
 	pkgFlatpak   = "flatpak"
 	pkgInstaller = "installer"
 	pkgMSIX      = "msix"
+	pkgMSI       = "msi"
 )
 
 var (
 	macPackages     = []string{pkgZip, pkgDMG}
 	linuxPackages   = []string{pkgTarGz, pkgDeb, pkgRPM, pkgAppImage, pkgFlatpak}
-	windowsPackages = []string{pkgZip, pkgInstaller, pkgMSIX}
+	windowsPackages = []string{pkgZip, pkgInstaller, pkgMSI, pkgMSIX}
 	// defaultPackages are a platform's packages when nothing picks them,
 	// if not all.
 	defaultPackages = map[string][]string{"windows": {pkgZip, pkgInstaller}}
@@ -70,6 +73,8 @@ func packagesFor(o *buildOptions, configured, all []string, platform string) (ma
 			p = pkgInstaller
 		case "appx":
 			p = pkgMSIX
+		case "wix":
+			p = pkgMSI
 		}
 		if !slices.Contains(all, p) {
 			return nil, fmt.Errorf("%s: %q isn't a %s package (%s)", where, p, platform, strings.Join(all, ", "))
@@ -341,7 +346,7 @@ func writeAppImage(app *asukaApp, o *buildOptions, a *distpkg.AppImage, prefix, 
 }
 
 // releaseAssets are the files of a desktop build to hand out beside its
-// update (the zip and the .dmg; the zip, installer and .msix; the .deb,
+// update (the zip and the .dmg; the zip, installer, .msi and .msix; the .deb,
 // .rpm and AppImage), which asuka publish uploads with it: those the
 // build made.
 func releaseAssets(app *asukaApp, o *buildOptions, platform, arch string) []string {
@@ -350,10 +355,10 @@ func releaseAssets(app *asukaApp, o *buildOptions, platform, arch string) []stri
 	case "darwin":
 		exts = []string{".zip", ".dmg"}
 	case "windows":
-		exts = []string{".zip", "-setup.exe", ".msix"}
+		exts = []string{".zip", "-setup.exe", ".msi", ".msix"}
 	case "linux":
 		// Its .tar.gz is the update's archive, which goes anyway.
-		exts = []string{".deb", ".rpm", ".AppImage"}
+		exts = []string{".deb", ".rpm", ".AppImage", ".flatpak"}
 	}
 	var out []string
 	for _, e := range exts {
