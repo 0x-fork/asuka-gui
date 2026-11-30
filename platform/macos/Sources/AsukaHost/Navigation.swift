@@ -704,6 +704,9 @@ final class AsukaSheetWindow: NSWindow {
     /// title bar's (a title bar accessory of no height). The last asked
     /// wins; automatic leaves AppKit's own.
     func applyEdgeEffect(_ sv: AsukaScrollView) {
+        // The macOS 26.1 SDK's (Xcode 26.1, Swift 6.2.1): an older Xcode
+        // builds the host without it (the release's prebuilt, Xcode 26.0).
+        #if compiler(>=6.2.1)
         guard #available(macOS 26.1, *), sv.edgeEffect != 0, let nw = sv.window else { return }
         let style: NSScrollEdgeEffectStyle = sv.edgeEffect == 2 ? .hard : .soft
         var p = sv.superview
@@ -735,6 +738,7 @@ final class AsukaSheetWindow: NSWindow {
             nw.addTitlebarAccessoryViewController(acc)
         }
         if acc.preferredScrollEdgeEffectStyle != style { acc.preferredScrollEdgeEffectStyle = style }
+        #endif
     }
 
     /// How much of a stack's screen a hidden title bar's strip (and its
