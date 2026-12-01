@@ -140,7 +140,7 @@
   "measure"
   "mut"
   "platform"
-  "pure"
+  "pure platform"
   "on"
   "preview"
   "prop"

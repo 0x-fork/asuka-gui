@@ -146,6 +146,91 @@ fn tint(c: bool) -> Color = if c { log()
           (identifier))))))
 
 ================================================================================
+A dot name after a for's brace starts a line of its own
+================================================================================
+
+fn list(n: int) -> Cbor = match n {
+  4 => {
+    var items: [Cbor] = []
+    for i in 0..<n {
+      items.push(.int(i))
+    }
+    .array(items)
+  }
+  _ => xs.filter(x => x > 0)
+    .count()
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (named_type
+          (type_identifier))))
+    (named_type
+      (type_identifier))
+    (match_expression
+      (identifier)
+      (match_body
+        (match_arm
+          (literal_pattern
+            (integer_literal))
+          (block
+            (let_declaration
+              (binding_pattern
+                (identifier))
+              (array_type
+                (named_type
+                  (type_identifier)))
+              (array_expression))
+            (for_statement
+              (binding_pattern
+                (identifier))
+              (binary_expression
+                (integer_literal)
+                (identifier))
+              (block
+                (call_expression
+                  (member_expression
+                    (identifier)
+                    (identifier))
+                  (arguments
+                    (argument
+                      (call_expression
+                        (implicit_member_expression
+                          (identifier))
+                        (arguments
+                          (argument
+                            (identifier)))))))))
+            (call_expression
+              (implicit_member_expression
+                (identifier))
+              (arguments
+                (argument
+                  (identifier))))))
+        (match_arm
+          (wildcard_pattern)
+          (call_expression
+            (member_expression
+              (call_expression
+                (member_expression
+                  (identifier)
+                  (identifier))
+                (arguments
+                  (argument
+                    (lambda_expression
+                      (lambda_parameter)
+                      (binary_expression
+                        (identifier)
+                        (integer_literal))))))
+              (identifier))
+            (arguments)))))))
+
+================================================================================
 Else and catch on the line after a brace
 ================================================================================
 

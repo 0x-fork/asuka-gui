@@ -7,6 +7,9 @@ import ./line-charts
 
 extern type Handle with release close
 platform(tls) fn config(ca: string) throws -> int
+pure platform fn now() -> int
+fn read() throws(IoError, ParseError) -> int
+fn pure() { let pure = 1 }
 
 pub enum Shape: Equatable {
   circle(radius: float), square(float)
@@ -51,6 +54,28 @@ test "adds" { expect(1 + 1 == 2) }
           (type_identifier))))
     (named_type
       (type_identifier)))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (named_type
+      (type_identifier)))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (named_type
+      (type_identifier))
+    (named_type
+      (type_identifier))
+    (named_type
+      (type_identifier)))
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (let_declaration
+        (binding_pattern
+          (identifier))
+        (integer_literal))))
   (enum_declaration
     (visibility)
     (identifier)

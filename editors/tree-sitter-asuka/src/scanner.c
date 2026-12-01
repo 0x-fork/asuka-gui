@@ -5,8 +5,8 @@
 //     language's scanner says (lang/syntax/scanner.go, GRAMMAR.md's
 //     "Newlines"): only where the grammar may end one, and not before a
 //     line that continues this one (one that starts with a binary
-//     operator, with .name (decision 26), or with else or catch after a
-//     } (decision 6));
+//     operator, with .name after an expression (decision 26), or with
+//     else or catch after a } (decision 6));
 //   - a """ string's text, which holds " and "" as they are;
 //   - a raw string, r"…", r#"…"#, r"""…""": as many #s after it as
 //     before;
@@ -190,8 +190,11 @@ static bool dot_line_is_own(TSLexer *lexer) {
 
 // continues reports whether the line the lexer is at continues the line
 // before: it starts with a binary operator that can't start an
-// expression, with .name, or with else or catch.
-static bool continues(TSLexer *lexer, enum Blank blank) {
+// expression, with .name, or with else or catch. expr: the line before
+// ends with an expression (an operator may follow it); a .name line
+// continues only that, not a for's or a function's } (as the language's
+// parser asks only there).
+static bool continues(TSLexer *lexer, enum Blank blank, bool expr) {
   if (blank == BLANK_SLASH) {
     return lexer->lookahead != '='; // a division, not /=
   }
@@ -203,7 +206,7 @@ static bool continues(TSLexer *lexer, enum Blank blank) {
         return true; // .. and ..<
       }
       if (is_ident_start(lexer->lookahead)) {
-        return !dot_line_is_own(lexer);
+        return expr && !dot_line_is_own(lexer);
       }
       return false;
     case '?':
@@ -257,7 +260,7 @@ static bool continues(TSLexer *lexer, enum Blank blank) {
   return false;
 }
 
-static bool scan_newline(TSLexer *lexer) {
+static bool scan_newline(TSLexer *lexer, bool expr) {
   advance(lexer); // the \n
   lexer->mark_end(lexer);
   // Runs of newlines are one.
@@ -277,7 +280,7 @@ static bool scan_newline(TSLexer *lexer) {
     lexer->result_symbol = NEWLINE;
     return true;
   }
-  if (continues(lexer, blank)) {
+  if (continues(lexer, blank, expr)) {
     return false;
   }
   lexer->result_symbol = NEWLINE;
@@ -397,7 +400,9 @@ bool tree_sitter_asuka_external_scanner_scan(void *payload, TSLexer *lexer, cons
       skip(lexer);
     }
     if (lexer->lookahead == '\n') {
-      return scan_newline(lexer);
+      // SHIFT_GT is valid where an operator may follow: after an
+      // expression.
+      return scan_newline(lexer, valid_symbols[SHIFT_GT]);
     }
   }
   if (valid_symbols[SHIFT_GT]) {

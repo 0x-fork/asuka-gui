@@ -510,7 +510,13 @@ module.exports = grammar({
       optional(choice(
         'static',
         'extern',
-        seq(optional('pure'), 'platform', optional(seq('(', field('prefix', $.identifier), ')'))),
+        // pure platform: "pure" is a keyword only right before "platform",
+        // so the two are one token; an optional('pure') there costs the
+        // parser a third of its states.
+        seq(
+          choice('platform', alias(token(prec(1, seq('pure', /[ \t]+/, 'platform'))), 'pure platform')),
+          optional(seq('(', field('prefix', $.identifier), ')')),
+        ),
       )),
       optional('async'),
       optional('mut'),
@@ -518,13 +524,17 @@ module.exports = grammar({
       field('name', $._name),
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.parameters),
-      optional(seq('throws', optional(seq('(', commaSep1($._type), ')')))),
+      optional($._throws),
       optional(seq('->', field('result', $._type))),
       optional(choice(
         field('body', $.block),
         seq('=', field('value', $._expression)),
       )),
     )),
+
+    // throws, throws(A, B): a rule of its own, or each of a function's
+    // optional parts is spelled out twice and the parser's states double.
+    _throws: $ => seq('throws', optional(seq('(', commaSep1($._type), ')'))),
 
     parameters: $ => seq('(', commaSep($.parameter), ')'),
 

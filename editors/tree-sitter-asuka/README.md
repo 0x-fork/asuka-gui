@@ -12,7 +12,7 @@ grammar; this one follows them:
   body rather than a call's trailing block.
 - `src/scanner.c`: the tokens a regular expression can't make: the
   newlines that end items (not before a line that continues the one
-  before: `.name`, a binary operator, `else` or `catch`), `"""` strings'
+  before: `.name` after an expression, a binary operator, `else` or `catch`), `"""` strings'
   text, raw strings, and the first `>` of `>>` (so `Box<Box<int>>`
   closes twice).
 - `src/parser.c`, `src/grammar.json`, `src/node-types.json`: generated
