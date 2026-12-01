@@ -1023,9 +1023,10 @@ int ak_key_decrypt(const uint8_t *p, size_t n, bool pem, const uint8_t *pw, size
 
 // ---- Writing ----
 
-void ak_key_encrypt(const uint8_t *der, size_t n, const uint8_t *pw, size_t pn, uint32_t iterations, uint8_t **out, size_t *on) {
+void ak_key_encrypt(const uint8_t *der, size_t n, const uint8_t *pw, size_t pn, uint32_t iterations, const uint8_t random[32], uint8_t **out, size_t *on) {
 	uint8_t salt[16], iv[16], key[32];
-	if (!ak_os_random(salt, sizeof salt) || !ak_os_random(iv, sizeof iv)) ak_panic("crypto: the system has no randomness to give");
+	memcpy(salt, random, 16);
+	memcpy(iv, random + 16, 16);
 	ak_pbkdf2(AK_HASH_SHA256, pw, pn, salt, sizeof salt, iterations, key, sizeof key);
 	sbuf ct = {0};
 	size_t pad = 16 - n % 16;
@@ -1126,15 +1127,18 @@ const ak_lib_entry ak_std_crypto_keydecrypt[] = {
 	{NULL, NULL},
 };
 
-// encryptKey(der, password, iterations): PKCS#8 der as
-// EncryptedPrivateKeyInfo (DER), for PEM's ENCRYPTED PRIVATE KEY.
+// encryptKey(der, password, iterations, random): PKCS#8 der as
+// EncryptedPrivateKeyInfo (DER), for PEM's ENCRYPTED PRIVATE KEY, its
+// salt and IV random's 32 bytes (the caller's); none when random isn't
+// 32 bytes.
 static ak_val encrypt_fn(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
-	const ak_bytes *der = BYTES(0), *pw = BYTES(1);
+	const ak_bytes *der = BYTES(0), *pw = BYTES(1), *random = BYTES(3);
 	int64_t it = args[2].i;
+	if (len(random) != 32) return (ak_val){.p = NULL};
 	uint8_t *out;
 	size_t on;
-	ak_key_encrypt(data(der), len(der), data(pw), len(pw), (uint32_t)(it < 1 ? 1 : it > UINT32_MAX ? UINT32_MAX : it), &out, &on);
+	ak_key_encrypt(data(der), len(der), data(pw), len(pw), (uint32_t)(it < 1 ? 1 : it > UINT32_MAX ? UINT32_MAX : it), data(random), &out, &on);
 	ak_bytes *b = ak_bytes_new(out, on);
 	ak_free(out);
 	return (ak_val){.p = b};

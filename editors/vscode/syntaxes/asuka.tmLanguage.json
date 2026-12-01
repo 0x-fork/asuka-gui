@@ -332,7 +332,7 @@
     "declarations": {
       "patterns": [
         {
-          "match": "\\b(native|extern)\\s+(component|interface|struct|type)\\s+([\\p{L}\\p{Nl}_][\\p{L}\\p{Nl}\\p{M}\\p{Nd}\\p{Pc}]*)",
+          "match": "\\b(platform|extern)\\s+(component|interface|struct|type)\\s+([\\p{L}\\p{Nl}_][\\p{L}\\p{Nl}\\p{M}\\p{Nd}\\p{Pc}]*)",
           "captures": {
             "1": {
               "name": "storage.modifier.asuka"
@@ -506,7 +506,7 @@
         },
         {
           "name": "storage.modifier.asuka",
-          "match": "\\b(pub|native|extern|async|throws)\\b"
+          "match": "\\b(pub|pure|platform|extern|async|throws)\\b"
         },
         {
           "name": "keyword.other.asuka",

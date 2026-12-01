@@ -1,4 +1,4 @@
-// net.h: std/net's C (net.c, dns.c): what the two files share, and what
+// net.h: platform/net's C (net.c, dns.c): what the two files share, and what
 // the core's tests reach (core/test/net_test.c): IP addresses as text,
 // DNS messages, the resolver Linux uses.
 #ifndef AK_NET_H
@@ -21,8 +21,8 @@ void ak_ip_format(const uint8_t *b, int len, char out[46]);
 
 // ---- Errors ----
 
-// What went wrong, as std/net's NetError says it: the builtins reject
-// with "std/net:<case>:<detail>", which the package's Asuka reads back
+// What went wrong, as platform/net's NetError says it: the builtins reject
+// with "platform/net:<case>:<detail>", which the package's Asuka reads back
 // as its enum.
 typedef enum {
 	AK_NE_OK,
@@ -51,7 +51,7 @@ const char *ak_net_err_name(ak_net_err e);
 
 // ---- DNS ----
 
-// The record types std/net looks up.
+// The record types platform/net looks up.
 enum { AK_DNS_A = 1, AK_DNS_NS = 2, AK_DNS_CNAME = 5, AK_DNS_PTR = 12, AK_DNS_MX = 15, AK_DNS_TXT = 16, AK_DNS_AAAA = 28, AK_DNS_SRV = 33 };
 
 // A lookup's answer: its records as strings, each record's fields in a

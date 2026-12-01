@@ -35,7 +35,7 @@ pub struct Item {
 }
 
 /// The platform's pantry.
-pub native interface Pantry {
+pub platform interface Pantry {
   /// The pantry's name.
   fn name() -> string
   fn items(filter: string) -> [Item]
@@ -55,13 +55,13 @@ pub native interface Pantry {
 
 /// One of the pantry's shelves.
 /// @mainThread
-pub native interface Shelf {
+pub platform interface Shelf {
   fn stack(count: int, level: Level)
   fn close()
 }
 
 /// A dial: a value to pick, and what it says.
-pub native component Dial(value: float) {
+pub platform component Dial(value: float) {
   prop label: string = ""
   prop items: [Item] = []
   event changed(value: float)

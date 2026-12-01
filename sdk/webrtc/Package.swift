@@ -1,6 +1,6 @@
 // swift-tools-version:5.9
 // The platform/webrtc package's Swift, for iOS and macOS: the Asuka CLI builds it
-// with the apps that import the package (asuka native). WebRTC is Google's,
+// with the apps that import the package (asuka platform generate). WebRTC is Google's,
 // built as an XCFramework by stasel/WebRTC, pinned to one milestone's build
 // (M157) and its checksum. It's a binary target of this package's, not
 // stasel/WebRTC as a package: SwiftPM knows a package by its URL's or its

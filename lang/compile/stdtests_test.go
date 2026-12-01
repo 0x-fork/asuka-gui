@@ -9,7 +9,7 @@ import (
 )
 
 // The standard library's packages' own test blocks (a _test.asuka file
-// beside the package's code: std/term, std/decimal) pass, on the VM and
+// beside the package's code: platform/term, std/decimal) pass, on the VM and
 // compiled to C, as asuka test std/<name> runs them.
 func TestStdPackageTests(t *testing.T) {
 	ps, err := std.Packages()

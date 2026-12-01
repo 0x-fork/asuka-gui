@@ -1,2 +1,2 @@
-name = "@e2e/greeter"
+name = "greeter"
 version = "0.1.0"

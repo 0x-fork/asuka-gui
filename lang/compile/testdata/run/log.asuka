@@ -1,9 +1,9 @@
-// std/log: lines at a level with their fields, as text and as JSON, on
+// platform/log: lines at a level with their fields, as text and as JSON, on
 // the VM and compiled to C (core/src/std/log.c); in a test, on the
 // process's stderr, stamped by the test's clock.
 
-import std/log
-import std/os
+import platform/log
+import platform/os
 
 fn serve() {
   log.info("listening", ["port": "8080"])

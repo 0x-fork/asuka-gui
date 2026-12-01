@@ -43,15 +43,26 @@ asuka: 1 of 2 tests failed
 
 `mount` 把视图挂载到一个代替平台的替身上。它会记下应用创建的视图，但不会真的创建平台的视图。除此之外，一切都和应用真实运行时一样：它的状态、effect 和 task，Asuka 的布局、导航、列表绑定行、弹出面板（sheet）和警告框。
 
-应用会像在 iPhone 上一样运行（iOS，390 × 844 点）。`asuka test --platform android`（或 `mac`、`windows`、`linux`、`web`）可以让它以为自己运行在另一个平台上，用来测试应用按平台区分的行为：测试也会为那个平台编译，包含各个包为该平台准备的文件，`@platform` 也是那个平台。测试和 `asuka dev` 一样是开发构建：[`@debug`](language/control-flow.md#开发构建的代码) 为 true；`asuka test --release` 会把它设为 false，和你发布的应用一致。
+应用会像在 iPhone 上一样运行（iOS，390 × 844 点）。`asuka test --target android`（或 `mac`、`windows`、`linux`、`web`）可以让它以为自己运行在另一个平台上，用来测试应用按平台区分的行为：测试也会为那个平台编译，包含各个包为该平台准备的文件，`@target` 也是那个平台。测试和 `asuka dev` 一样是开发构建：[`@debug`](language/control-flow.md#开发构建的代码) 为 true；`asuka test --release` 会把它设为 false，和你发布的应用一致。
 
 唯一和平台不同的是文字的测量方式：不管什么字体，每个字符 8 点宽，每行 20 点高。视图的位置来自 Asuka 真实的布局计算，所以视图之间的相对位置是可信的，但精确到点的尺寸并不是。
 
-时间只在没有其他东西可以运行时才会推进：测试里的 `sleep(5s)`，或者某个 task 的定时器，都不会真的花时间；而一个等待某件永远不会发生的事的测试会立即失败（“the test never finished”）。
+时间只在没有其他东西可以运行时才会推进：测试里的 `sleep(5s)`，或者某个 task 的定时器，都不会真的花时间；而一个等待某件永远不会发生的事的测试会立即失败（“the test never finished”）。时钟也是测试自己的：platform/clock 的 `clock.now()` 从 2026-01-01T00:00:00Z 开始，只随测试的时间前进，设备的时区（`clock.zone()`）是 UTC，所以测试在每次运行、每台电脑上看到的日期都一样。
 
 核心在应用运行时报告的问题（白白等待另一个 load 的 load、没有任何提示的长时间保留：见[错误及其代码](development.md#错误及其代码)），`asuka test` 会在发生的地方连同代码一起打印出来；`asuka test --json` 则把它们、每个测试的结果（属性测试失败时还包括失败的输入）、每个基准测试的结果以及每个文件的覆盖率，各写成一行 JSON。
 
 除了用例测试，`asuka test` 还会用它生成的输入运行[属性测试](#属性测试)，对它们做[模糊测试](#模糊测试)，把值和[快照](#快照)比较，测量[基准测试](#基准测试)，统计[覆盖率](#覆盖率)；应用、包和命令行程序都一样适用。
+
+### 保留的结果
+
+`asuka test` 会保留通过的测试的结果，只有当测试要运行的东西变了才重新运行它：它的代码、这些代码调用和创建的东西、应用启动时的值、它要比较的快照、平台，以及属性测试的种子。改动别的测试、改注释，或者改动后编译器发现程序其实没变，都不会让它重新运行；这时会报告 `ok   name (cached)`，并重新显示它当时打印的内容和看到的诊断：
+
+```sh
+asuka test            # ok   counts (cached) ... 12 tests passed (11 cached)
+asuka test --no-cache # 运行所有测试
+```
+
+测试读取的、不属于代码的东西也算在内，就像 Go 的测试缓存那样：它读过的文件或目录（platform/fs、platform/sqlite 的数据库、归档文件）或环境变量一旦变了，测试就会重新运行。访问网络或运行其他程序的测试不会被保留：它得到的结果没法再读一次来比较。`--bench`、`--fuzz`、`--cover` 和 `--update` 总是会运行。
 
 ## 屏幕上显示什么
 
@@ -308,9 +319,9 @@ coverage: 85.7% of lines (12 of 14), 75.0% of branches (6 of 8)
 
 `--cover-lcov` 以 lcov 格式写出结果，编辑器（VS Code 的 Coverage Gutters）和 CI 服务（Codecov、Coveralls）都能读取；`--cover-html` 则生成一个页面，显示源代码，执行过的部分标为绿色，没执行过的标为红色。不加 `--cover` 时，不会统计任何东西。
 
-## 平台服务与原生包
+## 平台服务与平台包
 
-[原生包](native.md)的接口由平台实现，而 `asuka test` 没有这些实现：调用它们会抛出错误，就像在没有这项服务的平台上一样。通过 store 或 `provide` 把组件要用的东西交给它，测试则提供自己的版本：
+[平台包](native.md)的接口由平台实现，而 `asuka test` 没有这些实现：调用它们会抛出错误，就像在没有这项服务的平台上一样。通过 store 或 `provide` 把组件要用的东西交给它，测试则提供自己的版本：
 
 ```asuka
 test "archiving removes the row" {
@@ -327,7 +338,7 @@ test "archiving removes the row" {
 
 `asuka test` 测试的是应用的行为：显示什么，以及用户操作时会发生什么。每个平台如何绘制它，是平台自己的事。要在各平台上查看你的应用：
 
-- `asuka dev --platform ios|android|web` 会在 iOS 模拟器、Android 模拟器、手机或浏览器中运行应用，并在保存时重新加载。
+- `asuka dev --target ios|android|web` 会在 iOS 模拟器、Android 模拟器、手机或浏览器中运行应用，并在保存时重新加载。
 - `asuka test --gui` 会在那里运行应用的流程，也就是用户在应用里的一连串操作：参见[GUI 测试](#gui-测试流程)。
 - 在桌面端，`ASUKA_SNAPSHOT=out.png` 会在窗口显示后把它保存为 PNG，不抢占焦点，然后退出（`ASUKA_DUMP=1` 还会在旁边写出视图树）。`ASUKA_SCRIPT` 会先执行一些步骤（`tap:Add`、`type:hello`）：参见[开发](development.md#快照与脚本)。
 - 在 Linux 上，在 Xvfb 下（`xvfb-run -a dbus-run-session`）运行，就能在没有显示器的环境（比如 CI）中做到这一点。
@@ -352,9 +363,9 @@ notsee Note: hello
 `asuka test --gui` 像 `asuka dev` 那样运行应用来执行这些流程，每个流程都从头开始，所有 `state` 都是初始值，并报告每个流程的结果：
 
 ```
-asuka test --gui --platform ios       # iOS 模拟器（用 --device 选择）
-asuka test --gui --platform android   # Android 模拟器或手机
-asuka test --gui --platform web       # 无头 Chrome
+asuka test --gui --target ios         # iOS 模拟器（用 --device 选择）
+asuka test --gui --target android     # Android 模拟器或手机
+asuka test --gui --target web         # 无头 Chrome
 asuka test --gui                      # 这台电脑
 asuka test --gui --junit flows.xml    # 同时把每个流程的结果写成 JUnit XML，供 CI 使用
 ```
@@ -404,7 +415,7 @@ asuka test --gui --junit flows.xml    # 同时把每个流程的结果写成 JUn
 
 | 步骤 | 作用 |
 |---|---|
-| `relaunch` | 结束应用的进程，再重新启动：状态从头开始，而它保存下来的东西（文件、数据库、`std/storage`）还在。 |
+| `relaunch` | 结束应用的进程，再重新启动：状态从头开始，而它保存下来的东西（文件、数据库、`platform/storage`）还在。 |
 | `background` | 应用进入后台，就像用户离开它时那样：应用的生命周期处理函数会收到。 |
 | `foreground` | 应用回到前台。 |
 | `openlink <url>` | 用一个链接打开应用，就像在别处点了这个链接（`on openURL`、路由）。在 Android 模拟器上，scheme 与 `asuka.toml` 中一致的链接会经过系统。 |

@@ -144,7 +144,7 @@ type SourceFile struct {
 	Comments []*Comment      // every comment of the file, in source order, wherever the tree keeps it
 }
 
-// An ImportDecl is import std/http, import ./components .{Row, Card}
+// An ImportDecl is import platform/http, import ./components .{Row, Card}
 // as c.
 type ImportDecl struct {
 	Span
@@ -158,7 +158,7 @@ type ImportDecl struct {
 	Alias    *Ident   // as name; nil for none
 }
 
-// PathString is the import's path as written: std/http, ./components.
+// PathString is the import's path as written: platform/http, ./components.
 func (d *ImportDecl) PathString() string {
 	var b strings.Builder
 	if d.Up > 0 {
@@ -205,7 +205,7 @@ type ParamList struct {
 }
 
 // A ComponentDecl is component Name<T>(params) { … }, or with Native
-// set, native component Name(params) { … }.
+// set, platform component Name(params) { … }.
 type ComponentDecl struct {
 	Span
 	Trivia
@@ -343,7 +343,7 @@ type CaseParam struct {
 }
 
 // An InterfaceDecl is interface Name { signatures and fields }, or with
-// Native set, native interface Name { … }.
+// Native set, platform interface Name { … }.
 type InterfaceDecl struct {
 	Span
 	Trivia
@@ -389,17 +389,25 @@ type FuncDecl struct {
 	TypeParams []*TypeParam
 	TypeAngles Angles // the <…> around TypeParams
 	Params     *ParamList
-	Throws     Pos  // NoPos if it doesn't throw
-	Result     Type // nil for none (void)
-	Body       *Block
-	Value      Expr // fn f() -> T = expr
-	// Native: native fn f(…) -> T, with no body: the runtime implements
-	// it (the standard library's). NativePrefix: native(prefix) fn f,
+	Throws     Pos // NoPos if it doesn't throw
+	// ThrowsTypes: throws(MailError, ParseError), the errors it may
+	// throw, said (rfcs/0018); none: inferred from its body.
+	ThrowsTypes  []Type
+	ThrowsRparen Pos
+	Result       Type // nil for none (void)
+	Body         *Block
+	Value        Expr // fn f() -> T = expr
+	// Native: platform fn f(…) -> T, with no body: the runtime implements
+	// it (the standard library's). NativePrefix: platform(prefix) fn f,
 	// the builtin prefix.f rather than the package's (<package>.f), so
 	// its C is a table of its own, which only an app that calls one of
 	// its builtins links (lang/LOWERING.md).
 	Native       Pos
 	NativePrefix *Ident
+	// Pure: pure platform fn f(…) -> T, a platform fn whose result is a
+	// function of its arguments alone, which reads and changes nothing
+	// else (rfcs/0018): what's made at build time may call it.
+	Pure Pos
 	// Extern: extern fn f(…) -> T, with no body: a C function of that
 	// name (RFC 0008, docs/c.md).
 	Extern Pos
@@ -910,10 +918,10 @@ type SelfExpr struct {
 	Span
 }
 
-// An AtExpr is a compile-time constant: @platform, the platform the
+// An AtExpr is a compile-time constant: @target, the platform the
 // program is compiled for, @debug, whether it's a development build, or
 // @define("KEY", default), a value the build gives (asuka.toml's
-// [defines], --define). Name is what follows the @ ("platform"); Args,
+// [defines], --define). Name is what follows the @ ("target"); Args,
 // the arguments in parentheses right after it (nil for none).
 type AtExpr struct {
 	Span

@@ -12,6 +12,8 @@ import (
 
 	"github.com/egoist/asuka/internal/appbuild"
 	"github.com/egoist/asuka/internal/pkgs"
+	"github.com/egoist/asuka/lang/check"
+	"github.com/egoist/asuka/lang/compile"
 	"github.com/egoist/asuka/lang/doc"
 	"github.com/egoist/asuka/std"
 )
@@ -67,6 +69,7 @@ func cmdDoc(args []string) error {
 // directory), a directory, or "" for this directory's.
 func loadDoc(arg string) (*doc.Package, error) {
 	if p, ok := doc.Builtin(arg); ok {
+		p.Class = "pure" // the compiler's own: json, math, embed
 		return p, nil
 	}
 	if std.Reserved(arg) {
@@ -74,7 +77,7 @@ func loadDoc(arg string) (*doc.Package, error) {
 		if !ok {
 			return nil, fmt.Errorf("doc: there's no %s (asuka doc --all lists them in the docs: /docs/std, /docs/platform)", arg)
 		}
-		return doc.Load(dir, arg)
+		return docAt(dir, arg)
 	}
 	if arg == "" || strings.HasPrefix(arg, ".") || filepath.IsAbs(arg) || isDir(arg) {
 		dir := arg
@@ -88,7 +91,7 @@ func loadDoc(arg string) (*doc.Package, error) {
 		} else if abs, err := filepath.Abs(dir); err == nil {
 			path = filepath.Base(abs)
 		}
-		return doc.Load(dir, path)
+		return docAt(dir, path)
 	}
 	proj, err := appbuild.Load(".")
 	if err != nil {
@@ -98,7 +101,54 @@ func loadDoc(arg string) (*doc.Package, error) {
 	if !ok {
 		return nil, fmt.Errorf("doc: %s isn't a package of the standard library, the platform SDK or this project's dependencies, nor a directory", arg)
 	}
-	return doc.Load(dir, arg)
+	return docAt(dir, arg)
+}
+
+// docAt reads the documentation of the package in dir (imported as
+// path), with what checking it says: what its functions throw, and
+// whether it's pure or a platform package.
+func docAt(dir, path string) (*doc.Package, error) {
+	res, err := compile.Dir(dir, &compile.Options{CheckOnly: true, NoTests: true, NoCatalogs: true})
+	var throws doc.Throws
+	class := ""
+	if err == nil && res.Program != nil && res.Program.Root != nil {
+		throws = docThrows(res)
+		class = compile.Classify(res.Program, res.Fset)[res.Program.Root].String()
+	}
+	p, err := doc.LoadThrows(dir, path, throws)
+	if err == nil {
+		p.Class = class
+	}
+	return p, err
+}
+
+// docThrows is what the functions of the package res checked that say
+// only throws may throw (rfcs/0018), as checking it infers.
+func docThrows(res *compile.Result) doc.Throws {
+	root := res.Program.Root
+	out := doc.Throws{}
+	add := func(key string, f *check.Function) {
+		if f.Decl == nil || !f.Decl.Throws.IsValid() || len(f.Decl.ThrowsTypes) > 0 {
+			return
+		}
+		if set := f.Errors(); !set.Any && !set.IsEmpty() {
+			out[key] = set.Names(root)
+		}
+	}
+	for _, f := range root.Funcs {
+		if f.Recv == nil && f.Static == nil {
+			add(f.Name(), f)
+		}
+	}
+	for _, t := range root.Types {
+		for name, f := range t.Methods {
+			add(t.Name()+"."+name, f)
+		}
+		for name, f := range t.Statics {
+			add(t.Name()+"."+name, f)
+		}
+	}
+	return out
 }
 
 func isDir(p string) bool {
@@ -127,7 +177,7 @@ func writeAllDocs(dir string) error {
 	}
 	var es []entry
 	for path, d := range ps {
-		p, err := doc.Load(d, path)
+		p, err := docAt(d, path)
 		if err != nil {
 			return fmt.Errorf("doc: %s: %v", path, err)
 		}
@@ -135,6 +185,7 @@ func writeAllDocs(dir string) error {
 	}
 	for _, path := range doc.BuiltinPaths() {
 		p, _ := doc.Builtin(path)
+		p.Class = "pure"
 		es = append(es, entry{path, p})
 	}
 	sort.Slice(es, func(i, j int) bool { return es[i].path < es[j].path })

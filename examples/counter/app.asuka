@@ -1,7 +1,7 @@
 // Counter is the smallest Asuka app: state, a Text that reads it and a
 // Button that writes it.
 //
-//   asuka dev --platform ios examples/counter
+//   asuka dev --target ios examples/counter
 
 component Counter {
   state count = 0

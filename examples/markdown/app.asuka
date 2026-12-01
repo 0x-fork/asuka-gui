@@ -2,10 +2,11 @@
 // and shown incrementally: each chunk parses and updates only the block
 // being written. The whole reply is one selection.
 //
-//   asuka dev --platform ios examples/markdown
+//   asuka dev --target ios examples/markdown
 
 import std/embed
 import std/markdown
+import platform/device
 
 screen Reply {
   state text = ""
@@ -38,7 +39,10 @@ screen Reply {
         disabled: streaming
         on press { try await stream() }
       }
-      markdown.View(text) { streaming: streaming }
+      markdown.View(text) {
+        streaming: streaming
+        on link(url) { device.openURL(url) }
+      }
     }
   }
 }

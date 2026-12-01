@@ -1,5 +1,5 @@
 // Typed native modules (//asuka:native) and views (//asuka:view): what
-// the Kotlin that asuka native generates for a package calls, and what
+// the Kotlin that asuka platform generate writes for a package calls, and what
 // the core's calls reach through JNI (core/src/abi/jni_android.c), from
 // any thread.
 //
@@ -217,7 +217,7 @@ class AsukaMalformedException : Exception("asuka: a malformed call")
 
 class AsukaClosedException : Exception("asuka: the object is closed")
 
-/** A Go package's native code, as asuka native generates it: the host finds it by its class's name (the module's Kotlin, in Go). */
+/** A Go package's native code, as asuka platform generate writes it: the host finds it by its class's name (the module's Kotlin, in Go). */
 interface AsukaModuleProvider {
     fun make(iface: Int): Any
     fun call(obj: Any, iface: Int, method: Int, r: AsukaNativeReader, w: AsukaNativeWriter)

@@ -26,11 +26,12 @@
 
 import std/crypto
 import platform/dialog
-import std/fs
+import platform/fs
 import std/i18n
 import std/json
 import platform/recent
 import std/time
+import platform/clock
 
 /// A kind of file the documents are (list the same in asuka.toml's
 /// fileTypes).
@@ -60,7 +61,7 @@ pub enum State {
 }
 
 /// The platform's files.
-native interface Files {
+platform interface Files {
   /// The file's bytes.
   async fn read(path: string) -> bytes
   /// Writes data to path, whole (a temporary file renamed over it).
@@ -78,7 +79,7 @@ native interface Files {
 let files = try? Files()
 
 // The files through the platform's code (coordinated, off the main
-// thread) where it has some, else std/fs's (the web's, a test's).
+// thread) where it has some, else platform/fs's (the web's, a test's).
 
 async fn readFile(path: string) throws -> bytes {
   if let f = files {
@@ -97,7 +98,7 @@ async fn writeFile(path: string, data: bytes) throws {
 
 /// When path last changed, as a stamp a document compares with the next
 /// (0: it isn't there): the platform's milliseconds since 1970, or
-/// std/fs's nanoseconds.
+/// platform/fs's nanoseconds.
 async fn modifiedOf(path: string) throws -> int {
   if let f = files {
     return try await f.modified(path)
@@ -408,7 +409,7 @@ pub store Document<T>(path: string, read: fn(bytes) throws -> T, write: fn(T) ->
     if lastVersion == none {
       lastVersion = listVersions(dir).first()?.at
     }
-    let now = time.now()
+    let now = clock.now()
     if !always && !versionNext {
       if let last = lastVersion {
         if now - last < versionEvery {
@@ -576,7 +577,7 @@ pub store Document<T>(path: string, read: fn(bytes) throws -> T, write: fn(T) ->
         let dir = recoveryDir()
         try fs.mkdirAll(dir)
         if copy.isEmpty() {
-          copy = "{time.now().unixNano()}"
+          copy = "{clock.now().unixNano()}"
         }
         try await writeFile(fs.join([dir, "{copy}.data"]), write(c))
         try await writeFile(fs.join([dir, "{copy}.json"]), json.encode(Copy(file: file, name: name, known: known)).bytes())
@@ -614,11 +615,11 @@ pub fn documentsDir() -> string = fs.join([fs.appDir(), "Documents"])
 
 /// Whether the app runs on a desktop: a window per document, there.
 fn onDesktop() -> bool {
-  let p = environment().platform
+  let p = environment().target
   return p == .macOS || p == .windows || p == .linux
 }
 
-fn onMac() -> bool = environment().platform == .macOS
+fn onMac() -> bool = environment().target == .macOS
 
 // ---- Words ----
 

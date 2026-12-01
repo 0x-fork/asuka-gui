@@ -67,7 +67,7 @@ func (a *asukaApp) displayName() string {
 }
 
 // deps are the packages the program imports, all the way down, by
-// import path (platform/location, @acme/charts).
+// import path (platform/location, charts).
 func (a *asukaApp) deps() []string { return a.used().ImportList() }
 
 // imports reports whether the program imports pkg (platform/location).
@@ -88,11 +88,11 @@ func (a *asukaApp) used() *appbuild.Uses {
 }
 
 // loadApp reads the app in dir: its asuka.toml, its dependencies
-// (installed from asuka.lock when it has any), and what its sources
+// (fetched into the build cache when it has any), and what its sources
 // import and name, from which its permissions and its platforms'
 // features follow.
 //
-// platform is the --platform it's for (ios, mac...): its packages' files
+// platform is the --target it's for (ios, mac...): its packages' files
 // for that platform are the ones whose uses count.
 func loadApp(dir, platform string) (*asukaApp, error) {
 	proj, err := appbuild.Load(dir)
@@ -141,7 +141,7 @@ func (a *asukaApp) refresh() {
 }
 
 // compile compiles the app for platform to its module (its packages'
-// files for platform, @platform's branches), printing its diagnostics;
+// files for platform, @target's branches), printing its diagnostics;
 // an error says it didn't compile. Its test blocks are left out (and the
 // test builtins with them, which only asuka test's fake host has): this
 // is the module a player loads and a release compiles to C.

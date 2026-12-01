@@ -2,12 +2,12 @@
 
 import std/json
 
-native interface Battery {
-  level: float // ERROR "a native interface has methods only"
+platform interface Battery {
+  level: float // ERROR "a platform interface has methods only"
   fn charge() -> float
 }
 
-struct Fake: Battery { // ERROR "Battery is a native interface: its platforms' code implements it"
+struct Fake: Battery { // ERROR "Battery is a platform interface: its platforms' code implements it"
   x: int
 }
 

@@ -408,7 +408,7 @@ pub struct Request {
 /// (PKPaymentButton, the CSS one in Safari), Google Pay's (PayButton),
 /// with its logo and words in the user's language. Show it where
 /// available() says the wallet can pay; elsewhere it's nothing.
-pub native component PayButton() {
+pub platform component PayButton() {
   prop type: ButtonType = .buy
   /// Its colors.
   prop variant: ButtonVariant = .automatic
@@ -528,7 +528,7 @@ struct Sheet {
 }
 
 /// The platform's wallet.
-native interface Wallets {
+platform interface Wallets {
   async fn available(request: Sheet) -> Availability
   /// Shows the sheet, calls asked with its questions (each answered with
   /// answer), and returns the payment once it closes paid; throws

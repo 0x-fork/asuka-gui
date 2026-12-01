@@ -30,7 +30,7 @@ var fragments = map[string]bool{"Boundary": true, "Router": true, "Route": true}
 // may show a view, or none when nothing does (only windows, tray icons,
 // menus, hotkeys and the like). It's decided as the app compiles, by
 // what the code may show on the platform it compiles for (an if on
-// @platform takes its branch), not by what its state shows at the time.
+// @target takes its branch), not by what its state shows at the time.
 func (b *fb) mainKind(views []syntax.Item) int {
 	if b.mainWindow != nil {
 		return mainWindow
@@ -89,7 +89,7 @@ func (a *viewsAnalysis) item(it syntax.Item, sc *slotScope) bool {
 }
 
 func (a *viewsAnalysis) ifStmt(s *syntax.IfStmt, sc *slotScope) bool {
-	// A condition known as the app compiles (@platform's): the branch the
+	// A condition known as the app compiles (@target's): the branch the
 	// platform has.
 	if f := a.l.foldCond(s.Cond); f.known {
 		if f.val {
@@ -144,7 +144,7 @@ func (a *viewsAnalysis) expr(x syntax.Expr, sc *slotScope) bool {
 		return true
 	}
 	if comp.Native || comp.Body == nil {
-		return true // a native component: a view of the platform's
+		return true // a platform component: a view of the platform's
 	}
 	if a.active[ec.Comp] {
 		return false

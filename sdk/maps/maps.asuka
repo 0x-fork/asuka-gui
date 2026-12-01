@@ -179,7 +179,7 @@ pub enum MapType {
 
 /// A map. Give it a size, or grow; a Ref on it is for moveTo,
 /// moveCamera, fit and camera.
-pub native component View {
+pub platform component View {
   /// Where the map shows; changing it moves the map there (animated).
   /// Bound, it follows the user's moves too.
   prop region: Region = Region()
@@ -244,7 +244,7 @@ pub native component View {
 
 // The maps on screen, for the functions that move one: each finds its
 // map by the Ref it's in.
-native interface Maps {
+platform interface Maps {
   /// @mainThread
   fn moveTo(view: Ref, region: Region, animated: bool)
   /// @mainThread

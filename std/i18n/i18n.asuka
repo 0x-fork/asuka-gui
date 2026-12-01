@@ -3,17 +3,20 @@
 //
 //   import std/i18n
 //
-//   Text(i18n.formatNumber(1234567.891))          // 1,234,567.891; 1.234.567,891
-//   Text(i18n.formatDate(time.now(), date: .long)) // January 5, 2026
-//   Text(i18n.formatRelative(post.at))             // 3 hours ago; vor 3 Stunden
-//   Button(i18n.autonym("de")) { on press { i18n.setLocale("de") } }
+//   Text(i18n.formatNumber(1234567.891))             // 1,234,567.891; 1.234.567,891
+//   Text(i18n.formatDate(clock.now(), date: .long))   // January 5, 2026
+//   Text(i18n.formatRelative(post.at, now: clock.now()))  // 3 hours ago; vor 3 Stunden
+//   Button(i18n.autonym("de")) { on press { locale.set("de") } }
 //
 // The language follows the user's (the system's preferred languages,
-// matched against the app's catalogs), unless setLocale chose one.
-// Everything here that reads it, read in a binding, follows it, as tr's
-// messages do. Numbers and dates use the data of the app's catalogs'
-// languages (an app without catalogs writes English's), in the user's
-// hour cycle.
+// matched against the app's catalogs), unless platform/locale's set
+// chose one. It's the UI's state, as environment() is: everything here
+// that reads it, read in a binding, follows it, as tr's messages do.
+// What reaches the device (the user's languages and regional formats,
+// choosing the app's language) is platform/locale's. Numbers and dates
+// use the data of the app's catalogs' languages (an app without catalogs
+// writes English's), in the user's hour cycle; a date is written on its
+// own clock (its zone's: inZone(clock.zone()) for the device's).
 
 import std/time
 
@@ -23,44 +26,17 @@ import std/time
 /// January 5, 2026). none leaves it out.
 pub enum DateStyle { none, short, medium, long, full }
 
-/// The user's regional formats: the locale of the formats (which may be
-/// another language's than the app's), the first day of the week (1
-/// Sunday ... 7 Saturday) and the hour cycle (12 or 24).
-pub struct Region {
-  locale: string
-  firstWeekday: int
-  hourCycle: int
-}
-
 /// The language the app shows, a BCP 47 tag of its catalogs' ("de",
 /// "zh-Hant"), or a pseudo locale (en-XA, ar-XB).
-pub native fn locale() -> string
-
-/// Shows another language at once (of the app's: the best match), and
-/// keeps it for the next launches where the system keeps an app's
-/// language (iOS's and macOS's Settings, Android 13's per-app language);
-/// "" follows the user's languages again. It throws on a tag that names
-/// no language.
-pub fn setLocale(tag: string) { set_locale(tag) }
+pub platform fn locale() -> string
 
 /// The languages the app is written in, its source language first: its
 /// catalogs'.
-pub native fn languages() -> [string]
-
-/// Says which languages the app is written in, its own first, for an
-/// app that translates its text itself, without catalogs (an app with
-/// catalogs has theirs).
-pub fn setLanguages(tags: [string]) { set_languages(tags) }
-
-/// The languages the user reads, most preferred first.
-pub fn preferredLanguages() -> [string] = preferred_languages()
+pub platform fn languages() -> [string]
 
 /// Whether the app is laid out right to left (its language is written
 /// so, or asuka dev --dir rtl).
 pub fn isRTL() -> bool = is_rtl()
-
-/// The user's regional formats.
-pub native fn region() -> Region
 
 /// The locale numbers and dates are written in: the language shown,
 /// with the user's formats (en-GB-u-fw-mon-hc-h23).
@@ -68,7 +44,7 @@ pub fn formatLocale() -> string = format_locale()
 
 /// A language's name in itself: "Deutsch", "日本語", "العربية", for a
 /// menu of the app's languages (an unknown tag as it is).
-pub native fn autonym(tag: string) -> string
+pub pure platform fn autonym(tag: string) -> string
 
 /// n in the language's way: its digits, its separators, its grouping
 /// (1,234,567.891; 1.234.567,891; 12,34,567), with at least min and at
@@ -98,10 +74,10 @@ pub fn formatInt(n: int, grouping: bool = true) -> string = format_int(n, if gro
 /// ٪٢٥.
 pub fn formatPercent(ratio: float, fractionDigits: int = 0) -> string = format_number(ratio, 1, fractionDigits, fractionDigits)
 
-/// A time (std/time's: time.now()) in the device's time zone: its
-/// date, its time or both, in styles, in the language's patterns and the
-/// user's hour cycle. No style at all is a medium date.
-pub fn formatDate(t: time.Time, date: DateStyle = .medium, time: DateStyle = .none) -> string = format_date(t.instant, date, time)
+/// A time on its own clock (its zone's: t.inZone(clock.zone()) for the
+/// device's): its date, its time or both, in styles, in the language's
+/// patterns and the user's hour cycle. No style at all is a medium date.
+pub fn formatDate(t: time.Time, date: DateStyle = .medium, time: DateStyle = .none) -> string = format_date(t.instant, t.offset, date, time)
 
 /// The fields formatFields writes of a time, as CLDR's skeletons name
 /// them: each in the language's order and words, and the hours in the
@@ -142,24 +118,21 @@ pub enum RelativeStyle { long, short, narrow }
 
 /// A time as it's seen from now, in the language's words: "in 3 hours",
 /// "2 days ago", "last month". The unit is the largest of years, months,
-/// weeks, days, hours, minutes and seconds between them on the device's
-/// calendar that isn't 0, its count truncated, as Apple's
+/// weeks, days, hours, minutes and seconds between them on now's clock
+/// (its zone's calendar) that isn't 0, its count truncated, as Apple's
 /// RelativeDateTimeFormatter picks it: "1 day ago" until it's 2 days,
 /// and 01:00 says "2 hours ago" of 23:00 the day before. Unless numeric,
 /// what the language has a word for is said by it: "now" (under a
-/// second), "yesterday", "tomorrow", "last week", "next year". Read in a
-/// binding, it follows the language, not the clock: show it again when
-/// time passes.
-pub fn formatRelative(t: time.Time, now: time.Time = time.now(), style: RelativeStyle = .long, numeric: bool = false) -> string = format_relative(t.instant, now.instant, style, numeric)
+/// second), "yesterday", "tomorrow", "last week", "next year". now is
+/// platform/clock's now() (or a ticker's time, to say it again as time
+/// passes); read in a binding, it follows the language.
+pub fn formatRelative(t: time.Time, now: time.Time, style: RelativeStyle = .long, numeric: bool = false) -> string = format_relative(t.instant, now.instant, now.offset, style, numeric)
 
-native fn set_locale(tag: string)
-native fn set_languages(tags: [string])
-native fn preferred_languages() -> [string]
-native fn is_rtl() -> bool
-native fn format_locale() -> string
-native fn format_number(n: float, flags: int, minFrac: int, maxFrac: int) -> string
-native fn format_decimal(amount: string, flags: int, minFrac: int, maxFrac: int, currency: string) -> string
-native fn format_int(n: int, flags: int) -> string
-native fn format_date(t: int, date: DateStyle, time: DateStyle) -> string
-native fn format_fields(t: int, offset: int, fields: DateFields) -> string
-native fn format_relative(t: int, now: int, style: RelativeStyle, numeric: bool) -> string
+platform fn is_rtl() -> bool
+platform fn format_locale() -> string
+platform fn format_number(n: float, flags: int, minFrac: int, maxFrac: int) -> string
+platform fn format_decimal(amount: string, flags: int, minFrac: int, maxFrac: int, currency: string) -> string
+platform fn format_int(n: int, flags: int) -> string
+platform fn format_date(t: int, offset: int, date: DateStyle, time: DateStyle) -> string
+platform fn format_fields(t: int, offset: int, fields: DateFields) -> string
+platform fn format_relative(t: int, now: int, offset: int, style: RelativeStyle, numeric: bool) -> string

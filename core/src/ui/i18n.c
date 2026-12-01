@@ -7,8 +7,8 @@
 //
 // Dates: the compiler resolved every pattern (each style pair's and each
 // skeleton's, for both hour cycles) with package i18n, so the core only
-// interprets CLDR's pattern letters over the language's names, in the
-// device's time zone (ak_zone_offset).
+// interprets CLDR's pattern letters over the language's names, on a
+// time's own clock (its offset).
 #include "ui/i18n.h"
 #include "ui/ui_ext.h"
 #include "base/thread.h"
@@ -710,14 +710,6 @@ static civil civil_at(int64_t ns, int32_t offset, bool utc) {
 	return c;
 }
 
-// civil_of is the wall clock at ns in the device's zone.
-static civil civil_of(int64_t ns) {
-	int64_t secs = ns / 1000000000 - (ns % 1000000000 < 0);
-	bool utc = false;
-	int32_t offset = ak_zone_offset(secs, &utc);
-	return civil_at(ns, offset, utc);
-}
-
 typedef struct {
 	sbuf *out;
 	const cat_lang *l;
@@ -950,10 +942,11 @@ static void format_civil(sbuf *out, const cat_lang *l, ak_span pattern, civil t,
 	ak_free(b.p);
 }
 
-// format_date writes ns (since the Unix epoch, in the device's zone) by
-// pattern, a pattern of CLDR's, in language l's names and digits.
-static void format_date(sbuf *out, const cat_lang *l, ak_span pattern, int64_t ns, int first_weekday) {
-	format_civil(out, l, pattern, civil_of(ns), first_weekday);
+// format_date writes ns (since the Unix epoch, on the clock offset
+// seconds east of UTC) by pattern, a pattern of CLDR's, in language l's
+// names and digits.
+static void format_date(sbuf *out, const cat_lang *l, ak_span pattern, int64_t ns, int32_t offset, int first_weekday) {
+	format_civil(out, l, pattern, civil_at(ns, offset, offset == 0), first_weekday);
 }
 
 // date_pattern is language l's pattern for a date style and a time style
@@ -1255,12 +1248,18 @@ static void run_nodes(fmt_ctx *f, ak_reader *r, const decimal *pound, int depth)
 			uint32_t sk = ak_read_u32(r);
 			const cat_lang *l = f->formats && f->formats->dates ? f->formats : f->lang;
 			if (!a.present) break;
-			if (a.kind != AK_K_INT || !l || !l->dates) {
+			// A Time: its instant and its offset (lang/ir's tr.go), on its
+			// own clock; an int: an instant, on UTC's.
+			int64_t ns = a.v.i;
+			int32_t off = 0;
+			const ak_struct *pair = a.kind == AK_K_REF ? a.v.p : NULL;
+			if (pair && pair->shape->nfields == 2) ns = pair->f[0].i, off = (int32_t)pair->f[1].i;
+			if ((a.kind != AK_K_INT && !pair) || !l || !l->dates) {
 				put_value(f, a);
 				break;
 			}
 			sbuf s = {0};
-			format_date(&s, l, date_pattern(f->cat, l, ds, ts, sk, f->hour_cycle), a.v.i, f->first_weekday);
+			format_date(&s, l, date_pattern(f->cat, l, ds, ts, sk, f->hour_cycle), ns, off, f->first_weekday);
 			put_placeholder(f, s.p ? s.p : "", s.len);
 			ak_free(s.p);
 			break;
@@ -1547,25 +1546,25 @@ ak_str *ak_i18n_format_int(int64_t v, int flags) {
 	return sb_str(&s);
 }
 
-ak_str *ak_i18n_format_date(int64_t ns, int date_style, int time_style) {
+ak_str *ak_i18n_format_date(int64_t ns, int32_t offset, int date_style, int time_style) {
 	const cat_lang *l = shown_formats();
 	if (date_style == 0 && time_style == 0) date_style = 2;
 	if (!l || !l->dates || date_style < 0 || date_style > 4 || time_style < 0 || time_style > 4) {
-		// No catalog's dates: ISO 8601, in the device's zone.
-		civil t = civil_of(ns);
+		// No catalog's dates: ISO 8601, on the time's own clock.
+		civil t = civil_at(ns, offset, offset == 0);
 		char buf[64];
 		snprintf(buf, sizeof buf, "%04lld-%02d-%02d %02d:%02d", (long long)t.year, t.month, t.day, t.hour, t.minute);
 		return ak_str_c(buf);
 	}
 	sbuf s = {0};
 	int hc = ak_locale_hour_cycle();
-	format_date(&s, l, l->styles[(date_style * 5 + time_style) * 2 + (hc == 24)], ns, ak_locale_first_weekday());
+	format_date(&s, l, l->styles[(date_style * 5 + time_style) * 2 + (hc == 24)], ns, offset, ak_locale_first_weekday());
 	return sb_str(&s);
 }
 
 ak_str *ak_i18n_format_fields(int64_t ns, int32_t offset, int fields) {
 	const cat_lang *l = shown_formats();
-	civil t = civil_at(ns, offset, false);
+	civil t = civil_at(ns, offset, offset == 0);
 	if (!l || !l->dates || !l->skels || fields < 0 || fields >= AK_I18N_FIELDS || (uint32_t)fields >= l->nskels) {
 		// No catalog's dates: ISO 8601's numbers, as format_date writes.
 		char buf[64];
@@ -1606,10 +1605,10 @@ static int64_t in_day(const civil *c) {
 	return (int64_t)c->hour * 3600000000000 + (int64_t)c->minute * 60000000000 + (int64_t)c->second * 1000000000 + c->nanosecond;
 }
 
-int ak_i18n_relative_unit(int64_t t, int64_t now, int64_t *n) {
+int ak_i18n_relative_unit(int64_t t, int64_t now, int32_t offset, int64_t *n) {
 	int64_t a = now, b = t, sign = 1;
 	if (t < now) a = t, b = now, sign = -1;
-	civil ca = civil_of(a), cb = civil_of(b);
+	civil ca = civil_at(a, offset, offset == 0), cb = civil_at(b, offset, offset == 0);
 	// Whole months: b's place in its month before a's in its own takes
 	// one off.
 	int64_t months = (cb.year - ca.year) * 12 + (cb.month - ca.month);
@@ -1641,9 +1640,9 @@ static ak_span rel_field(ak_span s, int i) {
 	return (ak_span){s.p + at, end ? (size_t)(end - (s.p + at)) : s.len - at};
 }
 
-ak_str *ak_i18n_format_relative(int64_t t, int64_t now, int style, bool numeric) {
+ak_str *ak_i18n_format_relative(int64_t t, int64_t now, int32_t offset, int style, bool numeric) {
 	int64_t n;
-	int unit = ak_i18n_relative_unit(t, now, &n);
+	int unit = ak_i18n_relative_unit(t, now, offset, &n);
 	if (style < 0 || style > 2) style = 0;
 	int64_t abs = n < 0 ? -n : n;  // n is far from INT64_MIN: years at most
 	const cat_lang *l = shown_formats();

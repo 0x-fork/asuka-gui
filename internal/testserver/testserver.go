@@ -1,4 +1,4 @@
-// Package testserver is the server std/http's and std/websocket's tests
+// Package testserver is the server platform/http's and platform/websocket's tests
 // talk to on every platform (Swift on this Mac, Kotlin, the web's
 // JavaScript under Node, the desktops' C): bodies that come over time,
 // server-sent events, and a WebSocket echo (RFC 6455, its server side

@@ -4,7 +4,7 @@
 
 import platform/device
 
-let ios = environment().platform == .iOS
+let ios = environment().target == .iOS
 
 /// iOS's version: iOS 26 rounds its cells more.
 state iosMajor = 26

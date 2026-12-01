@@ -1,9 +1,9 @@
 # 程序
 
-除了应用和库，Asuka 还能写**程序**：没有窗口、也没有视图的命令行工具。只要一个包的文件里声明了 `fn main()`，它就是程序，就像 Go 的 `package main`、Cargo 的 `src/main.rs`。程序的构建方式和应用一样：同一门语言、同一套标准库（文件、JSON、时间、SQLite、HTTP……），并编译成 macOS、Windows 和 Linux 上的原生可执行文件。
+除了应用和包，Asuka 还能写**程序**：没有窗口、也没有视图的命令行工具。只要一个包的文件里声明了 `fn main()`，它就是程序，就像 Go 的 `package main`、Cargo 的 `src/main.rs`。程序的构建方式和应用一样：同一门语言、同一套包（`std/json` 和 `std/time`、`platform/fs`、`platform/http`、`platform/sqlite`……），并编译成 macOS、Windows 和 Linux 上的原生可执行文件。
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   let name = os.args().first() ?? "world"
@@ -21,14 +21,14 @@ asuka test              # 运行它的测试块
 asuka build             # 生成可执行文件 dist/greet
 ```
 
-`asuka new` 创建应用，`asuka new --lib` 创建库，`asuka new --bin` 创建程序。一个应用项目也可以自带程序，放在各自的目录里，见[应用自带的程序](#应用自带的程序)。
+`asuka new` 创建应用，`asuka new --bin` 创建程序，`asuka pkg new` 创建包（见[包](packages.md#编写包)）。一个应用项目也可以自带程序，放在各自的目录里，见[应用自带的程序](#应用自带的程序)。
 
 ## main
 
 程序从 `fn main()` 开始。它不接受参数（参数通过 `os.args()` 读取），也不返回值（退出码用 `os.exit(code)` 指定）；它可以是 `async` 的，也可以抛出错误。带 `fn main` 的包不能有 `app` 块，也不能声明组件：程序不显示视图。只有构成程序的那个包才有入口；它导入的包里如果也有 `main`，那只是一个普通函数。
 
 ```asuka
-import std/fs
+import platform/fs
 
 async fn main() throws {
   let text = try await spawn { try fs.readText("notes.txt") }
@@ -52,7 +52,7 @@ async fn main() throws {
 - Ctrl-C 会像 `main` 自己结束那样，以取消的方式结束异步的 `main`：先执行它的 `defer`，再执行其他所有 task 的，退出码是 130（128 加上信号的编号：终止信号，也就是 `kill` 默认发送的信号，是 143；挂断信号是 129）。再按一次 Ctrl-C 会立即结束程序；不是异步的 `main` 也是这样立即结束，因为不 await 的代码无法取消。用 `os.signals()` 可以把这些信号交给程序自己处理（见[信号](#信号)）。
 - `print(a, b)` 向 stdout 写一行，各个值之间用空格隔开；`eprint` 则写到 stderr。两者都接受 `separator:` 和 `terminator:`（`print("…", terminator: "")` 写完不换行）。每次调用都立即写出；要写很多行，用 writer 更快（见下面的“大量输出：writer”）。
 
-## 进程：std/os
+## 进程：platform/os
 
 | 函数 | 作用 |
 |---|---|
@@ -71,7 +71,7 @@ async fn main() throws {
 | `os.signals(kinds)` | 按到达顺序给出这些种类的信号（一个 `Stream<os.Signal>`：`.interrupt`、`.term`、`.hangup`），被读取的信号不再结束程序 |
 | `os.hostname()`、`os.pid()`、`os.ppid()` | 机器名、本进程的 id 和父进程的 id |
 | `os.user()` | 进程以哪个用户身份运行：一个 `User`，包含 `name`、`home`、`uid` 和 `gid`（Windows 上 `uid`、`gid` 为 `none`） |
-| `os.platform()`、`os.arch()` | 运行所在的系统和 CPU：一个 `Platform`（`.macOS`、`.windows`、`.linux`……）和一个 `os.Arch`（`.arm64`、`.amd64`……） |
+| `os.target()`、`os.arch()` | 运行所在的系统和 CPU：一个 `Target`（`.macOS`、`.windows`、`.linux`……）和一个 `os.Arch`（`.arm64`、`.amd64`……） |
 | `os.executable()` | 程序自己的可执行文件，绝对路径，链接已解析：和程序一起发布的文件就在 `fs.dir(os.executable() ?? ".")` 里 |
 
 ### 大量输出：writer
@@ -79,7 +79,7 @@ async fn main() throws {
 `print` 和 `os.writeTo` 都是立即写出，每次一个系统调用：偶尔写一行没问题，写一百万行就慢了。`os.writer(.stdout)` 把写入的内容先攒在缓冲区里（64 KiB，可以用 `size:` 设置），再一块一块地写出，和 Go 的 `bufio.Writer`、Rust 的 `BufWriter` 一样：
 
 ```asuka check
-import std/os
+import platform/os
 
 fn main() {
   let out = os.writer(.stdout)
@@ -98,7 +98,7 @@ writer 缓冲的内容会在这些时候写出：缓冲区满了；调用 `out.f
 如果程序有要先收尾的事情（写了一半的文件、服务器上还在处理的请求），可以自己读取信号：只要有流在读某一种信号，这种信号就不会结束程序，由程序决定怎么处理。`os.signals()` 读取 Ctrl-C 和终止信号；`os.signals([.hangup])` 读取挂断信号，守护进程通常把它当作“重新读取配置”。
 
 ```asuka check
-import std/os
+import platform/os
 
 async fn main() throws {
   let jobs = ["a", "b", "c"]
@@ -112,7 +112,7 @@ async fn main() throws {
 在 Windows 上，Ctrl-C 和 Ctrl-Break 是 `.interrupt`；控制台关闭、用户注销或系统关机是 `.term`，这时 Windows 会等待几秒钟。手机和 Web 上没有信号，这个流不会给出任何信号。
 
 ```asuka
-import std/os
+import platform/os
 
 async fn main() throws {
   var total = 0
@@ -130,11 +130,10 @@ async fn main() throws {
 
 ## 命令行参数：std/flag
 
-`flag.parse<T>(os.args())` 根据编译器对 `T` 的了解，把命令行读成一个 `T`：不需要另外维护一张和字段对应的参数表。
+`os.flags<T>()` 根据编译器对 `T` 的了解，把命令行读成一个 `T`：不需要另外维护一张和字段对应的参数表。它属于 `platform/os`：读的是进程自己的参数，交给 `std/flag` 的 `flag.parse<T>(args)` 解析，后者是纯的。
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 enum Unit { lines, words, bytes }
 
@@ -153,7 +152,7 @@ struct Options {
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print("{o.unit} in {o.files.count()} files, {o.jobs} at once")
 }
 ```
@@ -194,15 +193,14 @@ Options:
       --version                   Show the version.
 ```
 
-解析器处理不了的类型，会在对应字段处报编译错误：没有直接写出来的默认值（比如函数的返回值）、map、把 `-h` 用作短名、没有默认值的开关。`flag.tryParse<T>(args)` 做 `parse` 的工作，但不打印也不退出：它抛出 `flag.FlagError`（`.help(text)`、`.version(text)`、`.usage(problem, usage, program)`）；`flag.help<T>()` 返回帮助文本。
+解析器处理不了的类型，会在对应字段处报编译错误：没有直接写出来的默认值（比如函数的返回值）、map、把 `-h` 用作短名、没有默认值的开关。`flag.parse<T>(args, program:)` 解析传给它的参数，不打印也不退出：它抛出 `flag.FlagError`（`.help(text)`、`.version(text)`、`.usage(problem, usage, program)`），`os.flags` 把它打印出来再退出；`flag.help<T>()` 返回帮助文本。
 
 ### 子命令
 
-如果一个枚举的成员各自附带一个选项结构体，它就是一组子命令，就像 `git add` 和 `git commit`：用 `flag.parse<Command>(args)`，或者在结构体里放一个这个枚举类型的字段，它出现在结构体自己的选项之后。成员的文档注释是它在帮助里的那一行；`tool add --help` 显示这个子命令自己的帮助。
+如果一个枚举的成员各自附带一个选项结构体，它就是一组子命令，就像 `git add` 和 `git commit`：用 `os.flags<Command>()`，或者在结构体里放一个这个枚举类型的字段，它出现在结构体自己的选项之后。成员的文档注释是它在帮助里的那一行；`tool add --help` 显示这个子命令自己的帮助。
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct AddOptions {
   /// -f Add ignored files too.
@@ -233,7 +231,7 @@ struct Cli {
 }
 
 fn main() {
-  let cli = flag.parse<Cli>(os.args())
+  let cli = os.flags<Cli>()
   match cli.command {
     .add(o) => print("adding {o.paths}")
     .commit(o) => print("committing: {o.message}")
@@ -242,12 +240,12 @@ fn main() {
 }
 ```
 
-## 运行其他程序：std/command
+## 运行其他程序：platform/command
 
-`std/command` 用来运行其他程序。参数是一个列表，原样传过去，绝不经过 shell：带空格或 `;` 的文件名就是一个参数。会阻塞的操作（读管道、等待结束）都在其他线程上进行，主线程不会等待。
+`platform/command` 用来运行其他程序。参数是一个列表，原样传过去，绝不经过 shell：带空格或 `;` 的文件名就是一个参数。会阻塞的操作（读管道、等待结束）都在其他线程上进行，主线程不会等待。
 
 ```asuka
-import std/command
+import platform/command
 
 async fn main() throws {
   let out = try await command.run("git", ["status", "--short"])
@@ -272,15 +270,14 @@ async fn main() throws {
 
 它可以在程序和桌面应用（macOS、Windows、Linux）里使用；手机和 Web 上的应用不能运行其他程序（`CommandError.unsupported`）。
 
-## 终端：std/term
+## 终端：platform/term
 
-`std/term` 负责给程序的输出加上样式，以及向终端前的人提问。下面这个程序用来创建项目：它会询问项目名，覆盖已有目录前先确认，输出的颜色可以用 `--color` 参数打开或关闭。
+`platform/term` 是程序所在的终端：它在终端能显示样式的地方给程序的输出加上样式，并向终端前的人提问。下面这个程序用来创建项目：它会询问项目名，覆盖已有目录前先确认，输出的颜色可以用 `--color` 参数打开或关闭。
 
 ```asuka check
-import std/flag
-import std/fs
-import std/os
-import std/term
+import platform/fs
+import platform/os
+import platform/term
 
 /// Makes a project.
 struct Options {
@@ -291,7 +288,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   term.setColors(o.color)
   let name = await term.prompt("Project name:", default: "demo") ?? "demo"
   let target = try fs.abs(o.dir ?? name)
@@ -310,7 +307,7 @@ Project name: [demo] notes
 ✓ made /home/ann/notes
 ```
 
-- **样式。** `term.bold(text)`、`dim`、`italic`、`underline` 以及八种颜色（`red`、`green`、`yellow`、`blue`、`magenta`、`cyan`、`white`、`black`）会用终端的控制码把文本包起来。要同时设置好几项，就用 `term.Style`，它也是一个可以保存下来反复使用的值：`let warn = term.Style(color: .yellow, bold: true)`，然后调用 `warn.paint(text)`。`Style` 还提供亮色（`.brightRed`）和 `background`。带样式的文本嵌在另一段带样式的文本里时，内层保持自己的样式，结束后外层的样式会接着生效。
+- **样式。** `term.bold(text)`、`dim`、`italic`、`underline` 以及八种颜色（`red`、`green`、`yellow`、`blue`、`magenta`、`cyan`、`white`、`black`）会用终端的控制码把文本包起来。要同时设置好几项，就用 `std/text` 的 `Style`，它也是一个可以保存下来反复使用的值：`let warn = text.Style(color: .yellow, bold: true)`，然后调用 `term.paint(t, warn)`（`warn.paint(t)` 不管终端如何都会写出控制码：它是纯的）。`Style` 还提供亮色（`.brightRed`）和 `background`。带样式的文本嵌在另一段带样式的文本里时，内层保持自己的样式，结束后外层的样式会接着生效。
 - **什么时候显示样式。** 只有当输出流是终端、没有设置 `NO_COLOR`（[no-color.org](https://no-color.org)）并且 `TERM` 不是 `dumb` 时才会显示；设置了 `FORCE_COLOR` 时，即使输出到管道也会显示（值为 `0` 或 `false` 则关闭）。每个样式函数都接受 `stream:` 参数，指明文本要打印到哪个流（默认是 `.stdout`）。`term.colors(.stderr)` 返回当前的判断结果，`term.setColors(.always)`、`.never` 或 `.auto` 可以覆盖它，作用于两个流，或用 `stream:` 只作用于其中一个。在选项结构体里写一个 `color: term.ColorMode = .auto` 字段，就得到了 `--color always|never|auto` 参数。在 Windows 上，第一次输出样式时会让控制台开始解析这些控制码（开启它的虚拟终端处理）。
 - **提问。** `term.prompt(question, default:)` 提出问题，返回输入的那一行，去掉首尾空白：直接回车得到 `default`（显示为 `[demo]`），返回 `none` 表示 stdin 已经结束（按了 Ctrl-D，或管道已关闭）。`term.confirm(question, default: false)` 显示 `[y/N]`（默认值为 true 时是 `[Y/n]`），直到得到 y、yes、n、no 或空回答为止。`term.secret(question)` 在关闭终端回显的状态下读取一行，适合输入密码或 token；读完这一行、task 被取消、或者用 Ctrl-C 结束程序时，回显都会恢复。问题写到 stderr，和 git、gh 的做法一样，这样程序的输出通过管道传出去时（`new | tee log`），stdout 里只有程序真正的输出。这几个函数都是 `async` 的：这一行在另一个线程上读取，程序里的其他 task 照常运行。
 - **尺寸。** `term.width()` 和 `term.height()` 是终端的列数和行数（如果 `COLUMNS` 和 `LINES` 是数字，优先使用它们）；没有任何一个流是终端时为 `none`：`term.width() ?? 80`。
@@ -319,10 +316,11 @@ Project name: [demo] notes
 
 ### 对齐的表格
 
-一列要对齐，每个单元格在终端里占的列数就得一样，而这和 `count()` 的结果不是一回事：中文、日文、韩文字符，全角字符，还有大多数 emoji 都占两列；组合用的重音符号和零宽连接符（ZWJ）不占列。`term.textWidth(text)` 按终端的显示方式数列数，一次数一个字素簇（和 Rust 的 unicode-width、`Bun.stringWidth` 一样），控制码不占列，所以带样式的文本量出来的宽度就是它显示的宽度。`term.padEnd`、`padStart`、`center`、`truncate`（在截断处加 `…`，不会把一个字符切成两半）和 `fit`（正好占满给定宽度：先截断再补齐，数字用 `align: .end` 右对齐）都按这个宽度计算，`term.table(rows)` 则能直接排好一整张表：
+一列要对齐，每个单元格在终端里占的列数就得一样，而这和 `count()` 的结果不是一回事：中文、日文、韩文字符，全角字符，还有大多数 emoji 都占两列；组合用的重音符号和零宽连接符（ZWJ）不占列。`std/text` 的 `text.width(t)` 按终端的显示方式数列数，一次数一个字素簇（和 Rust 的 unicode-width、`Bun.stringWidth` 一样），控制码不占列，所以带样式的文本量出来的宽度就是它显示的宽度。`text.padEnd`、`padStart`、`center`、`truncate`（在截断处加 `…`，不会把一个字符切成两半）和 `fit`（正好占满给定宽度：先截断再补齐，数字用 `align: .end` 右对齐）都按这个宽度计算，`text.table(rows)` 则能直接排好一整张表：
 
 ```asuka check
-import std/term
+import platform/term
+import std/text
 
 struct Row {
   name: string
@@ -336,7 +334,7 @@ fn main() {
   for r in rows {
     cells.push([r.name, r.city, "{r.score}"])
   }
-  print(term.table(cells, align: [.start, .start, .end], width: term.width()))
+  print(text.table(cells, align: [.start, .start, .end], width: term.width()))
 }
 ```
 
@@ -349,15 +347,14 @@ Ana       Lisboa 🇵🇹      7
 
 每一列和它最宽的单元格一样宽，列与列之间隔 `gap:` 个空格（默认 2 个）；给了 `width:` 时，最宽的列会先让出空间，直到每行都放得下，放不下的单元格会被截断（这里用的是终端的宽度，输出到管道时为 none，不做限制）。东亚宽度为“模糊”的字符（`±`、`…`）占一列，这也是终端在没有特别设置时的显示方式；制表符和其他控制字符不占列，需要的话先把制表符展开。`std/flag` 生成的帮助也是这样对齐选项的。
 
-## 日志：std/log
+## 日志：platform/log
 
-`std/log` 在程序运行的同时记录它做了什么：每一行有一个级别（`debug`、`info`、`warn`、`error`），由一条消息和若干字段组成，字段说明这件事和什么有关。下面这个程序用来备份文件：`-v` 会逐个显示文件，`--json` 则输出给机器读的 JSON 行。
+`platform/log` 在程序运行的同时记录它做了什么：每一行有一个级别（`debug`、`info`、`warn`、`error`），由一条消息和若干字段组成，字段说明这件事和什么有关。下面这个程序用来备份文件：`-v` 会逐个显示文件，`--json` 则输出给机器读的 JSON 行。
 
 ```asuka check
-import std/flag
-import std/fs
-import std/log
-import std/os
+import platform/fs
+import platform/log
+import platform/os
 
 /// 把文件复制到一个目录里。
 struct Options {
@@ -372,7 +369,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   if o.verbose {
     log.setLevel(.debug)
   }
@@ -402,14 +399,14 @@ $ backup -v notes.md todo.md
 
 - **字段。** 一行的字段是一个 `[string: json.Value]`：任何 JSON 能表示的值都可以原样放进去（`["port": port, "tls": true, "peer": peer]`；在需要 `json.Value` 的地方，值会自动转换成它），所以 JSON 行会把数字写成数字。写成文本时，字符串就是它的文本，其他值写成 JSON；含有空格、引号或 `=` 的值会加上引号（`path="my notes.md"`）。`log.with(fields)` 返回一个 `Logger`，它写出的每一行都带着这些字段；它的 `with` 还可以再添加字段。某一行自己的字段和 logger 的字段同名时，以这一行的为准。
 - **级别。** 低于最低级别的行不会写出。最低级别默认是 info；`ASUKA_LOG` 可以改变它（`debug`、`info`、`warn`、`error` 或 `off`，和 Rust 的 `RUST_LOG` 一样），程序也可以用 `log.setLevel(.debug)` 设置，并且程序的设置优先：所以上面的程序只在给了 `-v` 时才设置它。不写出的行只花一次判断的开销，但它的字段照样会先算出来，就像任何函数调用的参数一样：生成起来费事的字段，用 `if log.enabled(.debug) { … }` 包起来。
-- **格式。** 在终端上，时间（本地时间）会变暗，级别会带颜色，是否显示颜色由 `std/term` 对 stderr 的判断决定（`NO_COLOR`、`FORCE_COLOR`、`term.setColors`）。`log.setFormat(.json)` 每行写一个 JSON 对象，和 Go 的 `log/slog` 一样：`{"time":"2026-11-19T10:04:05.125+08:00","level":"INFO","msg":"copied","to":"backup","files":2}`；`time: false` 不写时间，适合日志已经由 journald 或容器运行时加上时间戳的服务。
+- **格式。** 在终端上，时间（本地时间）会变暗，级别会带颜色，是否显示颜色由 `platform/term` 对 stderr 的判断决定（`NO_COLOR`、`FORCE_COLOR`、`term.setColors`）。`log.setFormat(.json)` 每行写一个 JSON 对象，和 Go 的 `log/slog` 一样：`{"time":"2026-11-19T10:04:05.125+08:00","level":"INFO","msg":"copied","to":"backup","files":2}`；`time: false` 不写时间，适合日志已经由 journald 或容器运行时加上时间戳的服务。
 - **写到哪里。** 程序的日志写到 stderr，这样 stdout 仍然只有程序的输出（`backup | tee list`）。应用的日志写到各平台开发者习惯查看的地方：iOS 和 macOS 上是统一日志系统（Xcode 的控制台、“控制台” App），Android 上是 logcat，Web 上是浏览器的控制台（按级别分别用 `console.debug` 到 `console.error`），Windows 上是调试器的输出；Linux 上写到 stderr，桌面应用从终端启动时也写到 stderr。`asuka dev` 也会把它们打印在自己的终端里。
 
 在测试里，这些行可以在 `o.stderr()` 里找到，时间戳来自测试的时钟（从 `2026-01-01 00:00:00.000` 开始）；在测试中只有 `os.fake(env:)` 能设置 `ASUKA_LOG`。
 
-## 文件和目录：std/fs
+## 文件和目录：platform/fs
 
-程序和应用一样，用 `std/fs` 读写文件（[数据](data.md)），另外还提供了命令行工具查找文件时需要的几个函数：
+程序和应用一样，用 `platform/fs` 读写文件（[数据](data.md)），另外还提供了命令行工具查找文件时需要的几个函数：
 
 - `fs.home()`：用户的主目录（`HOME`，Windows 上是 `USERPROFILE`；在测试里，如果 `os.fake` 的 `env:` 提供了它们，就用其中的值）。
 - `fs.tempDir()`：存放临时文件的目录（`TMPDIR`，没有时是 `/tmp`；Windows 上是 `GetTempPath` 返回的目录）。
@@ -417,7 +414,7 @@ $ backup -v notes.md todo.md
 - `fs.walk(dir, skip:)`：目录下所有层级的全部内容，以 `Entry`（`path`、`name`、`isDir`、`size`、`modified`）的列表返回：先是每个目录本身，再是它里面的内容，按名字排序。`skip:` 列出不进入的目录名；指向目录的链接也不会进入。
 
 ```asuka check
-import std/fs
+import platform/fs
 
 async fn main() throws {
   let root = try fs.abs(".")
@@ -431,14 +428,14 @@ async fn main() throws {
 }
 ```
 
-会访问磁盘的调用（`walk`、`readText`、`exists`……）要等系统返回结果才会继续：遍历很大的目录树时放在 `spawn { }` 里，程序的其他 task 就能照常运行。失败时和 `std/fs` 的其他调用一样抛出 `FsError`：没有权限列出的目录是 `.denied(path)`。
+会访问磁盘的调用（`walk`、`readText`、`exists`……）要等系统返回结果才会继续：遍历很大的目录树时放在 `spawn { }` 里，程序的其他 task 就能照常运行。失败时和 `platform/fs` 的其他调用一样抛出 `FsError`：没有权限列出的目录是 `.denied(path)`。
 
 ### 大文件，分段读写
 
 `readText` 会一次读入整个文件。太大的文件（日志、导出数据）要分段读：`fs.lines(path)` 以流的形式给出文件的每一行，每次读 64 KB，读完最后一行后关闭文件。`fs.open(path, mode:)` 返回一个 `File`，让程序边处理边读写：`readLine()`、`read(count:)`、`readAll()`、`write(data)`、`writeText(text)`、`seek(offset, from:)`、`size()`、`flush()` 和 `close()`，它们都在另一个线程上等待系统。打开方式有 `.read`、`.write`（从空文件开始）、`.append` 和 `.readWrite`。
 
 ```asuka check
-import std/fs
+import platform/fs
 
 /// 逐行把日志里的错误行复制到另一个文件。
 async fn main() throws {
@@ -460,30 +457,30 @@ async fn main() throws {
 `fs.glob(pattern)` 按排序列出匹配模式的路径：`*`、`?`、`[a-z]`、`{a,b}`（写在原始字符串 `r"…"` 里，这样 `{` 不会被当作插值）以及表示任意层目录的 `**`。`fs.matches(pattern, path)` 检查单个路径。`fs.chmod(path, 0o755)` 设置权限，`fs.symlink(target, at:)` 和 `fs.readLink(path)` 创建和读取符号链接，`Entry` 里也有 `mode` 和 `isLink`。
 
 ```asuka check
-import std/fs
+import platform/fs
 
 async fn testFiles() throws -> [string] = try await spawn { try fs.glob(r"src/**/*_{test,spec}.asuka") }
 ```
 
 ## 归档与压缩：std/archive、std/compress
 
-`std/archive` 用来列出、读取、解压和创建 zip 与 tar 归档（`.zip`、`.tar`、`.tar.gz`）；`std/compress` 用 gzip（也可以是 zlib 或原始 DEFLATE）压缩字节和文件，例如 `compress.encodeFile(from: log, to: log + ".gz")`。文件是逐块读写的，所以再大的归档也只占用很少的内存；不过这些调用在工作时会阻塞，要放在 `spawn { }` 里调用。
+`std/archive` 读取和创建字节形式的 zip 与 tar 归档（`.zip`、`.tar`、`.tar.gz`），`std/compress` 用 gzip（也可以是 zlib 或原始 DEFLATE）压缩字节；两者都是纯的。它们的文件形式属于 `platform/fs`：`fs.listArchive`、`readFromArchive`、`extractArchive`、`createArchive`，以及 `fs.compressFile(from: log, to: log + ".gz")` 和 `decompressFile`。文件是逐块读写的，所以再大的归档也只占用很少的内存；不过这些调用在工作时会阻塞，要放在 `spawn { }` 里调用。
 
 来自别处的归档也可以放心解压：如果某个条目会落到目标目录之外（`../../.profile`、绝对路径、经过链接的路径），就会抛出 `unsafePath`，那里不会写入任何东西；`limit:` 限制解压出的总量（默认 1 GB），所以 zip 炸弹没法把磁盘写满。
 
 ```asuka check
-import std/archive
-import std/os
+import platform/os
+import platform/fs
 
 /// pack DIR OUT.zip：把 DIR 打包成归档。unpack ARCHIVE DIR：把归档解压出来。
 async fn main() throws {
   let a = os.args()
   if a.count() == 3 && a[0] == "pack" {
-    try await spawn { try archive.create(a[2], from: a[1]) }
+    try await spawn { try fs.createArchive(a[2], from: a[1]) }
   } else if a.count() == 3 && a[0] == "unpack" {
-    let entries = try await spawn { try archive.list(a[1]) }
+    let entries = try await spawn { try fs.listArchive(a[1]) }
     print("{entries.count()} entries")
-    try await spawn { try archive.extract(a[1], to: a[2], limit: 8 << 30) }
+    try await spawn { try fs.extractArchive(a[1], to: a[2], limit: 8 << 30) }
   } else {
     eprint("usage: pack DIR OUT.zip | unpack ARCHIVE DIR")
     os.exit(2)
@@ -496,9 +493,8 @@ async fn main() throws {
 `all(items, f, limit:)` 用每一项同时调用一个异步函数，并按各项的顺序给出结果：适合并行下载、发请求、同时运行其他程序。`limit:` 指定同一时刻最多运行几个；第一个出错的会取消其余的，等它们都停下后 `all` 再抛出这个错误（见[异步](language/async.md#异步)）。
 
 ```asuka check
-import std/flag
-import std/http
-import std/os
+import platform/http
+import platform/os
 
 /// Downloads pages, a few at a time.
 struct Options {
@@ -509,7 +505,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   let sizes = try await all(o.urls, u => try await http.get(u).body.count(), limit: o.jobs)
   for (u, n) in o.urls.zip(sizes) {
     print("{n}\t{u}")
@@ -523,7 +519,7 @@ async fn main() throws {
 
 ```asuka check
 import std/collections.{Heap}
-import std/os
+import platform/os
 
 // stdin 中出现次数最多的十个词，以及它们的次数。
 fn main() {
@@ -545,7 +541,7 @@ fn main() {
 
 ```asuka check
 import std/json
-import std/os
+import platform/os
 
 /// 打印 stdin 中 JSON 在某个路径上的值：pick user.emails.0
 async fn main() throws {
@@ -581,8 +577,8 @@ Cake,1,4.25
 
 ```asuka check
 import std/csv
-import std/fs
-import std/os
+import platform/fs
+import platform/os
 import std/toml
 
 /// 汇总从管道传进来的 CSV 销售数据。
@@ -662,7 +658,7 @@ fn main() throws {
 生成 HTML 时，输出会被转义：打印出来的 `&`、`<`、`>`、`"` 和 `'` 都写成字符引用，除非标记了 `| safe`；`| json` 输出的值可以直接放进 `<script>`。用 `template.parseAll` 一起读进来的模板（比如 `std/embed` 编译进来的文件）可以按名字互相 include 和 extend，名字以 `.html` 结尾的会自动转义：
 
 ```asuka
-import std/http
+import platform/http
 import std/template
 
 struct Note {
@@ -675,13 +671,13 @@ fn site(pages: template.Templates, notes: [Note]) -> http.Router = http.Router()
   .get("/notes", req => .html(try pages.render("templates/notes.html", ["notes": notes])))
 ```
 
-## Web 服务：std/http
+## Web 服务：platform/http
 
 `http.serve` 能把程序变成一个 HTTP/1.1 服务器，用法和 Go 的 `net/http`、`Bun.serve` 类似：每个请求交给一个处理函数，它是一个返回 `Reply` 的 async 函数。`Router` 按方法和路径把请求分发给各个处理函数，`:name` 匹配路径中的一段。
 
 ```asuka check
-import std/http
-import std/os
+import platform/http
+import platform/os
 
 struct Note {
   id: int
@@ -738,9 +734,9 @@ $ curl localhost:8080/notes/1
 传入 `tls:` 就能直接提供 HTTPS：`net.serverTLS` 接收证书和对应的私钥，都是 PEM 格式（Let's Encrypt 和 `mkcert` 生成的就是这种），之后每个连接都使用 TLS 1.2 或 1.3 通信（见 [TLS](#tls)）。
 
 ```asuka check
-import std/fs
-import std/http
-import std/net
+import platform/fs
+import platform/http
+import platform/net
 
 async fn main() throws {
   let tls = try net.serverTLS(certificate: try fs.readText("cert.pem"), key: try fs.readText("key.pem"))
@@ -754,13 +750,13 @@ async fn main() throws {
 
 处理函数就是一个函数，所以测试可以直接用一个 `Request` 调用它或者路由，中间不经过 socket：`let r = try await api.handle(http.Request(method: "GET", path: "/notes/1"))`。
 
-## 其他协议：std/net
+## 其他协议：platform/net
 
-HTTP 以外的协议交给 `std/net`：Redis、SMTP、游戏服务器，或者你自己设计的协议。它提供 TCP 连接和服务器、UDP 数据报以及 DNS 查询，和 Go 的 `net`、Rust 的 `std::net`、Node 的 `net` 与 `dgram` 类似。所有等待都是 async 的，socket 的读写在运行时自己的线程上完成。下面是一个按行收发的服务器，保存客户端设置的值：
+HTTP 以外的协议交给 `platform/net`：Redis、SMTP、游戏服务器，或者你自己设计的协议。它提供 TCP 连接和服务器、UDP 数据报以及 DNS 查询，和 Go 的 `net`、Rust 的 `std::net`、Node 的 `net` 与 `dgram` 类似。所有等待都是 async 的，socket 的读写在运行时自己的线程上完成。下面是一个按行收发的服务器，保存客户端设置的值：
 
 ```asuka check
-import std/net
-import std/os
+import platform/net
+import platform/os
 
 async fn main() throws {
   var values: [string: string] = [:]
@@ -788,7 +784,7 @@ async fn main() throws {
 它的客户端：
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connect("localhost", 7000, timeout: 5s)
@@ -816,7 +812,7 @@ async fn main() throws {
 `net.connectTLS` 先建立连接，再在这个连接上使用 TLS 1.2 或 1.3 通信，和 Go 的 `tls.Dial`、Node 的 `tls.connect` 一样。在你发送任何数据之前，它会先按主机名检查服务器的证书；之后的读写和上面的 `Conn` 完全相同。
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connectTLS("example.com", 443, timeout: 10s)
@@ -829,7 +825,7 @@ async fn main() throws {
 有些协议先用明文通信、之后再升级（SMTP 和 IMAP 的 STARTTLS、PostgreSQL 的 SSLRequest），这时在原来的连接上调用 `startTLS` 即可：
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connect("mail.example.com", 587)
@@ -850,15 +846,15 @@ async fn main() throws {
 - `conn.handshake()` 返回握手协商出的结果，即一个 `TLSState`：`version`、`cipherSuite`、ALPN 选定的 `protocol`、`serverName`、是否恢复了会话 `resumed`，以及对端的证书 `peerCertificates`（DER）。TLS 服务器上的连接会在第一次读或写需要等待时完成握手；客户端握手失败时，这次读或写会抛出错误。
 - 证书不受信任时抛出 `NetError.untrustedCertificate(problem, reason)`：`problem` 是 `expired`、`notYetValid`、`wrongHost`、`unknownIssuer`、`revoked`、`missing`、`invalid` 之一，`reason` 说明具体发现了什么（"example.com's certificate expired on 2025-03-01"）。其他失败都是 `NetError.tls(reason)`：双方没有共同支持的版本、密码套件或 ALPN 协议，对端发来了警报（alert），或者服务器根本不说 TLS。
 
-TLS 在所有平台上都是同一份实现（Mbed TLS），从不调用它的应用不会包含它。网页没有可供它使用的 socket：在网页上，`std/http` 和 `std/websocket` 照样能使用 HTTPS 和 `wss:`，其他平台也一样，都是通过各平台自己的客户端。
+TLS 在所有平台上都是同一份实现（Mbed TLS），从不调用它的应用不会包含它。网页没有可供它使用的 socket：在网页上，`platform/http` 和 `platform/websocket` 照样能使用 HTTPS 和 `wss:`，其他平台也一样，都是通过各平台自己的客户端。
 
 ### 私有证书颁发机构与客户端证书
 
-`std/http` 的请求和 `std/websocket` 的连接都通过各平台自己的客户端发出，像系统一样检查服务器的证书。如果系统不信任这台服务器（比如证书由公司内部 CA 签发的内部服务，或者测试用的服务器），或者服务器要求客户端出示证书，就给请求单独配上 TLS 设置：`http.TLS`，通过 `tls:` 传给 `http.get`、`post`、`request`、`download`、`stream`、`events` 和 `websocket.connect`。
+`platform/http` 的请求和 `platform/websocket` 的连接都通过各平台自己的客户端发出，像系统一样检查服务器的证书。如果系统不信任这台服务器（比如证书由公司内部 CA 签发的内部服务，或者测试用的服务器），或者服务器要求客户端出示证书，就给请求单独配上 TLS 设置：`http.TLS`，通过 `tls:` 传给 `http.get`、`post`、`request`、`download`、`stream`、`events` 和 `websocket.connect`。
 
 ```asuka check
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 async fn main() throws {
   let tls = http.TLS(ca: try fs.readText("ca.pem"), certificate: try fs.readText("client.pem"), key: try fs.readText("client.key"))
@@ -883,8 +879,9 @@ std/crypto 在所有平台上都是同一份 C 代码，Web 也一样：一个�
 ```asuka check
 import std/crypto
 import std/encoding
-import std/http
-import std/os
+import platform/http
+import platform/os
+import platform/random
 
 struct Login {
   name: string
@@ -906,7 +903,7 @@ async fn main() throws {
     })
     .post("/signup", req => {
       let login = try req.json<Login>()
-      users[login.name] = try await crypto.hashPassword(login.password)
+      users[login.name] = try await crypto.hashPassword(login.password, salt: random.bytes(16))
       return .text("welcome", status: 201)
     })
     .post("/login", req => {
@@ -930,7 +927,7 @@ async fn main() throws {
 ```asuka check
 import std/crypto
 import std/encoding
-import std/http
+import platform/http
 import std/json
 
 struct Header {
@@ -953,16 +950,18 @@ async fn verified(token: string, jwksURL: string) throws -> bool {
 }
 ```
 
-- `crypto.seal(key, plaintext, additionalData:)` 用 XChaCha20-Poly1305 和一个随机 nonce 加密并认证，nonce 放在结果最前面；`open` 还原明文，数据有任何改动时抛出 `CryptoError.notAuthentic`。需要和其他系统互通时用 `cipher: .aes256GCM`（或 `.aes128GCM`、`.chaCha20Poly1305`）；协议自己规定 nonce 时用 `sealWithNonce` 和 `openWithNonce`。
+- `crypto.seal(key, plaintext, nonce:, additionalData:)` 用 XChaCha20-Poly1305 和传入的 nonce（24 个随机字节，`random.bytes(24)`，每条消息都要新的）加密并认证，nonce 放在结果最前面；`open` 还原明文，数据有任何改动时抛出 `CryptoError.notAuthentic`。需要和其他系统互通时用 `cipher: .aes256GCM`（或 `.aes128GCM`、`.chaCha20Poly1305`）；协议自己规定 nonce 时用 `sealWithNonce` 和 `openWithNonce`。
 - `hkdf` 从密钥材料派生密钥，`pbkdf2` 和 `argon2id` 从密码派生；`hmac`、`hmacSHA256` 和 `hmacSHA512` 用共享密钥签名。
 - `hashPasswordBcrypt` 和 `verifyPassword` 也能读 bcrypt 的 `$2b$`、`$2a$` 和 `$2y$`，适合由其他系统填好的数据库。
-- `newPrivateKey()` 生成 ECDSA P-256 密钥（`kind: .ed25519`、P-384、P-521 也可以）；`sign` 和 `verify` 接受从 PEM（`publicKey`、`privateKey`）、DER 或 JWK 读入的 RSA（PKCS#1 v1.5 和 PSS）、ECDSA 和 Ed25519 密钥，并能用 `pem()` 和 `jwk()` 再导出。
-- `privateKey` 也能读 OpenSSH 的私钥（`ssh-keygen` 生成的）。加密的私钥用 `decryptPrivateKey(pem, password:)` 读：OpenSSL 的 `ENCRYPTED PRIVATE KEY`（PBES2，配合 PBKDF2 或 scrypt，以及 AES 或 3DES；还有旧版 OpenSSL 和 Java 用的 PKCS#12 3DES）、OpenSSL 旧式的 `Proc-Type: 4,ENCRYPTED` 私钥，以及 OpenSSH 加密的私钥（bcrypt 配合 AES 或 ChaCha20-Poly1305）。密码解不开私钥时抛出 `CryptoError.wrongPassword`；单 DES、RC2 和 RC4 太弱，不予读取。`key.encryptedPEM(password:)` 按 OpenSSL 3 的方式写出加密的私钥（PBKDF2-HMAC-SHA256 迭代 600,000 次，AES-256-CBC）。这两者都有意放慢，这样猜密码也同样慢，它们都在另一个线程上运行。不读加密私钥的应用不会带上这些加密算法的代码。
+- std/crypto 是纯的：密钥、nonce 和盐都以随机字节的形式传入，用 `platform/random` 的 `bytes(n)`（密钥就是 `random.bytes(32)`），所以同样的输入总得到同样的输出，测试里也可以传入固定的字节。
+- `newPrivateKey(random:)` 用 32 个随机字节生成 ECDSA P-256 密钥（`kind: .ed25519`、P-384、P-521 也可以）；`sign` 和 `verify` 接受从 PEM（`publicKey`、`privateKey`）、DER 或 JWK 读入的 RSA（PKCS#1 v1.5 和 PSS）、ECDSA 和 Ed25519 密钥，并能用 `pem()` 和 `jwk()` 再导出。
+- `privateKey` 也能读 OpenSSH 的私钥（`ssh-keygen` 生成的）。加密的私钥用 `decryptPrivateKey(pem, password:)` 读：OpenSSL 的 `ENCRYPTED PRIVATE KEY`（PBES2，配合 PBKDF2 或 scrypt，以及 AES 或 3DES；还有旧版 OpenSSL 和 Java 用的 PKCS#12 3DES）、OpenSSL 旧式的 `Proc-Type: 4,ENCRYPTED` 私钥，以及 OpenSSH 加密的私钥（bcrypt 配合 AES 或 ChaCha20-Poly1305）。密码解不开私钥时抛出 `CryptoError.wrongPassword`；单 DES、RC2 和 RC4 太弱，不予读取。`key.encryptedPEM(password:, random:)` 按 OpenSSL 3 的方式写出加密的私钥（PBKDF2-HMAC-SHA256 迭代 600,000 次，AES-256-CBC；32 个随机字节用作盐和 IV）。这两者都有意放慢，这样猜密码也同样慢，它们都在另一个线程上运行。不读加密私钥的应用不会带上这些加密算法的代码。
 
 ```asuka check
 import std/crypto
-import std/fs
-import std/os
+import platform/fs
+import platform/os
+import platform/random
 
 async fn main() throws {
   let text = try fs.readText("deploy_key")  // ssh-keygen -t ed25519 -f deploy_key
@@ -970,7 +969,7 @@ async fn main() throws {
   let signature = try crypto.sign(key, "release 1.4.0".bytes(), scheme: .ed25519)
   print(signature.count())  // 64
   // -----BEGIN ENCRYPTED PRIVATE KEY-----，OpenSSL 等工具都能读
-  try fs.writeText("deploy_key.pem", await key.encryptedPEM(password: os.env("KEY_PASSWORD") ?? ""))
+  try fs.writeText("deploy_key.pem", try await key.encryptedPEM(password: os.env("KEY_PASSWORD") ?? "", random: random.bytes(32)))
 }
 ```
 - `md5` 只用于协议要求的校验和，不用于安全；CRC 在 std/compress 里：`crc32` 和 `crc32c`。
@@ -996,9 +995,9 @@ asuka build --target linux-amd64     # dist/linux-amd64/greet
 asuka build --target windows-arm64   # dist/windows-arm64/greet.exe
 ```
 
-`--target` 由 `darwin`、`linux` 或 `windows` 加上 `amd64` 或 `arm64` 组成；本机以外的系统和桌面应用一样，用 Zig 构建。可执行文件在系统允许的范围内是独立的：在 Linux 上它是静态链接的（musl，需要 Zig），除非它用到的东西要加载系统的库（std/http 的 libsoup）；在 Windows 上只依赖系统自带的 DLL；在 macOS 上只依赖系统的库。
+`--target` 由 `darwin`、`linux` 或 `windows` 加上 `amd64` 或 `arm64` 组成；本机以外的系统和桌面应用一样，用 Zig 构建。可执行文件在系统允许的范围内是独立的：在 Linux 上它是静态链接的（musl，需要 Zig），除非它用到的东西要加载系统的库（platform/http 的 libsoup）；在 Windows 上只依赖系统自带的 DLL；在 macOS 上只依赖系统的库。
 
-带平台代码的包在每个桌面系统上的程序里都能用：`std/http` 在 macOS 上用 URLSession、在 Windows 上用 WinHTTP、在 Linux 上用 libsoup 发请求，和在应用里一样。只是没有窗口。SQLite（`std/sqlite`）和在应用里一样编译进可执行文件。
+带平台代码的包在每个桌面系统上的程序里都能用：`platform/http` 在 macOS 上用 URLSession、在 Windows 上用 WinHTTP、在 Linux 上用 libsoup 发请求，和在应用里一样。只是没有窗口。SQLite（`platform/sqlite`）和在应用里一样编译进可执行文件。
 
 ### 应用自带的程序
 
@@ -1009,7 +1008,7 @@ asuka build --target windows-arm64   # dist/windows-arm64/greet.exe
 path = "cli"
 ```
 
-程序和其他包一样，用相对路径导入项目里的包（`import ../model`）。`asuka run --bin notes` 运行它（只有一个程序时可以省略 `--bin`），`asuka test` 会把各个程序的测试和应用的测试一起运行，`asuka build --bin notes` 单独构建它。应用自带的程序把数据保存在应用保存的地方（std/fs 的 `appDir`，以及其中的 SQLite 数据库），所以两者读写的是同一份数据；开发时，`asuka run --bin` 使用 `asuka dev` 的那份。
+程序和其他包一样，用相对路径导入项目里的包（`import ../model`）。`asuka run --bin notes` 运行它（只有一个程序时可以省略 `--bin`），`asuka test` 会把各个程序的测试和应用的测试一起运行，`asuka build --bin notes` 单独构建它。应用自带的程序把数据保存在应用保存的地方（platform/fs 的 `appDir`，以及其中的 SQLite 数据库），所以两者读写的是同一份数据；开发时，`asuka run --bin` 使用 `asuka dev` 的那份。
 
 桌面应用的构建会把程序放进应用里：
 
@@ -1067,7 +1066,7 @@ cp "index/target/$target/release/notes-index$ASUKA_EXE" "$ASUKA_OUT"
 应用用 `command.bundled(name)` 找到自己的程序：构建里的路径，没有时（手机、Web、测试）为 none。`asuka dev` 启动时会构建它们，应用也用同样的方式找到：
 
 ```asuka
-import std/command
+import platform/command
 
 async fn startServer() throws -> command.Process {
   let server = command.bundled("notes-server") ?? "notes-server" // 否则用 PATH 上的
@@ -1080,7 +1079,7 @@ async fn startServer() throws -> command.Process {
 和应用一样，程序的测试块用 `asuka test` 运行。`main` 是一个函数：测试里用 `os.fake` 像真正的进程那样运行它，`os.fake` 提供参数、环境变量和 stdin，并保存它写出的内容：
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   let name = os.args().first() ?? "world"
@@ -1097,7 +1096,7 @@ test "greets whom it's given" {
 `o.run(main)` 返回程序本该结束时的退出码：0；抛出错误时为 1（消息在 `o.stderr()` 里）；或者 `os.exit` 给出的值，这时 `os.exit` 只结束测试里的 `main`，而不是整个进程。`o.signal(.interrupt)` 像按下 Ctrl-C 那样，给它正在运行的 `main` 发送信号：如果有 `os.signals` 流在读，流会收到它；否则 `main` 会被取消，`run` 返回 130。没有 fake 时，测试里的 `os.args()` 和 stdin 都是空的。`command.fake()` 替其他程序作答，这样它们就不会真的运行：
 
 ```asuka
-import std/command
+import platform/command
 
 test "reads git's branch" {
   let git = command.fake()
@@ -1116,9 +1115,9 @@ test "reads git's branch" {
 |---|---|---|---|---|
 | 程序（`asuka build`） | 支持 | 支持 | 支持 | 不支持 |
 | `os.args`、`os.exit`、stdin | 支持 | 支持 | 支持 | 应用里为空，`exit` 会抛出错误 |
-| `std/command` | 支持 | 支持 | 支持 | `unsupported` |
+| `platform/command` | 支持 | 支持 | 支持 | `unsupported` |
 | `std/flag` | 支持 | 支持 | 支持 | 支持（它能解析任何列表） |
-| `std/term` | 支持 | 支持 | 支持 | 没有终端：没有样式，`prompt` 返回 `none` |
-| `std/log` | stderr（应用：统一日志系统） | stderr（应用：调试器的输出） | stderr | 统一日志系统、logcat、浏览器控制台 |
+| `platform/term` | 支持 | 支持 | 支持 | 没有终端：没有样式，`prompt` 返回 `none` |
+| `platform/log` | stderr（应用：统一日志系统） | stderr（应用：调试器的输出） | stderr | 统一日志系统、logcat、浏览器控制台 |
 | `http.serve` | 支持 | 支持 | 支持 | 手机应用：运行期间可用；Web：`unsupported` |
-| `std/net` | 支持 | 支持 | 支持 | 手机应用：运行期间可用；Web：`unsupported` |
+| `platform/net` | 支持 | 支持 | 支持 | 手机应用：运行期间可用；Web：`unsupported` |

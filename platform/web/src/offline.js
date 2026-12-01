@@ -1,5 +1,5 @@
 // The app's files offline, for its service worker (sw.js, which the CLI
-// ships as one classic script: this before it). asuka build --platform
+// ships as one classic script: this before it). asuka build --target
 // web lists the site's files in the worker (globalThis.asukaApp.precache:
 // { version, files: [[path, revision]] }, paths under the worker's scope,
 // a revision "" for a file named by its digest, else its content's), so
@@ -18,7 +18,7 @@
 //     its files from it), older ones deleted.
 //   - fetch: a page's load (a navigation, any route's path) is index.html
 //     from the cache, and the listed files are the cache's; a file of the
-//     version before is its; anything else (std/http's requests, images
+//     version before is its; anything else (platform/http's requests, images
 //     from the network, version.json) isn't the worker's to answer.
 //
 // The pieces take what they use (caches, fetch, clients, registration), so

@@ -691,16 +691,16 @@ static ak_val ed25519_verify_fn(ak_val *args, uint32_t n) {
 	return (ak_val){.i = ak_ed25519_verify(data(BYTES(0)), data(BYTES(1)), len(BYTES(1)), data(BYTES(2)))};
 }
 
-// ed25519NewKey(): a new private key, 64 bytes as Go's (the seed from the
-// system's randomness, then the public key).
-static ak_val ed25519_new_fn(ak_val *args, uint32_t n) {
-	AK_UNUSED(args), AK_UNUSED(n);
-	ak_bytes *out = ak_bytes_new(NULL, 64);
-	if (!ak_os_random(out->data, 32)) {
-		ak_release(out);
-		ak_throw_msg("crypto: the system gave no randomness");
+// ed25519Key(seed): the private key of seed (32 random bytes, the
+// caller's), 64 bytes as Go keeps it: the seed, then the public key.
+static ak_val ed25519_key_fn(ak_val *args, uint32_t n) {
+	AK_UNUSED(n);
+	if (len(BYTES(0)) != 32) {
+		ak_throw_msg("crypto: an Ed25519 key's seed is 32 random bytes, not %zu", len(BYTES(0)));
 		return (ak_val){.p = NULL};
 	}
+	ak_bytes *out = ak_bytes_new(NULL, 64);
+	memcpy(out->data, data(BYTES(0)), 32);
 	ak_ed25519_public(out->data, out->data + 32);
 	return (ak_val){.p = out};
 }
@@ -835,31 +835,6 @@ bool ak_os_random(void *p, size_t n) {
 #endif
 }
 
-static ak_val random_bytes(ak_val *args, uint32_t n) {
-	AK_UNUSED(n);
-	int64_t k = args[0].i;
-	if (k < 0 || k > INT32_MAX) {
-		ak_throw_msg("crypto: randomBytes(%lld): the count must be 0 or more", (long long)k);
-		return (ak_val){0};
-	}
-	ak_bytes *out = ak_bytes_new(NULL, (size_t)k);
-	if (!ak_os_random(out->data, (size_t)k)) ak_panic("crypto: the system has no randomness to give");
-	return (ak_val){.p = out};
-}
-
-// uuid: a random (version 4) UUID, lower-case.
-static ak_val uuid(ak_val *args, uint32_t n) {
-	AK_UNUSED(args), AK_UNUSED(n);
-	uint8_t b[16];
-	if (!ak_os_random(b, sizeof b)) ak_panic("crypto: the system has no randomness to give");
-	b[6] = (uint8_t)((b[6] & 0x0f) | 0x40);
-	b[8] = (uint8_t)((b[8] & 0x3f) | 0x80);
-	char s[37];
-	snprintf(s, sizeof s, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-		b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
-	return (ak_val){.p = ak_str_new(s, 36)};
-}
-
 // equal: a and b compared in time that depends on their length only.
 static ak_val equal(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
@@ -878,7 +853,7 @@ const ak_lib_entry ak_std_crypto[] = {
 	{"crypto.ed25519PublicKey", ed25519_public_fn},
 	{"crypto.ed25519Sign", ed25519_sign_fn},
 	{"crypto.ed25519Verify", ed25519_verify_fn},
-	{"crypto.ed25519NewKey", ed25519_new_fn},
+	{"crypto.ed25519Key", ed25519_key_fn},
 	{"crypto.hmacSHA256", hmac_sha256},
 	{"crypto.sha384", sha384_fn},
 	{"crypto.md5", md5_fn},
@@ -886,8 +861,6 @@ const ak_lib_entry ak_std_crypto[] = {
 	{"crypto.hkdfExtractWith", hkdf_extract_fn},
 	{"crypto.hkdfExpandWith", hkdf_expand_fn},
 	{"crypto.pbkdf2With", pbkdf2_fn},
-	{"crypto.randomBytes", random_bytes},
-	{"crypto.uuid", uuid},
 	{"crypto.equal", equal},
 	{NULL, NULL},
 };

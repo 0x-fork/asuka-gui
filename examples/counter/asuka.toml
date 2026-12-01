@@ -6,4 +6,4 @@ icon = "icon.png"
 orientations = ["portrait"]
 
 [tv]
-android = true # Android TV too (tvOS: asuka build --platform tvos)
+android = true # Android TV too (tvOS: asuka build --target tvos)

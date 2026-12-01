@@ -60,7 +60,7 @@ func TestMacSwift(t *testing.T) {
 			t.Errorf("the executable hasn't the core's %s", sym)
 		}
 	}
-	if !strings.Contains(s, "AsukaModule__asuka_pantry") {
+	if !strings.Contains(s, "AsukaModule_pantry") {
 		t.Error("the executable hasn't the pantry's Swift")
 	}
 	fw := filepath.Join(bundle, "Contents", "Frameworks")
@@ -96,4 +96,47 @@ func containsField(s, f string) bool {
 		}
 	}
 	return false
+}
+
+// The stubs asuka platform generate writes compile: a package with the
+// pantry's declarations (every kind of type, interface and view the
+// generator writes) and no projects gets them, and a Mac app is built
+// with its Swift; its C is checked against its header, its JavaScript
+// parsed.
+func TestPlatformStubsCompile(t *testing.T) {
+	needMacBuild(t)
+	if _, err := exec.LookPath("xcodebuild"); err != nil {
+		t.Skip("no Xcode")
+	}
+	src, _ := filepath.Abs(filepath.Join("..", "..", "internal", "nativegen", "testdata", "pantry"))
+	pkg := filepath.Join(t.TempDir(), "pantry")
+	os.MkdirAll(pkg, 0o755)
+	for _, f := range []string{"asuka.toml", "pantry.asuka"} {
+		b, err := os.ReadFile(filepath.Join(src, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(pkg, f), b, 0o644)
+	}
+	if err := cmdPlatform([]string{"generate", pkg}); err != nil {
+		t.Fatal(err)
+	}
+	app := projectApp(t, filepath.Join("testdata", "nativeapp"), map[string]string{"pantry": pkg})
+	tmp := t.TempDir()
+	b := &macBuild{app: app, work: filepath.Join(tmp, "work"), run: macRunner(false)}
+	if err := b.executable(filepath.Join(tmp, "App"), runtime.GOARCH, nil); err != nil {
+		t.Fatalf("the stubs' Swift: %v", err)
+	}
+	core, _ := filepath.Abs(filepath.Join("..", "..", "core"))
+	desktop, _ := filepath.Abs(filepath.Join("..", "..", "platform", "desktop", "include"))
+	cc := exec.Command("cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fsyntax-only",
+		"-I"+filepath.Join(core, "include"), "-I"+desktop, filepath.Join(pkg, "desktop", "pantry.c"))
+	if out, err := cc.CombinedOutput(); err != nil {
+		t.Errorf("the stubs' C: %v\n%s", err, out)
+	}
+	if _, err := exec.LookPath("node"); err == nil {
+		if out, err := exec.Command("node", "--check", filepath.Join(pkg, "web", "pantry.js")).CombinedOutput(); err != nil {
+			t.Errorf("the stubs' JavaScript: %v\n%s", err, out)
+		}
+	}
 }

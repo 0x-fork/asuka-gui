@@ -73,7 +73,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
     #endif
 
-    // A package's background URLSession (std/http's uploads) has events:
+    // A package's background URLSession (platform/http's uploads) has events:
     // the system woke the app, or started it again, for them.
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {

@@ -384,7 +384,7 @@ struct Shown {
 /// The car's screen: CarPlay's interface controller, Android Auto's
 /// screens.
 /// @mainThread
-native interface Head {
+platform interface Head {
   /// Shows stack: the root first, then each template pushed over the one
   /// before. The platform changes the ones it shows in place (by id),
   /// pushes the ones it doesn't, and pops the ones gone.

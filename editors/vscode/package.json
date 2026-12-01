@@ -74,7 +74,7 @@
                 "default": "${workspaceFolder}",
                 "description": "The app's directory (its asuka.toml's)."
               },
-              "platform": {
+              "target": {
                 "type": "string",
                 "enum": [
                   "mac",
@@ -84,7 +84,7 @@
                   "android",
                   "ios,android"
                 ],
-                "description": "Where asuka dev runs the app (asuka dev --platform): this computer by default. Not the web, which has no debugger."
+                "description": "Where asuka dev runs the app (asuka dev --target): this computer by default. Not the web, which has no debugger."
               },
               "device": {
                 "type": "string",
@@ -152,7 +152,7 @@
               "request": "launch",
               "name": "Asuka: Run and Debug (iOS)",
               "app": "^\"\\${workspaceFolder}\"",
-              "platform": "ios"
+              "target": "ios"
             }
           },
           {

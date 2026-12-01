@@ -389,7 +389,7 @@ test "an accordion opens one item at a time" {
 }
 
 test "tabs choose a panel, by press and by arrow keys" {
-  let app = mount(DisclosureDemo(), platform: .macOS)
+  let app = mount(DisclosureDemo(), target: .macOS)
   app.expect("Inbox panel", "tab inbox")
   app.tap("Sent")
   app.expect("Sent panel")

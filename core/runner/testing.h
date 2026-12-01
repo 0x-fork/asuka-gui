@@ -89,4 +89,16 @@ void ak_cover_builtins_init(void);
 const uint64_t *ak_cover_counts(uint32_t *n);
 bool ak_cover_write(const char *path);
 
+// ---- inputs.c ----
+
+// ak_inputs_init wraps the builtins that read files, the environment,
+// the network and processes, to say each read (asuka-run -inputs).
+void ak_inputs_init(void);
+
+// ---- consts.c ----
+
+// ak_consts_builtins_init registers const.dump, const.fail and const.trap
+// (asuka-run -consts) and traces errors, for where a let threw.
+void ak_consts_builtins_init(void);
+
 #endif

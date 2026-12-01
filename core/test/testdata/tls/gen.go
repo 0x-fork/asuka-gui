@@ -1,9 +1,9 @@
 //go:build ignore
 
-// gen.go writes the certificates std/net's TLS tests use
-// (core/test/tls_test.c reads this directory's files; std/net's test
+// gen.go writes the certificates platform/net's TLS tests use
+// (core/test/tls_test.c reads this directory's files; platform/net's test
 // blocks and lang/compile's run test have the same as Asuka,
-// std/net/certs_test.asuka), from keys made fresh each run:
+// platform/net/certs_test.asuka), from keys made fresh each run:
 //
 //	go run gen.go
 //
@@ -92,7 +92,7 @@ func main() {
 		id := constName(name)
 		fmt.Fprintf(&b, "fn %s() -> string = \"%s\"\n", id, strings.ReplaceAll(files[name], "\n", "\\n"))
 	}
-	check(os.WriteFile("../../../../std/net/certs_test.asuka", []byte(b.String()), 0o644))
+	check(os.WriteFile("../../../../sdk/net/certs_test.asuka", []byte(b.String()), 0o644))
 }
 
 func constName(file string) string {

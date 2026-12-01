@@ -28,11 +28,11 @@ app { Counter() }
 
 ## ページ一覧
 
-- [ファイル、パッケージ、インポート](packages.md)：ファイル、パッケージとインポート。特定のプラットフォーム向けのファイル。アプリ、プログラム、ライブラリ
+- [ファイル、パッケージ、インポート](packages.md)：ファイル、パッケージとインポート。特定のターゲット向けのファイル。アプリ、プログラム、ライブラリ
 - [値と型](types.md)：値と型、演算子、組み込みメソッド、値のセマンティクス
 - [宣言](declarations.md)：let、var、state などの宣言。構造体と列挙型。非公開の宣言
 - [関数とクロージャ](functions.md)：関数とクロージャ。インターフェースとジェネリクス
-- [制御フロー](control-flow.md)：if、match、ループとパターン。特定のプラットフォーム向けのコード（@platform）と開発ビルド向けのコード（@debug）。ビルドが与える値（@define）
+- [制御フロー](control-flow.md)：if、match、ループとパターン。特定のターゲット向けのコード（@target）と開発ビルド向けのコード（@debug）。ビルドが与える値（@define）
 - [コンポーネント](components.md)：コンポーネント：本体、ハンドラー、双方向バインディング、ビューのリスト、effect と task
 - [ストア](stores.md)：使うコンポーネントの間で共有する状態
 - [非同期処理](async.md)：非同期関数、task、ストリーム、spawn。読み込むデータ
@@ -43,7 +43,7 @@ app { Counter() }
 - [システムの機能](system.md)：アプリがシステムに頼むこと（アラート、ウィンドウ。共有シートと触覚フィードバックはプラットフォーム SDK にあります）と、受け取るイベント（URL、ファイル、終了）
 - [ナビゲーション](navigation.md)：画面、タブ、スタック。push、present、pop、dismiss
 - [ほかの言語のテキスト](languages.md)：ほかの言語のテキスト
-- [ネイティブコード](native.md)：ネイティブインターフェースとネイティブコンポーネント
+- [プラットフォームのコード](native.md)：platform interface と platform component、そして C
 - [テスト](tests.md)：test ブロック、mount、アプリの操作と確認
 
 ## メモリとパフォーマンス
@@ -58,12 +58,12 @@ app { Counter() }
 
 `app as async await bind break catch component continue defer do effect
 else emit enum event extend extern false fn for if import in interface
-key let load match mut native none on prop provide pub reload return
+key let load match mut none on prop provide pub reload return
 screen self spawn state store struct style task test throw throws true
 try type use var while worker`
 
 `mut`、`extend`、`worker` は 0.2.7 から、`reload` は 0.2.9 からキーワードです。これらを名前に使っていた箇所はエラーになり、名前を変えるよう示されます。
 
-`shader`（[シェーダー](../components.md#シェーダー)の宣言）、`at`（ルート付きの画面のパターン）、`static`（型の関数：`static fn`）、`variant`（コンポーネントのバリアント）、`preview`（[プレビュー](components.md#プレビュー)。トップレベルで、名前の文字列の前）は、その位置でだけキーワードで、ほかの場所では普通の名前です。
+`shader`（[シェーダー](../components.md#シェーダー)の宣言）、`at`（ルート付きの画面のパターン）、`static`（型の関数：`static fn`）、`variant`（コンポーネントのバリアント）、`preview`（[プレビュー](components.md#プレビュー)。トップレベルで、名前の文字列の前）、`pure`（標準ライブラリの、引数だけから計算する `platform fn` の前）、`platform`（`fn`、`async`、`interface`、`component`、`(` の前。[プラットフォームのコード](native.md)）は、その位置でだけキーワードで、ほかの場所では普通の名前です（`import platform/camera`）。
 
 `load` のあとに呼び出しが続くときは [load](async.md#読み込むデータ) キーワードです（`load api.user(id)`、または `load (api.user(id))`）。括弧の中に要素が複数あり、少なくとも 1 つが呼び出しのときも同じです（`load (api.user(id), api.posts(id))`、[まとめた load](async.md#いっしょに届く-load)）。括弧の中がそれ以外のとき（`load()`、`load(id)`）は、`load` という名前の関数の呼び出しです。`reload` のあとに名前が続くときは [reload](async.md#変更が触れたものを読み込み直す) キーワードです（`reload api.notes(id)`、`reload api.notes`）。`(` が続くときは、`reload` という名前の関数の呼び出しです。

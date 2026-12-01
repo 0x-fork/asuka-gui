@@ -51,10 +51,10 @@ func HasC(dir string) bool {
 }
 
 // StdC is the C of a std or sdk package (its asuka.toml's [c], paths
-// relative to dir) for t, a unit: std/sqlite's is SQLite and asq,
-// std-sqlite-c. A release prebuilds it for every target (internal/
+// relative to dir) for t, a unit: platform/sqlite's is SQLite and asq,
+// sdk-sqlite-c. A release prebuilds it for every target (internal/
 // prebuilt, embedded: dir is the CLI's own copy); an app that imports the
-// package links it (core/link names it: AK_STD_<NAME>). Its libraries and
+// package links it (core/link names it: AK_<STD|SDK>_<NAME>). Its libraries and
 // frameworks are the link's.
 func StdC(dir string, t Target, embedded bool) (Unit, []string, error) {
 	cfg, err := pkgs.ReadC(dir)
@@ -113,7 +113,7 @@ func StdC(dir string, t Target, embedded bool) (Unit, []string, error) {
 }
 
 // WasmModule links u (a std package's C for the web) into a WebAssembly
-// module of its own, as a worker of the page instantiates it (std/sqlite's
+// module of its own, as a worker of the page instantiates it (platform/sqlite's
 // asqlite.wasm), exporting exports and importing only what its C
 // declares: u's library (prebuilt, or built into the cache), linked once
 // into the cache for each version of it.

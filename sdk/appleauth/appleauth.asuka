@@ -91,7 +91,7 @@ pub enum AppleAuthError: Error {
 }
 
 /// The platform's Sign in with Apple.
-native interface Provider {
+platform interface Provider {
   fn available() -> bool
   /// Shows the sheet; throws canceled.
   async fn signIn(scopes: [Scope], nonce: string, state: string) -> Credential
@@ -101,7 +101,7 @@ native interface Provider {
 /// Apple's Sign in with Apple button (ASAuthorizationAppleIDButton): as
 /// wide as it's given, 44 points tall (32 on the Mac) unless its style
 /// says. Its press calls signIn.
-pub native component SignInButton() {
+pub platform component SignInButton() {
   prop type: ButtonType = .signIn
   /// Its colors.
   prop variant: ButtonVariant = .automatic

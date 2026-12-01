@@ -115,8 +115,8 @@ func (fc *fileCtx) exprHover(path []syntax.Node) (*Hover, error) {
 		case *syntax.AtExpr:
 			rg := fc.rng(e.Span)
 			switch e.Name {
-			case "platform":
-				return &Hover{Contents: markdown("@platform: Platform", platformDoc(fc.st.platform)), Range: &rg}, nil
+			case "target":
+				return &Hover{Contents: markdown("@target: Target", targetDoc(fc.st.platform)), Range: &rg}, nil
 			case "debug":
 				return &Hover{Contents: markdown("@debug: bool", debugDoc), Range: &rg}, nil
 			case "define":
@@ -319,10 +319,10 @@ const defineDoc = "A value the build gives, a constant: asuka.toml's `[defines]`
 	"with a default, `@define(\"KEY\", default)`, the default when the build gives none, and its type. A bool's `if` keeps only the branch the build takes. " +
 	"It's compiled into the app: never a secret."
 
-// platformDoc is @platform's hover: what it is, and the platform the
+// targetDoc is @target's hover: what it is, and the target the
 // editor checks the file for (whose files it reads).
-func platformDoc(p target.Platform) string {
-	return "The platform the app is compiled for, a constant: `.iOS`, `.android`, `.macOS`, `.windows`, `.linux` or `.web`. " +
-		"Every branch is checked; one it doesn't take on a platform isn't part of that platform's build.\n\n" +
-		"This file is read here with " + p.Or().Title() + "'s files; its diagnostics are every platform's."
+func targetDoc(p target.Platform) string {
+	return "The target the app is compiled for, a constant: `.iOS`, `.android`, `.macOS`, `.windows`, `.linux` or `.web`. " +
+		"Every branch is checked; one it doesn't take for a target isn't part of that target's build.\n\n" +
+		"This file is read here with " + p.Or().Title() + "'s files; its diagnostics are every target's."
 }

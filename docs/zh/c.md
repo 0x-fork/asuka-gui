@@ -11,7 +11,7 @@ fn checksum(text: string) -> u32 = crc32_of(text.bytes())
 
 这些 C 代码会在每个平台上编进应用（在 Web 上编进它的 WebAssembly 模块），也会编进 `asuka test` 的运行器。编译和链接哪些内容，由 `asuka.toml` 的 `[c]` 决定。
 
-如果一个库提供的是 C API（SQLite、某个编解码器、厂商的 SDK），或者某段代码用 C 写更快，又或者要和其他程序共用代码，就用 C。如果要用的东西只有平台自己的语言才能访问（UIKit、Android 的 API、DOM），请改写一个[原生包](native.md)。
+如果一个库提供的是 C API（SQLite、某个编解码器、厂商的 SDK），或者某段代码用 C 写更快，又或者要和其他程序共用代码，就用 C。如果要用的东西只有平台自己的语言才能访问（UIKit、Android 的 API、DOM），请改写一个[平台包](native.md)。
 
 ## 第一次调用
 
@@ -269,7 +269,7 @@ defines = ["SQLITE_OS_OTHER=1"]
 - **macOS、Windows 和 Linux**：编进应用的可执行文件。
 - **Web**：编进 WebAssembly 模块，目标是 WASI。那里没有系统库，也没有线程，所以库要么以源码形式提供，再用 `[c.web]` 写明要改什么（`defines`、换一组 `sources`），要么是为 WASI 预编译好的。
 
-包的 C 代码由它自己 `asuka.toml` 里的 `[c]` 描述，路径相对于包目录：导入它的应用也会构建这些代码。应用自己的子包（`./util`）共用应用的 `[c]`。
+包的 C 代码由它自己 `asuka.toml` 里的 `[c]` 描述，路径相对于包目录：导入它的应用也会构建这些代码；带有自己 C 代码的包是[平台包](packages.md#纯包与平台包)，带有 `extern` 声明的包也是。应用自己的子包（`./util`）共用应用的 `[c]`。
 
 ## 下载的源码
 
@@ -329,9 +329,9 @@ extern fn acme_version() -> CString
 - **库对系统的依赖**和源码一样写在各平台的表里：`libraries`（Android 上的 `log`、`z`）和 `frameworks`（`Security`）。
 - **构建这些库时**，要面向 Asuka 支持的最低系统版本（iOS 16、macOS 11、Android 7）；Web 版要基于 WASI 的 C 库（`wasm32-wasi`）构建，并且不使用线程。
 
-这些库和你自己的 C 代码一样链接进应用：运行时不需要在应用旁边查找、嵌入或签名任何东西，应用没用到的部分也会被去掉。包的 `[c.prebuilt]` 会随包一起发布，库文件就在包的 tarball 里。
+这些库和你自己的 C 代码一样链接进应用：运行时不需要在应用旁边查找、嵌入或签名任何东西，应用没用到的部分也会被去掉。包的 `[c.prebuilt]` 里的库是它仓库里的文件，所以发布时打的 tag 指向它们，包的哈希也覆盖它们。
 
-厂商的动态库不能通过 `[c]` 链接。iOS 或 macOS 的动态库（一个 framework 的 XCFramework）和 Android 的动态库（每个 ABI 一个 `.so`，或者一个 AAR）要放在[原生包](native.md)里：作为它的 Swift 包的 binary target，或者放进它 Gradle 模块的 `jniLibs` 或依赖中。各平台自己的构建会负责嵌入、签名和加载它们，再由包里的 Swift 和 Kotlin 代码调用。
+厂商的动态库不能通过 `[c]` 链接。iOS 或 macOS 的动态库（一个 framework 的 XCFramework）和 Android 的动态库（每个 ABI 一个 `.so`，或者一个 AAR）要放在[平台包](native.md)里：作为它的 Swift 包的 binary target，或者放进它 Gradle 模块的 `jniLibs` 或依赖中。各平台自己的构建会负责嵌入、签名和加载它们，再由包里的 Swift 和 Kotlin 代码调用。
 
 ## 开发
 

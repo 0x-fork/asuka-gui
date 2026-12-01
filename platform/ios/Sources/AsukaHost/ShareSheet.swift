@@ -94,7 +94,7 @@ enum AsukaShared {
         return info["AsukaAppGroup"] as? String
     }
 
-    /// The directory the app keeps its files in (std/fs's appDir):
+    /// The directory the app keeps its files in (platform/fs's appDir):
     /// Application Support, the App Group's when the app has extensions
     /// that run it. The first time the app runs with them, what it kept
     /// in its own moves there. On Apple TV, Caches: tvOS lets an app

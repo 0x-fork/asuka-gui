@@ -30,7 +30,7 @@ pub struct Status {
 }
 
 /// The platform's view of the network.
-native interface Monitor {
+platform interface Monitor {
   /// The network now.
   fn current() -> Status
   /// Calls changed with the network now, then each time it changes,

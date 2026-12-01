@@ -4,7 +4,7 @@
 // WAV; a missing file and a language with no recognizer fail. It writes
 // DIR\transcribed once it's done, then listens to the microphone until
 // Finish is pressed, and writes DIR\listened.
-import std/fs
+import platform/fs
 import platform/transcribe
 
 fn describe(r: transcribe.Result) -> string {

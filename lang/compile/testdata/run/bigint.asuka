@@ -148,7 +148,7 @@ test "number theory and bits" {
   print("{six.bit(0)} {six.bit(1)} {six.bit(500)} {thirteen.bit(500)} {BigInt.zero.setBit(64)} {BigInt.of(-1).clearBit(3)}")
   print(BigInt.of(2).pow(100).times(3).trailingZeros())
   print(text(() => BigInt.one.shiftLeft(-1)))
-  let r = BigInt.random(below: BigInt.of(10).pow(30))
+  let r = BigInt.random(below: BigInt.of(10).pow(30), random: "thirty-two bytes standing for rnd".bytes())
   print(r >= BigInt.zero && r < BigInt.of(10).pow(30))
 }
 

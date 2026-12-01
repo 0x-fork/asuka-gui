@@ -6,11 +6,11 @@
 
 ## 原因
 
-函数都有函数体，除非由平台来实现：native interface 的方法、native fn 和 extern fn（由 C 实现）都没有函数体。
+函数都有函数体，除非由平台来实现：platform interface 的方法、platform fn 和 extern fn（由 C 实现）都没有函数体。
 
 ## 如何修正
 
-写出函数体（`{ … }` 或 `= 表达式`），或者从 native、extern 声明里去掉它。
+写出函数体（`{ … }` 或 `= 表达式`），或者从 platform、extern 声明里去掉它。
 
 ## 错误示例
 

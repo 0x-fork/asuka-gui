@@ -9,7 +9,7 @@
 // A sidebar of the lists where there's room (a tablet, a desktop's
 // window), the pull request chosen beside the list; tabs on a phone.
 //
-//   asuka dev --platform ios examples/pulls
+//   asuka dev --target ios examples/pulls
 
 import platform/device
 

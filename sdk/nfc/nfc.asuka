@@ -251,7 +251,7 @@ struct Options {
 }
 
 /// The platform's NFC.
-native interface Reader {
+platform interface Reader {
   fn state() -> State
   async fn watchState(changed: fn(State))
   /// Begins a session: its ID. Throws notAvailable, disabled, denied.

@@ -4,7 +4,7 @@
 
 pub enum Level { low, high }
 
-native component Dial(label: string) {
+platform component Dial(label: string) {
   prop value: float = 0.5
   prop level: Level = .low
   event changed(value: float)

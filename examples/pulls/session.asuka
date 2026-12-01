@@ -4,7 +4,7 @@
 
 import platform/device
 import platform/secure
-import std/command
+import platform/command
 import std/json
 
 let tokenKey = "github-token"
@@ -133,7 +133,7 @@ screen SignIn {
           variant: .plain
           on press { try? await device.browse(newToken) }
         }
-        if @platform == .macOS || @platform == .windows || @platform == .linux {
+        if @target == .macOS || @target == .windows || @target == .linux {
           Button("Use the GitHub CLI's Sign-In") {
             icon: "chevron.left.forwardslash.chevron.right"
             variant: .bordered

@@ -1,30 +1,24 @@
 // Package std/archive reads and writes zip and tar archives (.zip, .tar,
-// .tar.gz), the same on every platform: lists what's in one, reads its
-// files, extracts it into a directory, and makes one of a directory or
-// of bytes.
+// .tar.gz) in bytes, the same on every target: what's in one, its files
+// with their data, and one made of files. Archives that are files, read
+// and written a piece at a time (listed, extracted into a directory,
+// made of one), are platform/fs's: listArchive, readFromArchive,
+// extractArchive, createArchive.
 //
-//   let entries = try await spawn { try archive.list("site.zip") }
-//   try await spawn { try archive.extract("site.zip", to: dir) }
-//   try await spawn { try archive.create("backup.tar.gz", from: notesDir) }
+//   let files = try archive.decode(body)
+//   let zip = try archive.encode([archive.File(name: "a.txt", data: text.bytes())])
 //
 // An archive's format is told from its bytes (a zip, a tar, a gzipped
-// tar), whatever its name. A file's archive is read and written a piece
-// at a time, so one of any size takes little memory; the calls block
-// while they work, so call them in spawn { }, which runs them on another
-// thread. Archives in memory are bytes: entries, decode and encode.
-//
-// Extracting is safe with an archive from anywhere: an entry whose name
-// would put it outside the directory ("../../.profile", "/etc/passwd",
-// "C:\x", a path through a link) throws unsafePath and nothing is written
-// there, and what the archive decompresses to may not pass a limit (1 GB
-// unless the call says), so a "zip bomb" can't fill the disk.
+// tar), whatever its name. A name that would put a file outside the
+// archive ("../../.profile", "/etc/passwd", "C:\x") throws unsafePath,
+// and what it decompresses to may not pass a limit (1 GB unless the call
+// says), so a "zip bomb" can't fill the memory.
 //
 // Zip entries are stored or deflated (others, and encrypted ones, are
 // listed but throw unsupported when read), zip64's when it's needed;
 // tar's are POSIX ustar with pax headers for what ustar can't say, and
 // GNU's long names and large numbers are read.
 
-import std/fs
 import std/time
 
 /// An archive's format.
@@ -81,7 +75,9 @@ pub struct File {
   name: string
   data: bytes = bytes()
   kind: Kind = .file
-  /// When its content last changed; none, written: now.
+  /// When its content last changed; none, written: 1980-01-01 00:00 UTC
+  /// (a zip's first time), so an archive of the same files is the same
+  /// bytes (a time is platform/clock's now() when it should be now).
   modified: time.Time? = none
   /// Its permissions, as Unix says them; 0, written: 0o644 for a file,
   /// 0o755 for a directory.
@@ -90,8 +86,8 @@ pub struct File {
   target: string = ""
 }
 
-/// Why reading, extracting or writing an archive failed. A file the
-/// system can't read or write throws its fs.FsError instead.
+/// Why reading, extracting or writing an archive failed. (A file the
+/// system can't read or write, platform/fs's, throws its fs.FsError.)
 pub enum ArchiveError: Error {
   /// It isn't a zip or a tar, or it's broken: a header that's wrong, data
   /// that ends too soon, a checksum that doesn't match.
@@ -118,89 +114,6 @@ pub enum ArchiveError: Error {
 
 /// The most bytes extracting or decoding makes unless it says: 1 GB.
 pub let defaultLimit = 1 << 30
-
-/// The entries of the archive at path, in its order. A zip's are read
-/// from its directory at its end; a tar's, from end to end.
-pub fn list(path: string) throws -> [Entry] {
-  if let names = scanFile(path) {
-    return listed(names, scanInfo())
-  }
-  throw failure(-1)
-}
-
-/// The data of the file named name in the archive at path; none when it
-/// has no such file. It throws as extract does.
-///
-///   let readme = try await spawn { try archive.read("pkg.tar.gz", name: "README.md") }
-pub fn read(path: string, name: string, limit: int = defaultLimit) throws -> bytes? {
-  if let data = entryFile(path, name, limit) {
-    return data
-  }
-  if failed() {
-    throw failure(limit)
-  }
-  return none
-}
-
-/// Extracts the archive at path into the directory to (made if it isn't
-/// there), entry by entry: files (their permissions and times kept),
-/// directories, and links whose target stays inside to (where the system
-/// lets the app make links; a tar's hard link is a copy of its file).
-/// What's there already is replaced, a directory merged.
-///
-/// It throws unsafePath for an entry that would land outside to, and
-/// tooLarge once what it writes passes limit bytes: what it extracted
-/// before stays.
-///
-///   try await spawn { try archive.extract(download, to: fs.join([fs.appDir(), "maps"])) }
-pub fn extract(path: string, to: string, limit: int = defaultLimit) throws {
-  if !extractFile(path, to, limit) {
-    throw failure(limit)
-  }
-}
-
-/// Makes the archive at path (replacing what's there) of from: a
-/// directory's tree, its entries named from inside it ("notes/a.md" for
-/// from's notes/a.md), or one file. A link in it is archived as what it
-/// links to. format is told from path's name (.zip, .tar, .tar.gz or
-/// .tgz) unless it's said; level is the zip's or the gzip's: 0 to 9, 6
-/// unless it says.
-///
-///   try await spawn { try archive.create("backup.zip", from: fs.appDir()) }
-pub fn create(path: string, from: string, format: Format? = none, level: int = 6) throws {
-  let f = try formatOf(path, format)
-  let top = try fs.stat(from)
-  var files: [fs.Entry] = []
-  var names: [string] = []
-  if top.isDir {
-    let root = fs.clean(from)
-    let skip = try fs.abs(path)
-    for e in try fs.walk(from) {
-      if !e.isDir && (try fs.abs(e.path)) == skip {
-        continue // the archive itself, when it's made inside from
-      }
-      files.push(e)
-      names.push(if root == "." { e.path } else { e.path.trimPrefix(root).trimPrefix("/").trimPrefix("\\") })
-    }
-  } else {
-    files.push(top)
-    names.push(fs.base(from))
-  }
-  var targets: [string] = []
-  var sources: [string] = []
-  var info: [int] = []
-  for e in files {
-    targets.push("")
-    sources.push(e.path)
-    let kind = if e.isDir { 1 } else { 0 }
-    for x in infoOf(kind, mode: -1, modified: e.modified) {
-      info.push(x)
-    }
-  }
-  if !createFile(path, code(f), level, names, targets, sources, info) {
-    throw failure(-1)
-  }
-}
 
 /// The entries of the archive in data.
 pub fn entries(data: bytes) throws -> [Entry] {
@@ -242,12 +155,12 @@ pub fn encode(files: [File], format: Format = .zip, level: int = 6) throws -> by
   var targets: [string] = []
   var datas: [bytes] = []
   var info: [int] = []
-  let now = time.now()
+  let epoch = time.date(1980, 1, 1)
   for f in files {
     names.push(f.name)
     targets.push(f.target)
     datas.push(f.data)
-    for x in infoOf(kindCode(f.kind), mode: f.mode, modified: f.modified ?? now) {
+    for x in infoOf(kindCode(f.kind), mode: f.mode, modified: f.modified ?? epoch) {
       info.push(x)
     }
   }
@@ -279,28 +192,12 @@ fn kindOf(k: int) -> Kind = match k {
   _ => .other
 }
 
-fn formatOf(path: string, format: Format?) throws -> Format {
-  if let f = format {
-    return f
-  }
-  let name = fs.base(path).lower()
-  if name.hasSuffix(".zip") {
-    return .zip
-  }
-  if name.hasSuffix(".tar") {
-    return .tar
-  }
-  if name.hasSuffix(".tar.gz") || name.hasSuffix(".tgz") {
-    return .tarGz
-  }
-  throw ArchiveError.unsupported("{path}: its name doesn't say a format (.zip, .tar, .tar.gz, .tgz): say format:")
-}
-
 // infoOf is what the C side takes of an entry: its kind, mode, time (ns
-// since 1970), and its time on the local clock as MS-DOS keeps it (a
-// zip's), between 1980 and 2107.
+// since 1970), and its time on UTC's clock as MS-DOS keeps it (a zip's,
+// which has no zone: Go's archive/zip reads it as UTC too), between 1980
+// and 2107 (platform/fs's archive.asuka passes it the same way).
 fn infoOf(kind: int, mode: int, modified: time.Time) -> [int] {
-  let t = modified.local()
+  let t = modified.utc()
   let year = t.year()
   var dos = 0
   if year < 1980 {
@@ -327,7 +224,7 @@ fn listed(names: [string], info: [int]) -> [Entry] {
 }
 
 // timeOf reads an entry's time: ns since 1970, or MS-DOS's date << 16 |
-// time on the local clock.
+// time, read on UTC's clock.
 fn timeOf(kind: int, t: int) -> time.Time {
   if kind == 0 {
     return time.unixNano(t)
@@ -339,33 +236,22 @@ fn timeOf(kind: int, t: int) -> time.Time {
 
 // failure is the error of the last call that failed on this thread.
 fn failure(limit: int) -> Error {
-  let p = failurePath()
-  let r = failureReason()
+  let p = archiveFailurePath()
+  let r = archiveFailureReason()
   let said = if p.isEmpty() { r } else { "{p}: {r}" }
-  return match failureKind() {
-    2 => fs.FsError.notFound(p)
-    3 => fs.FsError.exists(p)
-    4 => fs.FsError.denied(p)
-    5 => fs.FsError.notDirectory(p)
-    6 => fs.FsError.isDirectory(p)
-    7 => fs.FsError.notEmpty(p)
+  return match archiveFailureKind() {
     10 => ArchiveError.corrupt(said)
     11 => ArchiveError.tooLarge(limit)
     12 => ArchiveError.unsafePath(name: p, reason: r)
     13 => ArchiveError.unsupported(said)
-    _ => fs.FsError.failed(path: p, reason: r)
+    _ => ArchiveError.corrupt(said)
   }
 }
 
-native fn scanBytes(data: bytes, withData: bool, limit: int) -> [string]?
-native fn scanFile(path: string) -> [string]?
-native fn scanInfo() -> [int]
-native fn scanData() -> [bytes]
-native fn entryFile(path: string, name: string, limit: int) -> bytes?
-native fn extractFile(path: string, dir: string, limit: int) -> bool
-native fn encodeFiles(format: int, level: int, names: [string], targets: [string], datas: [bytes], info: [int]) -> bytes?
-native fn createFile(path: string, format: int, level: int, names: [string], targets: [string], sources: [string], info: [int]) -> bool
-native fn failed() -> bool
-native fn failureKind() -> int
-native fn failureReason() -> string
-native fn failurePath() -> string
+pure platform fn scanBytes(data: bytes, withData: bool, limit: int) -> [string]?
+pure platform fn scanInfo() -> [int]
+pure platform fn scanData() -> [bytes]
+pure platform fn encodeFiles(format: int, level: int, names: [string], targets: [string], datas: [bytes], info: [int]) -> bytes?
+pure platform fn archiveFailureKind() -> int
+pure platform fn archiveFailureReason() -> string
+pure platform fn archiveFailurePath() -> string

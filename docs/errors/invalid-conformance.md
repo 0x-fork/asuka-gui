@@ -6,7 +6,7 @@ An error the compiler reports: the program doesn't build until it's fixed.
 
 ## Why
 
-After `:`, a type names interfaces: `Error`, `Equatable`, `Comparable`, `Hashable` or one the program declares. A native interface is the platform's to implement, not a type's.
+After `:`, a type names interfaces: `Error`, `Equatable`, `Comparable`, `Hashable` or one the program declares. A platform interface is the platform's to implement, not a type's.
 
 ## How to fix
 

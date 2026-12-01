@@ -19,7 +19,7 @@ type Foreign struct {
 	Glue  string // the glue's .c ("": the app has no externs)
 	Units []CUnit
 	// Libs are the C of the std and sdk packages the app imports (StdC:
-	// std/sqlite's SQLite), libraries (prebuilt, or built into the cache)
+	// platform/sqlite's SQLite), libraries (prebuilt, or built into the cache)
 	// a link takes, which core/link names.
 	Libs []Unit
 	// Link are what a link of the build adds (-lsqlite3, -framework

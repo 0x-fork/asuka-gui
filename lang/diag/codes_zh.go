@@ -148,6 +148,16 @@ var zh = map[string]Text{
 		"常量、`let` 或状态是从它读取的东西计算出来的；直接或间接读取自己的值没有可以起步的初始值。应用自身的样式则永远不会结束。",
 		"打破循环：让其中一个从不会反过来读取它的值计算出来。",
 	},
+	"constant-throws": {
+		"在构建时生成的值抛出了错误",
+		"文件级的 `let` 如果只由应用运行时不会改变的东西计算出来（不读状态、文件、时钟或网络），就会在构建程序时生成，应用启动时它已经是现成的值。它每次启动都会以同样的方式抛出错误，所以构建会在它写出的地方直接报告。",
+		"改正这个值（模式、格式、文本里的数字），或者在生成值的地方处理失败：用 `try?` 加上后备值（`??`）。",
+	},
+	"undeclared-error": {
+		"函数抛出了它的 throws(…) 没有列出的错误",
+		"函数的 `throws(MailError)` 告诉调用方需要处理哪些错误：接住这些错误的 catch 就接住了一切。函数体抛出的其他错误，会到达那些以为它不可能出现的调用方。",
+		"把它写进 `throws(…)`，在函数里接住它，或者去掉括号（只写 `throws`），让错误集合就是函数体抛出的那些。",
+	},
 	"missing-type": {
 		"必须写出类型的声明",
 		"参数要写出类型，prop 要写出类型或者给一个可以推断类型的默认值。读取自身（当前值，第一次是 `none`）的状态，无法从它自己的值推断类型。",
@@ -274,7 +284,7 @@ var zh = map[string]Text{
 	},
 	"local-fn": {
 		"代码块里的函数用了只有文件顶层函数才有的特性",
-		"在代码块里声明的函数是这个代码块的辅助函数：它不能是 `pub`、泛型、native 或 extern，参数也只能按顺序传入，不能有默认值。",
+		"在代码块里声明的函数是这个代码块的辅助函数：它不能是 `pub`、泛型、platform 或 extern，参数也只能按顺序传入，不能有默认值。",
 		"需要这些特性时，把它声明在文件顶层。",
 	},
 
@@ -296,8 +306,8 @@ var zh = map[string]Text{
 	},
 	"fn-body": {
 		"函数缺少函数体，或者有了不该有的函数体",
-		"函数都有函数体，除非由平台来实现：native interface 的方法、native fn 和 extern fn（由 C 实现）都没有函数体。",
-		"写出函数体（`{ … }` 或 `= 表达式`），或者从 native、extern 声明里去掉它。",
+		"函数都有函数体，除非由平台来实现：platform interface 的方法、platform fn 和 extern fn（由 C 实现）都没有函数体。",
+		"写出函数体（`{ … }` 或 `= 表达式`），或者从 platform、extern 声明里去掉它。",
 	},
 	"special-method": {
 		"语言会调用的方法（equals、hash、description、toJSON、fromJSON）签名不对，语言无法调用",
@@ -311,7 +321,7 @@ var zh = map[string]Text{
 	},
 	"invalid-conformance": {
 		"类型声明的、或类型参数要求的东西不是 interface",
-		"类型在 `:` 后面写的是 interface：`Error`、`Equatable`、`Comparable`、`Hashable`，或者程序自己声明的 interface。native interface 由平台实现，类型不能声明遵循它。",
+		"类型在 `:` 后面写的是 interface：`Error`、`Equatable`、`Comparable`、`Hashable`，或者程序自己声明的 interface。platform interface 由平台实现，类型不能声明遵循它。",
 		"在那里写一个 interface，或者去掉它。",
 	},
 	"invalid-extension": {
@@ -337,14 +347,14 @@ var zh = map[string]Text{
 	"invalid-entry": {
 		"程序的 `fn main` 声明方式与它的运行方式不符",
 		"程序从 `fn main()` 开始：它没有参数（命令行参数用 `os.args()` 获取），不返回值（用 `os.exit(code)` 带着退出码结束），不是泛型；一个包要么是应用，要么是程序，不能两者都是。",
-		"声明 `fn main() { … }`，并通过 std/os 读取参数。",
+		"声明 `fn main() { … }`，并通过 platform/os 读取参数。",
 	},
 
 	// 组件与视图
 	"write-in-binding": {
 		"在界面跟随的地方写入了状态",
-		"绑定、`let` 和组件的主体描述的是始终成立的事实；它们读取的东西一变化，它们就会重新运行。在这里写入状态，每次它引起的变化都会让它再运行一次。",
-		"在处理函数（`on press { … }`）、fn、task 或 effect 里写入状态。由状态计算出来的值用 `let`。",
+		"绑定、`let` 和组件的主体描述的是始终成立的事实；它们读取的东西一变化，它们就会重新运行。在这里写入状态，或者调用会写入状态的函数，每次它引起的变化都会让它再运行一次。",
+		"在处理函数（`on press { … }`）、fn、task 或 effect 里写入状态，会写入状态的函数也从那里调用。由状态计算出来的值用 `let`。",
 	},
 	"statement-in-view": {
 		"组件的视图之间写了语句",
@@ -581,7 +591,7 @@ var zh = map[string]Text{
 		"按消息列出的类别写出这种语言的类别。",
 	},
 	"invalid-flag-spec": {
-		"`flag.parse` 无法把命令行读进的类型",
+		"`flag.parse`（以及 `os.flags`）无法把命令行读进的类型",
 		"std/flag 根据 struct 的字段读取命令行：有默认值的字段是选项，没有的是参数；`bool` 是开关，所以要有默认值。",
 		"给每个开关一个默认值（`verbose: bool = false`），选项使用消息里列出的类型。",
 	},

@@ -6,11 +6,11 @@
 
 ## 理由
 
-関数には本体がありますが、プラットフォームが実装するものは別です。native interface のメソッド、native fn、extern fn（C が実装）には本体がありません。
+関数には本体がありますが、プラットフォームが実装するものは別です。platform interface のメソッド、platform fn、extern fn（C が実装）には本体がありません。
 
 ## 直し方
 
-本体（`{ … }` か `= 式`）を書くか、native や extern の宣言から外します。
+本体（`{ … }` か `= 式`）を書くか、platform や extern の宣言から外します。
 
 ## 誤った例
 

@@ -31,6 +31,20 @@ fn fib(n: int) -> int {
 
 文件里的值在其他任何代码运行之前创建：一个包的值先于导入它的包的值，每个值都在它的初始化表达式读取的那些值之后创建（直接或间接读取自己是错误）。var 和局部变量一样原地修改：`cache[n] = v` 不会复制任何东西。它和状态一样属于主线程：`spawn` 的代码块和 [worker](async.md#worker) 都不能使用它，也不能调用使用它的函数（编译器会指出是哪个）；先把它读出来，再把值传进去。`asuka dev` 重新加载应用时，文件里的 var 会和 let 一样按初始化表达式重新创建；状态则保留原来的值。
 
+文件里的 `let` 如果只由应用运行时不会改变的东西计算出来（不读状态、文件里的 var、文件、时钟、网络或设备设置），就会**在构建时生成**：`asuka check`、`build`、`dev`、`test`、`run` 和编辑器会把它算好，程序启动时它已经是现成的值，就像字面量一样。编译好的正则表达式、由列表构建的表、解析好的日期，都不会拖慢应用启动；会失败的值则让构建失败，错误就报在它写出的地方（[constant-throws](../errors/constant-throws.md)）：
+
+```asuka check
+import std/regex
+
+let word = regex.must("[a-z]+")                         // 由构建编译一次
+let squares = (1..10).map(n => n * n)
+let byLength = ["one", "three", "five"].grouped(by: s => s.count())
+
+fn isWord(s: string) -> bool = word.matches(s)
+```
+
+只有当生成这个值不会改变应用能看到的任何东西、也不读取应用启动时可能不同的东西时，它才在构建时生成；其余的值和以前一样在程序启动时生成，不需要写任何东西。不是数据的值（闭包、数据库、平台对象）也在程序启动时生成。
+
 ## 结构体
 
 ```asuka check

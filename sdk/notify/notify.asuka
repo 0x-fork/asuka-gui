@@ -33,6 +33,7 @@
 import platform/host
 import std/json
 import std/time
+import platform/clock
 
 /// Who sent a message, or the user (Conversation.me).
 pub struct Person {
@@ -443,7 +444,7 @@ pub async fn request(critical: bool = false) throws -> bool {
 pub async fn schedule(n: Notification) throws {
   let tr = n.trigger ?? .after(n.after)
   try check(tr)
-  let now = if let f = faked { f.now } else { time.now() }
+  let now = if let f = faked { f.now } else { clock.now() }
   var secs = 1.0
   if let at = tr.next(after: now) {
     secs = max(at.sub(now).seconds(), 1.0)
@@ -474,10 +475,10 @@ fn check(t: Trigger) throws {
   let bad = match t {
     .after(_) | .at(_) => 0
     .every(d) => if d < 60s { 2 } else { 0 }
-    .daily(hour: h, minute: m) => if clock(h, m) { 0 } else { 1 }
-    .weekly(weekday: _, hour: h, minute: m) => if clock(h, m) { 0 } else { 1 }
-    .monthly(day: d, hour: h, minute: m) => if clock(h, m) && d >= 1 && d <= 31 { 0 } else { 1 }
-    .yearly(month: mo, day: d, hour: h, minute: m) => if clock(h, m) && mo >= 1 && mo <= 12 && d >= 1 && d <= time.daysIn(mo, year: 2000) { 0 } else { 1 }
+    .daily(hour: h, minute: m) => if validTime(h, m) { 0 } else { 1 }
+    .weekly(weekday: _, hour: h, minute: m) => if validTime(h, m) { 0 } else { 1 }
+    .monthly(day: d, hour: h, minute: m) => if validTime(h, m) && d >= 1 && d <= 31 { 0 } else { 1 }
+    .yearly(month: mo, day: d, hour: h, minute: m) => if validTime(h, m) && mo >= 1 && mo <= 12 && d >= 1 && d <= time.daysIn(mo, year: 2000) { 0 } else { 1 }
   }
   if bad == 1 {
     throw NotifyError.badTime
@@ -487,7 +488,7 @@ fn check(t: Trigger) throws {
   }
 }
 
-fn clock(h: int, m: int) -> bool = h >= 0 && h <= 23 && m >= 0 && m <= 59
+fn validTime(h: int, m: int) -> bool = h >= 0 && h <= 23 && m >= 0 && m <= 59
 
 /// Takes away the notification id: waiting (its repeats too), or
 /// showing.
@@ -1061,7 +1062,7 @@ pub store FakeNotify {
 
 /// Installs a FakeNotify, for a test, its clock at now: from then on the
 /// package reads it, allowed and with exact alarms.
-pub fn fake(now: time.Time = time.now()) -> FakeNotify {
+pub fn fake(now: time.Time = clock.now()) -> FakeNotify {
   let f = FakeNotify()
   f.now = now
   faked = f

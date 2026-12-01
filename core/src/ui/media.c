@@ -1,6 +1,6 @@
 // media.c: Image (its placeholders, hash placeholders and animated
 // images), Video, WebView and native views (what a native package's
-// `native component` shows).
+// `platform component` shows).
 #include "ui/ui_ext.h"
 #include "native/native.h"
 

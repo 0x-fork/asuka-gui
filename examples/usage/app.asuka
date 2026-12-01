@@ -2,19 +2,20 @@
 // week, how much is left of each, and, at the rate the week has gone so
 // far, how much will be left when it resets. You sign in with Claude
 // (OAuth in the system's sign-in sheet, platform/webauth; see auth.asuka).
-// Accounts are kept with std/storage, their tokens in the keychain
+// Accounts are kept with platform/storage, their tokens in the keychain
 // (platform/secure). A demo account shows it without one.
 //
 // It draws its own meters and a forecast chart (Shape, dashed), tints
 // with semantic colors at an opacity (Color.opacity), and has an
 // appearance setting (the app's colorScheme).
 //
-//   asuka dev --platform android examples/usage
+//   asuka dev --target android examples/usage
 
-import std/storage
+import platform/storage
 import std/time
 import platform/appearance
 import platform/secure
+import platform/clock
 
 let accounts: storage.Value<[Account]> = storage.Value("accounts", [])
 /// Shows how much of each quota is used, rather than left.
@@ -25,7 +26,7 @@ let every = storage.Value("refreshEvery", 5)
 
 /// Now, to the half minute: what "updated 5 min ago" and the forecasts
 /// read.
-state clock = time.now()
+state tick = clock.now()
 /// The accounts being refreshed.
 state busy: [string] = []
 state foreground = true
@@ -34,7 +35,7 @@ app {
   effect { appearance.setColorScheme(scheme.value) }
   on foreground {
     foreground = true
-    clock = time.now()
+    tick = clock.now()
     await refreshStale()
   }
   on background { foreground = false }
@@ -44,7 +45,7 @@ app {
     while true {
       await sleep(30s)
       if foreground {
-        clock = time.now()
+        tick = clock.now()
         await refreshStale()
       }
     }
@@ -158,7 +159,7 @@ component AccountCard(a: Account) {
 /// When an account was last updated, or that it's updating.
 fn status(a: Account) -> string {
   if busy.contains(a.id) { return "Updating…" }
-  if let t = a.updated { return "Updated {ago(t, clock)}" }
+  if let t = a.updated { return "Updated {ago(t, tick)}" }
   return "Not updated yet"
 }
 
@@ -167,7 +168,7 @@ fn status(a: Account) -> string {
 component WindowRow(w: Window) {
   prop forecast = false
 
-  let f = w.forecast(clock)
+  let f = w.forecast(tick)
 
   Column {
     gap: 10
@@ -184,8 +185,8 @@ component WindowRow(w: Window) {
     }
     Meter(w)
     if let r = w.resets {
-      RichText([Span(text: "Resets {when(r, clock)}")] + (if forecast && f.pace != .unknown {
-        [Span(text: " · "), Span(text: outlook(f, clock), color: paceColor(f.pace))]
+      RichText([Span(text: "Resets {when(r, tick)}")] + (if forecast && f.pace != .unknown {
+        [Span(text: " · "), Span(text: outlook(f, tick), color: paceColor(f.pace))]
       } else {
         []
       })) {
@@ -223,7 +224,7 @@ async fn refresh(id: string) {
     var failure = ""
     if a.demo {
       await sleep(600ms) // as a request would
-      fresh = refreshDemo(a, time.now())
+      fresh = refreshDemo(a, clock.now())
     } else {
       do {
         let token = try await secure.read("token.{id}") ?? ""
@@ -250,7 +251,7 @@ async fn refresh(id: string) {
           extra: f.extra,
           windows: f.windows,
           hidden: cur.hidden,
-          updated: time.now(),
+          updated: clock.now(),
         )
       } else {
         kept.error = failure
@@ -266,7 +267,7 @@ async fn refreshAll() {
 
 /// Refreshes the accounts last updated longer ago than the setting says.
 async fn refreshStale() {
-  let stale = accounts.value.filter(a => a.error.isEmpty() && time.now() - (a.updated ?? time.date(1970, 1, 1)) >= every.value * 1min)
+  let stale = accounts.value.filter(a => a.error.isEmpty() && clock.now() - (a.updated ?? time.date(1970, 1, 1)) >= every.value * 1min)
   for a in stale { await refresh(a.id) }
 }
 

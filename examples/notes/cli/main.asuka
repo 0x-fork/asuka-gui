@@ -6,9 +6,8 @@
 //   notes done 3           checks note 3 off
 //   notes list --search milk --json
 
-import std/flag
 import std/json
-import std/os
+import platform/os
 import ../model.{Note, openDB, search}
 
 struct ListOptions {
@@ -43,7 +42,7 @@ enum Command {
 async fn main() throws {
   let args = os.args()
   // notes alone lists them.
-  let cmd = if args.isEmpty() { Command.list(ListOptions()) } else { flag.parse<Command>(args) }
+  let cmd = if args.isEmpty() { Command.list(ListOptions()) } else { os.flags<Command>() }
   let db = try openDB("notes.db")
   match cmd {
     .list(o) => {

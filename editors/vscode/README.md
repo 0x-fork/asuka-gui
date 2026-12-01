@@ -56,7 +56,7 @@ the port it prints, or `--debug-port`'s). In **Run and Debug**, add a
 configuration:
 
 - **Asuka: Run and Debug** (`"request": "launch"`) runs `asuka dev` for
-  the app (`app`, the workspace by default; `platform`, `device`,
+  the app (`app`, the workspace by default; `target`, `device`,
   `args`) in a terminal, attaches once it runs, and stops it when the
   session ends.
 - **Asuka: Attach to asuka dev** (`"request": "attach"`) attaches to an

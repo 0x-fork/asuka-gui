@@ -81,7 +81,7 @@ parser normalizes each identifier's text).
 ```
 app as async await bind break catch component continue defer do effect
 else emit enum event extend extern false fn for if import in interface
-key let load match mut native none on prop provide pub reload return
+key let load match mut none on platform prop provide pub reload return
 screen self spawn state store struct style task test throw throws true
 try type use var while worker
 ```
@@ -96,7 +96,7 @@ item, are names wherever else a name goes (decision 10):
 
 ```ebnf
 SoftKeyword = "app" | "bind" | "component" | "effect" | "enum" | "event" | "extern"
-            | "interface" | "key" | "native" | "on" | "prop" | "provide" | "screen"
+            | "interface" | "key" | "platform" | "on" | "prop" | "provide" | "screen"
             | "state" | "store" | "struct" | "style" | "task" | "test" | "throws"
             | "type" | "use" .
 Ident       = IDENT | SoftKeyword .              (* where a declaration names something *)
@@ -163,7 +163,7 @@ Term        = NL | ";" .                         (* or the } or the end of the f
 
 Import      = "import" ImportPath [ ".{" [ Name { "," Name } [ "," ] ] "}" ] [ "as" Ident ] .
 ImportPath  = [ "./" | "../" { "../" } ] Segment { "/" Segment } .
-Segment     = [ "@" ] Name { ( "-" | "." ) ( Name | INT ) } .   (* parts side by side: @acme/line-charts; @ only first *)
+Segment     = Name { ( "-" | "." ) ( Name | INT ) } .   (* parts side by side: ./line-charts *)
 ```
 
 Imports come before the declarations.
@@ -186,7 +186,7 @@ Test        = "test" STRING Block .
 
 Struct      = "struct" Ident [ TypeParams ] [ Conforms ] "{" { StructMember Term } "}" .
 Conforms    = ":" Type { "," Type } .
-StructMember = [ "pub" ] ( Func | "static" Func | "native" Func | Constant | Field ) .
+StructMember = [ "pub" ] ( Func | "static" Func | [ "pure" ] "platform" Func | Constant | Field ) .
 Field       = Name ":" Type [ "=" Expr ] .
 
 Enum        = "enum" Ident [ TypeParams ] [ Conforms ]
@@ -197,9 +197,9 @@ EnumMember  = [ "pub" ] ( Func | "static" Func | Constant ) .
 
 Interface   = "interface" Ident [ TypeParams ] "{" { InterfaceMember Term } "}" .
 Extend      = "extend" [ TypeParams ] Type [ Conforms ] "{" { StructMember Term } "}" .   (* fields: the checker's error *)
-InterfaceMember = [ "pub" ] ( Func | "native" Func | Field ) .
+InterfaceMember = [ "pub" ] ( Func | "platform" Func | Field ) .
 
-Native      = "native" ( Interface | Component | Func ) .
+Native      = [ "pure" ] "platform" [ "(" ident ")" ] ( Interface | Component | Func ) .
 Extern      = "extern" ( Func | Struct | "type" Ident [ "with" "release" Ident ] ) .
 
 Func        = [ "async" ] [ "mut" ] "fn" FuncName [ TypeParams ] Params [ "throws" ] [ "->" Type ]
@@ -228,7 +228,7 @@ line of the let's value (decision 20), and only a statement's let may
 have one (the checker's).
 
 A declaration that can only be a file's (`component`, `screen`,
-`store`, `worker`, `struct`, `enum`, `interface`, `extend`, `type`, `native …`, `extern …`,
+`store`, `worker`, `struct`, `enum`, `interface`, `extend`, `type`, `platform …`, `extern …`,
 `import`, `app {`, `test "…"`) in column 1 inside a block ends the
 block: its `}` is missing.
 
@@ -337,7 +337,7 @@ Trailing    = Block { OnHandler } .              (* on the call's line (decision
 
 Primary     = Ident | Literal
             | "self"
-            | "@" Name                           (* a compile-time constant: @platform, the name right after @ *)
+            | "@" Name                           (* a compile-time constant: @target, the name right after @ *)
             | "." Name                           (* an implicit member: .gray *)
             | "(" ")"                            (* the empty tuple *)
             | "(" Expr ")"                       (* grouping *)

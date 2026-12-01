@@ -106,7 +106,7 @@ component Menu {
 app { Fields() }
 
 test "Tab moves the focus, which shows" {
-  let app = mount(Fields(), platform: .macOS)
+  let app = mount(Fields(), target: .macOS)
   app.expect("A idle", "B idle", "Group out")
   expect(app.focused() == "", app.focused())
   app.tab()
@@ -123,24 +123,24 @@ test "Tab moves the focus, which shows" {
 }
 
 test "a press focuses, not visibly" {
-  let app = mount(Fields(), platform: .macOS)
+  let app = mount(Fields(), target: .macOS)
   app.tap("A idle")
   app.expect("A focused")
 }
 
 test "a phone's tap doesn't move the focus" {
-  let app = mount(Fields(), platform: .iOS)
+  let app = mount(Fields(), target: .iOS)
   app.tap("A idle")
   app.expect("A idle")
 }
 
 test "styling focusVisible hides the platform's ring" {
-  let app = mount(Fields(), platform: .macOS)
+  let app = mount(Fields(), target: .macOS)
   expect(app.ops().contains("NoFocusRing=true"), app.ops())
 }
 
 test "typing goes to the focused view's keyText" {
-  let app = mount(Fields(), platform: .macOS)
+  let app = mount(Fields(), target: .macOS)
   app.tab()
   app.pressKey("b")
   app.pressKey("a")
@@ -148,13 +148,13 @@ test "typing goes to the focused view's keyText" {
 }
 
 test "a press reports where it began" {
-  let app = mount(Fields(), platform: .macOS)
+  let app = mount(Fields(), target: .macOS)
   app.tap("Point")
   app.expect("At:195,10")
 }
 
 test "a focus trap keeps Tab inside it" {
-  let app = mount(Trapped(), platform: .macOS)
+  let app = mount(Trapped(), target: .macOS)
   app.tab()
   expect(app.focused() == "Before", app.focused())
   app.tab()
@@ -168,7 +168,7 @@ test "a focus trap keeps Tab inside it" {
 }
 
 test "an overlay takes the focus, and gives it back" {
-  let app = mount(Menu(), platform: .macOS)
+  let app = mount(Menu(), target: .macOS)
   app.tab()
   expect(app.focused() == "Open", app.focused())
   app.pressKey("space")
@@ -180,7 +180,7 @@ test "an overlay takes the focus, and gives it back" {
 }
 
 test "the focus leaving an overlay closes it" {
-  let app = mount(Menu(), platform: .macOS)
+  let app = mount(Menu(), target: .macOS)
   app.tap("Open")
   expect(app.focused() == "First", app.focused())
   app.tab()

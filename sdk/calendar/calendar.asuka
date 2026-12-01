@@ -16,6 +16,7 @@
 import platform/host
 import std/json
 import std/time
+import platform/clock
 
 /// The app's access to the calendars.
 pub enum Access {
@@ -517,7 +518,7 @@ fn untilOf(s: string) -> time.Time? {
   let h = d.slice(9, 11).toInt() ?? 0
   let mi = d.slice(11, 13).toInt() ?? 0
   let sec = d.slice(13, 15).toInt() ?? 0
-  return time.date(y, mo, day, hour: h, minute: mi, second: sec, zone: if s.hasSuffix("Z") { .utc } else { .local })
+  return time.date(y, mo, day, hour: h, minute: mi, second: sec, zone: if s.hasSuffix("Z") { .utc } else { clock.zone() })
 }
 
 fn dayOf(s: string) -> Day? {
@@ -837,7 +838,7 @@ fn occurrences(e: Event, from: time.Time, to: time.Time) -> [time.Time] {
   if e.recurrence == none {
     return if e.start.isBefore(to) && !e.start.isBefore(from) { [e.start] } else { [] }
   }
-  let first = if e.allDay { e.start.utc() } else { e.start.local() }
+  let first = if e.allDay { e.start.utc() } else { e.start.inZone(clock.zone()) }
   var out: [time.Time] = []
   var n = 0
   var day = 0

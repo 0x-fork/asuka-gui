@@ -23,7 +23,7 @@ let started = clock.now()
 ## 正しい例
 
 ```asuka
-import std/time
+import platform/clock
 
-let started = time.now()
+let started = clock.now()
 ```

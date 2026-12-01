@@ -3,9 +3,10 @@
 // env: HOME=/home/ann
 // stdin: \nyes\n  hunter2\n
 // exit: 0
-import std/fs
-import std/os
-import std/term
+import platform/fs
+import platform/os
+import platform/term
+import std/text
 
 fn shown(s: string) -> string = s.replace("\u{1b}", "^")
 
@@ -16,7 +17,7 @@ async fn main() throws {
   print("{name} {sure} [{secret}]")
   print(await term.prompt("More:") ?? "none")
   print(shown(term.green("hi {term.bold(name)}")))
-  print(shown(term.Style(color: .brightCyan, italic: true).paint("s")))
+  print(shown(term.paint("s", text.Style(color: .brightCyan, italic: true))))
   term.setColors(.never)
   print(term.red("plain"))
   print(term.width() ?? -1)

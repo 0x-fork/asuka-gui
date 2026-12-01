@@ -48,7 +48,19 @@ type Checker struct {
 	negLit  *syntax.BasicLit // an int literal - negates: its range is the negation's, checked there
 	handled int              // inside a do block with a catch-all
 	partial *partialCatch    // inside a do or a catch that doesn't take every error
-	warns   []Diagnostic
+	// pendingThrows: what a partial catch may leave, decided once the
+	// error sets are known (errsets.go); erroring is the function whose
+	// tried call callEffects is checking, for its errors.
+	pendingThrows []pendingThrow
+	// What catch clauses that take everything bind, their region by
+	// clause (errsets.go), and the matches of them left to decide.
+	caught         map[*Var]caughtVar
+	clauseRegion   map[*syntax.CatchClause]*errRegion
+	pendingMatches []pendingMatch
+	// loadCalls are the calls loads make: tasks', not bindings'.
+	loadCalls map[*syntax.CallExpr]bool
+	erroring  *Function
+	warns     []Diagnostic
 	// The local fns' groups, and where their fns are used (by name),
 	// for finishLocalFns.
 	localGroups []*LocalGroup
@@ -194,7 +206,7 @@ func (c *Checker) Program(root *Package) *Program {
 
 // entry finds the root package's fn main, which makes it a program (a
 // command-line tool, docs/programs.md): main takes no parameters (the
-// arguments are std/os's), returns nothing (os.exit sets the exit
+// arguments are platform/os's), returns nothing (os.exit sets the exit
 // code), and may be async and throw. A program has no app block and
 // shows no views. Only the root package's main is an entry: an imported
 // package's is a function as any other.
@@ -222,7 +234,7 @@ func (c *Checker) entry(root *Package) *Function {
 		c.errorf(d.Name, diag.InvalidEntry, "fn main is the program's entry: it has no type parameters")
 	}
 	if len(main.Sig.Params) > 0 {
-		c.errorf(d.Params, diag.InvalidEntry, "fn main takes no parameters: the program's arguments are os.args() (import std/os)")
+		c.errorf(d.Params, diag.InvalidEntry, "fn main takes no parameters: the program's arguments are os.args() (import platform/os)")
 	}
 	if r := main.Sig.Result; r != Void && r != Never {
 		c.errorf(d.Result, diag.InvalidEntry, "fn main returns nothing: os.exit(code) ends the program with a code")
@@ -1085,7 +1097,7 @@ func (c *Checker) constraints(p *TypeParam, list []syntax.Type) {
 			c.errorf(ct, diag.InvalidConformance, "a type parameter's constraint is an interface, Equatable, Comparable or Hashable, not %s", typeString(t))
 			continue
 		case n.Obj.Native:
-			c.errorf(ct, diag.InvalidConformance, "%s is a native interface: its platforms' code implements it, and no type of the program has it", n.Obj.name)
+			c.errorf(ct, diag.InvalidConformance, "%s is a platform interface: its platforms' code implements it, and no type of the program has it", n.Obj.name)
 			continue
 		}
 		p.Ifaces = append(p.Ifaces, n)

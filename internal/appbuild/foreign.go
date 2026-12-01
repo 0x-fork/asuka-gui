@@ -14,7 +14,7 @@ import (
 // Foreign is the C c (a module's) calls, for target t: its externs' glue,
 // and each project's asuka.toml [c] for t's platform, its sources a unit
 // and its libraries and frameworks the link's; and the C of the std
-// packages it imports (cbuild.StdC: std/sqlite's SQLite), libraries,
+// packages it imports (cbuild.StdC: platform/sqlite's SQLite), libraries,
 // except on the web, where SQLite is its worker's module (SQLiteWasm).
 // Nil for a nil c.
 func Foreign(c *bytecode.C, t cbuild.Target) (*cbuild.Foreign, error) {

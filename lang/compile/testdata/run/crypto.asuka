@@ -5,6 +5,7 @@
 
 import std/crypto
 import std/encoding
+import platform/random
 
 fn hex(s: string) -> bytes = (try? encoding.hexDecode(s)) ?? bytes()
 
@@ -34,8 +35,8 @@ test "authenticated encryption" {
   let g = try crypto.sealWithNonce(hex("feffe9928665731c6d6a8f9467308308"), nonce: hex("cafebabefacedbaddecaf888"), plaintext: bytes(), cipher: .aes128GCM)
   print(g.hex())
   for c in [crypto.Cipher.xChaCha20Poly1305, .chaCha20Poly1305, .aes256GCM, .aes128GCM] {
-    let k = crypto.newKey(cipher: c)
-    let s = try crypto.seal(k, "hi".bytes(), additionalData: "id".bytes(), cipher: c)
+    let k = random.bytes(c.keySize())
+    let s = try crypto.seal(k, "hi".bytes(), nonce: random.bytes(c.nonceSize()), additionalData: "id".bytes(), cipher: c)
     print("{s.count()} {(try crypto.open(k, s, additionalData: "id".bytes(), cipher: c)).string()}")
     do {
       let _ = try crypto.open(k, s, cipher: c)
@@ -44,7 +45,7 @@ test "authenticated encryption" {
     }
   }
   do {
-    let _ = try crypto.seal(bytes(), plain, cipher: .aes256GCM)
+    let _ = try crypto.seal(bytes(), plain, nonce: random.bytes(12), cipher: .aes256GCM)
   } catch e {
     print(e.message)
   }
@@ -56,12 +57,12 @@ test "passwords" {
   print(try await crypto.verifyPassword("password", hash: "$argon2id$v=19$m=256,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$yrdGtGIZk/3JHsUHh5gLQUqQppLwvGjf4Z+cJbPLqew"))
   print(try await crypto.verifyPassword("U*U", hash: "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"))
   print(try await crypto.verifyPassword("U*V", hash: "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"))
-  let h = try await crypto.hashPassword("hunter2", memory: 64, iterations: 1, parallelism: 1)
+  let h = try await crypto.hashPassword("hunter2", salt: random.bytes(16), memory: 64, iterations: 1, parallelism: 1)
   print("{h.slice(0, 28)} {try await crypto.verifyPassword("hunter2", hash: h)}")
-  let b = try await crypto.hashPasswordBcrypt("hunter2", cost: 4)
+  let b = try await crypto.hashPasswordBcrypt("hunter2", salt: random.bytes(16), cost: 4)
   print("{b.slice(0, 7)} {b.count()} {try await crypto.verifyPassword("hunter2", hash: b)}")
   do {
-    let _ = try await crypto.hashPasswordBcrypt("x".repeat(80))
+    let _ = try await crypto.hashPasswordBcrypt("x".repeat(80), salt: random.bytes(16))
   } catch e {
     print(e.message)
   }
@@ -97,7 +98,7 @@ test "signatures" {
   print(try crypto.verify(ec, "sample".bytes(), s1, scheme: .ecdsa(.sha256)))
   print(try crypto.verify(ec, "sample".bytes(), try crypto.sign(ecPriv, "sample".bytes(), scheme: .ecdsaDER(.sha512)), scheme: .ecdsaDER(.sha512)))
   for kind in [crypto.KeyKind.ecdsaP384, .ed25519] {
-    let key = try crypto.newPrivateKey(kind: kind)
+    let key = try crypto.newPrivateKey(kind: kind, random: random.bytes(32))
     let scheme = if kind == .ed25519 { crypto.SignatureScheme.ed25519 } else { crypto.SignatureScheme.ecdsa(.sha384) }
     let sig = try crypto.sign(key, "m".bytes(), scheme: scheme)
     let back = try crypto.publicKey((try key.publicKey()).pem())

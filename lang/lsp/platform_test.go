@@ -20,7 +20,7 @@ func TestPlatformFiles(t *testing.T) {
 		}
 		return p
 	}
-	main := write("main.asuka", "app { Text(label()) }\n\nfn shown() -> bool = @platform == .linux\n\nfn dev() -> bool = @debug\n")
+	main := write("main.asuka", "app { Text(label()) }\n\nfn shown() -> bool = @target == .linux\n\nfn dev() -> bool = @debug\n")
 	write("label_mobile.asuka", "fn label() -> string = \"phone\"\n")
 	write("label_desktop.asuka", "fn label() -> string = \"computer\"\n")
 	linux := write("tray_linux.asuka", "fn tray() -> string = label()\n")
@@ -47,7 +47,7 @@ func TestPlatformFiles(t *testing.T) {
 	// plainly, once.
 	c.change(luri, 3, ltext)
 	c.waitDiags(luri, noDiags)
-	broken := strings.Replace(text, "@platform == .linux", "@platform == .linuks", 1)
+	broken := strings.Replace(text, "@target == .linux", "@target == .linuks", 1)
 	c.change(uri, 4, broken)
 	ds = c.waitDiags(uri, hasDiag("linuks"))
 	if len(ds) != 1 || strings.Contains(ds[0].Message, "(for") {
@@ -73,10 +73,10 @@ func TestPlatformFiles(t *testing.T) {
 	if len(locs) != 1 || !strings.HasSuffix(locs[0].URI, "label_mobile.asuka") {
 		t.Errorf("definition: %+v", locs)
 	}
-	// @platform's hover, and its completion.
+	// @target's hover, and its completion.
 	var h *Hover
-	p = tdp(uri, posAt(t, text, "@plat|form =="))
-	if err := c.call("textDocument/hover", &p, &h); err != nil || h == nil || !strings.Contains(h.Contents.Value, "@platform: Platform") || !strings.Contains(h.Contents.Value, "iOS's files") {
+	p = tdp(uri, posAt(t, text, "@tar|get =="))
+	if err := c.call("textDocument/hover", &p, &h); err != nil || h == nil || !strings.Contains(h.Contents.Value, "@target: Target") || !strings.Contains(h.Contents.Value, "iOS's files") {
 		t.Errorf("hover: %v %+v", err, h)
 	}
 	// @debug's.
@@ -85,8 +85,8 @@ func TestPlatformFiles(t *testing.T) {
 		t.Errorf("@debug's hover: %v %+v", err, h)
 	}
 	version := 5
-	items := complete(t, c, uri, &version, text+"let x = @pl\n", text+"let x = @pl|")
-	if l := labels(items); len(l) != 1 || l[0] != "platform" {
+	items := complete(t, c, uri, &version, text+"let x = @ta\n", text+"let x = @ta|")
+	if l := labels(items); len(l) != 1 || l[0] != "target" {
 		t.Errorf("completion: %q", l)
 	}
 	items = complete(t, c, uri, &version, text+"let y = @de\n", text+"let y = @de|")

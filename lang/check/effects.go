@@ -25,6 +25,11 @@ import (
 type stateUse struct {
 	obj Object
 	at  syntax.Node
+	// held: a write of a store's state through a local of the function's
+	// own, which holds that store (one it made, or was given back), or a
+	// cleanup's write, which runs when its owner goes: neither is a write
+	// of what the UI around a binding follows (purity.go).
+	held bool
 }
 
 // A callUse is a call of a function at a node of the body; or, with ctx
@@ -35,6 +40,9 @@ type callUse struct {
 	f   *Function
 	at  syntax.Node
 	ctx *FuncCtx
+	// held: a method's call on a store a local of the function's own
+	// holds, or a call in a cleanup (stateUse's held).
+	held bool
 }
 
 // body is the context a callUse reaches.
@@ -76,7 +84,7 @@ func (c *Checker) noteRead(obj Object, at syntax.Node) {
 	if c.ctx == nil || c.ctx.peeks > 0 {
 		return
 	}
-	c.ctx.stateReads = append(c.ctx.stateReads, stateUse{obj, at})
+	c.ctx.stateReads = append(c.ctx.stateReads, stateUse{obj: obj, at: at})
 }
 
 // noteWrite records what x, an lvalue just checked, writes: the state at
@@ -93,7 +101,69 @@ func (c *Checker) noteWrite(x syntax.Expr) {
 		}
 	}
 	c.ctx.stateReads = reads
-	c.ctx.stateWrites = append(c.ctx.stateWrites, stateUse{obj, at})
+	c.ctx.stateWrites = append(c.ctx.stateWrites, stateUse{obj: obj, at: at, held: c.heldLocally(c.storeReceiver(x))})
+}
+
+// storeReceiver is the store whose state an lvalue changes, as an
+// expression (s in s.items[i].done), or nil when it changes no store's
+// state through a receiver (a component's own state by its name, a
+// file's state).
+func (c *Checker) storeReceiver(x syntax.Expr) syntax.Expr {
+	for {
+		switch e := x.(type) {
+		case *syntax.ParenExpr:
+			x = e.X
+		case *syntax.IndexExpr:
+			x = e.X
+		case *syntax.MemberExpr:
+			sel := c.info.Selections[e]
+			if sel == nil {
+				return nil
+			}
+			switch sel.Kind {
+			case SelField, SelTupleElem:
+				x = e.X
+			case SelStoreMember:
+				return e.X
+			default:
+				return nil
+			}
+		default:
+			return nil
+		}
+	}
+}
+
+// heldLocally reports whether x is a local of the current function's
+// own, or a part of one: a let or a var it declared, not a parameter, a
+// receiver or what a closure captured. A store it holds is one it made
+// or was given back (a constructor's, a function's result).
+func (c *Checker) heldLocally(x syntax.Expr) bool {
+	if x == nil || c.ctx == nil {
+		return false
+	}
+	for {
+		switch e := x.(type) {
+		case *syntax.ParenExpr:
+			x = e.X
+		case *syntax.IndexExpr:
+			x = e.X
+		case *syntax.MemberExpr:
+			sel := c.info.Selections[e]
+			if sel == nil || sel.Kind != SelField && sel.Kind != SelTupleElem {
+				return false
+			}
+			x = e.X
+		case *syntax.Ident:
+			v, ok := c.info.Uses[e].(*Var)
+			if !ok || v.Kind != LocalVar || v.Ctx != c.ctx {
+				return false
+			}
+			return !contains(c.ctx.Params, v)
+		default:
+			return false
+		}
+	}
 }
 
 // writeRoot is the state an lvalue changes (x in x.f[k]), and its node.
@@ -144,9 +214,15 @@ func (x *FuncCtx) closureUses(child *FuncCtx) {
 	if child.Kind == CtxCleanup {
 		// A cleanup runs untracked, as its owner goes or before its
 		// effect runs again: what it reads isn't followed, and what it
-		// writes is written then (rfcs/0016).
-		x.stateWrites = append(x.stateWrites, child.stateWrites...)
-		x.writeCalls = append(x.writeCalls, child.writeCalls...)
+		// writes is written then (rfcs/0016), not as a binding runs.
+		for _, w := range child.stateWrites {
+			w.held = true
+			x.stateWrites = append(x.stateWrites, w)
+		}
+		for _, u := range child.writeCalls {
+			u.held = true
+			x.writeCalls = append(x.writeCalls, u)
+		}
 		return
 	}
 	switch child.Kind {
@@ -237,7 +313,13 @@ func (c *Checker) readSet(xs ...*FuncCtx) stateSet {
 }
 
 // writeSet is what x writes, itself or through what it calls.
-func (c *Checker) writeSet(x *FuncCtx) stateSet {
+func (c *Checker) writeSet(x *FuncCtx) stateSet { return c.writes(x, false) }
+
+// followedWrites is what x writes, itself or through what it calls, of
+// what the UI around a binding follows: not what's held (stateUse's held).
+func (c *Checker) followedWrites(x *FuncCtx) stateSet { return c.writes(x, true) }
+
+func (c *Checker) writes(x *FuncCtx, followed bool) stateSet {
 	out := stateSet{}
 	seen := map[*FuncCtx]bool{}
 	var walk func(x *FuncCtx, at syntax.Node)
@@ -247,6 +329,9 @@ func (c *Checker) writeSet(x *FuncCtx) stateSet {
 		}
 		seen[x] = true
 		for _, w := range x.stateWrites {
+			if followed && (w.held || isFileVar(w.obj)) {
+				continue
+			}
 			where := at
 			if where == nil {
 				where = w.at
@@ -256,6 +341,9 @@ func (c *Checker) writeSet(x *FuncCtx) stateSet {
 			}
 		}
 		for _, call := range x.writeCalls {
+			if followed && call.held {
+				continue
+			}
 			where := at
 			if where == nil {
 				where = call.at
@@ -324,6 +412,12 @@ func (c *Checker) checkEffectWrites() {
 		ways = append(ways, "or write it in the handler that changes what it reads")
 		c.errorf(e.decl, diag.EffectWritesWhatItFollows, "%s; %s", msg, strings.Join(ways, "; "))
 	}
+}
+
+// isFileVar reports whether o is a file's var, which nothing follows.
+func isFileVar(o Object) bool {
+	g, ok := o.(*Global)
+	return ok && g.Kind == VarGlobal
 }
 
 // isStateLike reports whether o is something a following state can say

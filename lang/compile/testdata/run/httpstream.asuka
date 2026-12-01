@@ -1,8 +1,8 @@
-// std/http's streamed bodies: lines and server-sent events read from the
+// platform/http's streamed bodies: lines and server-sent events read from the
 // pieces as the network delivers them, however it splits them (a line,
 // a \r\n, a UTF-8 character across two pieces).
 
-import std/http
+import platform/http
 
 fn response(pieces: [string]) -> http.StreamedResponse = http.StreamedResponse(status: 200, url: "https://example.com", headers: [:], body: Stream<bytes>(send => {
   for p in pieces {

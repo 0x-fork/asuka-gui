@@ -727,11 +727,14 @@ func (p *printer) funcDecl(d *FuncDecl) {
 	if d.Static.IsValid() {
 		p.write("static ")
 	}
+	if d.Pure.IsValid() {
+		p.write("pure ")
+	}
 	if d.Native.IsValid() {
 		if d.NativePrefix != nil {
-			p.write("native(" + d.NativePrefix.Name + ") ")
+			p.write("platform(" + d.NativePrefix.Name + ") ")
 		} else {
-			p.write("native ")
+			p.write("platform ")
 		}
 	}
 	if d.Extern.IsValid() {
@@ -752,6 +755,16 @@ func (p *printer) funcDecl(d *FuncDecl) {
 	}
 	if d.Throws.IsValid() {
 		p.write(" throws")
+		if len(d.ThrowsTypes) > 0 {
+			p.write("(")
+			for i, t := range d.ThrowsTypes {
+				if i > 0 {
+					p.write(", ")
+				}
+				p.typ(t)
+			}
+			p.write(")")
+		}
 	}
 	if d.Result != nil {
 		p.write(" -> ")
@@ -765,6 +778,9 @@ func (p *printer) funcDecl(d *FuncDecl) {
 		after := d.Params.End
 		if d.Throws.IsValid() {
 			after = d.Throws + Pos(len("throws"))
+			if d.ThrowsRparen.IsValid() {
+				after = d.ThrowsRparen + 1
+			}
 		}
 		if d.Result != nil {
 			after = d.Result.Range().End
@@ -832,7 +848,7 @@ func (p *printer) node(n Node) {
 	case *ComponentDecl:
 		p.pub(n.Pub)
 		if n.Native.IsValid() {
-			p.write("native ")
+			p.write("platform ")
 		}
 		p.write("component " + n.Name.Name)
 		p.typeParams(n.TypeParams, n.TypeAngles)
@@ -927,7 +943,7 @@ func (p *printer) node(n Node) {
 		p.pub(n.Pub)
 		p.private(n.Private)
 		if n.Native.IsValid() {
-			p.write("native ")
+			p.write("platform ")
 		}
 		p.write("interface " + n.Name.Name)
 		p.typeParams(n.TypeParams, n.TypeAngles)

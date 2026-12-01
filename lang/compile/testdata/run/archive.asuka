@@ -4,7 +4,7 @@
 
 import std/archive
 import std/encoding
-import std/fs
+import platform/fs
 import std/time
 
 fn hex(s: string) -> bytes = try encoding.hexDecode(s) catch { bytes() }
@@ -45,14 +45,14 @@ test "extracting, and refusing what lands outside" {
   try fs.mkdirAll(root)
   let z = fs.join([root, "a.zip"])
   try fs.write(z, data: try archive.encode([archive.File(name: "d/a.txt", data: "a".bytes())]))
-  try await spawn { try archive.extract(z, to: fs.join([root, "out"])) }
+  try await spawn { try fs.extractArchive(z, to: fs.join([root, "out"])) }
   print(try fs.readText(fs.join([root, "out", "d", "a.txt"])))
-  print((try archive.read(z, name: "d/a.txt"))?.string() ?? "none")
-  print((try archive.read(z, name: "d/b.txt"))?.string() ?? "none")
+  print((try fs.readFromArchive(z, name: "d/a.txt"))?.string() ?? "none")
+  print((try fs.readFromArchive(z, name: "d/b.txt"))?.string() ?? "none")
   let s = fs.join([root, "slip.zip"])
   try fs.write(s, data: hex(slipZip))
   do {
-    try archive.extract(s, to: fs.join([root, "out"]))
+    try fs.extractArchive(s, to: fs.join([root, "out"]))
   } catch archive.ArchiveError.unsafePath(n, r) {
     print("{n}: {r}")
   }

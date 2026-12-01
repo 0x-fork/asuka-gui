@@ -92,7 +92,7 @@ let full = "{first} {last}"
 let left = todos.count(t => !t.done)
 ```
 
-`let` は読まれたときに計算され、その後は読んだもののどれかが変わったときだけ計算し直されます。二回読んでも、計算は一回分です。読むのはコードに書かれた部分だけです。`todos.count(t => !t.done)` は各項目の `done` と項目の数を読むので、項目の名前を変えても `left` は計算し直されません。`let` から状態に書き込むことはできません。
+`let` は読まれたときに計算され、その後は読んだもののどれかが変わったときだけ計算し直されます。二回読んでも、計算は一回分です。読むのはコードに書かれた部分だけです。`todos.count(t => !t.done)` は各項目の `done` と項目の数を読むので、項目の名前を変えても `left` は計算し直されません。`let` から状態に書き込むことはできず、書き込む関数を呼ぶこともできません。コンパイラーは呼び出しをたどり、見つけた書き込みを示します。
 
 ## 何が更新されるか
 
@@ -225,11 +225,12 @@ component Tab(value: string) {
 キャンセルされたタスクは、そのとき待っている `await` で終わり、その途中で `defer` を実行します。タスクが始めた処理は、そこで止めます。
 
 ```asuka
+import platform/clock
 component Clock {
-  state now = time.now()
+  state now = clock.now()
 
   task {
-    let ticker = time.ticker(1s)
+    let ticker = clock.ticker(1s)
     defer { ticker.stop() }
     for await t in ticker.ticks { now = t }
   }
@@ -285,9 +286,9 @@ let landscape = environment().width > environment().height
 - `screenReader`：VoiceOver、TalkBack、ナレーター、Orca のいずれかがオンかどうか。[アクセシビリティ](accessibility.md#スクリーンリーダーが有効かどうか)を参照してください。
 - `widthClass`、`heightClass`：ウィンドウがアプリに与えている広さを、軸ごとにプラットフォームの分類で表したもの。値は `.compact`、`.medium`、`.expanded` のいずれかです。コンテンツの横にサイドバーを置いたり、リストの横に詳細を並べたりするときは、独自に決めた幅ではなく、これらの値で分岐してください。iOS では UIKit のサイズクラス（compact か regular で、regular は expanded として扱います）を、Android では Material のウィンドウサイズクラスを返します。macOS、Windows、Linux、Web では、ウィンドウのサイズから Material の分類を求めます。
 - `locale`、`languages`、`timeZone`：ユーザーの地域の書式、ユーザーが読める言語、そしてタイムゾーン。ほとんどのアプリは、[カタログとフォーマット](i18n.md)を通してこれらを使います。
-- `platform`：アプリが動いているシステム。`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web` のいずれかです。
-- `tv`：アプリがテレビで動いているかどうか（Apple TV。このとき `platform` は `.iOS` です。それと Android TV）。タッチではなく、リモコンでフォーカスを動かして操作します。[テレビ](tv.md)を参照してください。
-- `watch`：アプリがウォッチで動いているかどうか（Apple Watch では `platform` は `.iOS`、Wear OS では `.android` です）。画面は小さく、ちらっと見るもので、Digital Crown や回転入力があります。[Apple Watch と Wear OS](watch.md) を参照してください。
+- `target`：アプリが動いているシステム。`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web` のいずれかです。
+- `tv`：アプリがテレビで動いているかどうか（Apple TV。このとき `target` は `.iOS` です。それと Android TV）。タッチではなく、リモコンでフォーカスを動かして操作します。[テレビ](tv.md)を参照してください。
+- `watch`：アプリがウォッチで動いているかどうか（Apple Watch では `target` は `.iOS`、Wear OS では `.android` です）。画面は小さく、ちらっと見るもので、Digital Crown や回転入力があります。[Apple Watch と Wear OS](watch.md) を参照してください。
 - `posture`、`fold`：折りたたみ端末がどう持たれているか（`.flat`、`.tabletop`、`.book`）と、折り目がウィンドウを横切る位置。[タブレットと折りたたみ端末](layout.md#タブレットと折りたたみ端末)を参照してください。
 - `multipleWindows`：ここで `Window` が独立したウィンドウを開けるかどうか。デスクトップ、Web、iPad では開けます。[iPad のウィンドウ](navigation.md#ipad-のウィンドウ)を参照してください。
 
@@ -301,14 +302,14 @@ if environment().widthClass == .expanded {
 }
 ```
 
-プラットフォームのビューは、何もしなくても本来の見た目になります。アプリが自分で描くものは、`platform` で分岐して各プラットフォームのデザインに合わせます。たとえば [`examples/usage`](../../examples/usage) では、iOS では UIKit の inset grouped リストを、Android では Material 3 のリストを描いています。
+プラットフォームのビューは、何もしなくても本来の見た目になります。アプリが自分で描くものは、`target` で分岐して各プラットフォームのデザインに合わせます。たとえば [`examples/usage`](../../examples/usage) では、iOS では UIKit の inset grouped リストを、Android では Material 3 のリストを描いています。
 
 ## 永続化される値
 
-状態は、アプリが動いている間だけ存在します。ストア（`import std/store`）を使うと、設定のような小さな値をアプリの起動をまたいで保持できます。`read` は保存された値（なければデフォルト値）を返し、`write` は値を保存します。エフェクトを使えば、状態の値が変わるたびに保存できます。
+状態は、アプリが動いている間だけ存在します。ストア（`import platform/store`）を使うと、設定のような小さな値をアプリの起動をまたいで保持できます。`read` は保存された値（なければデフォルト値）を返し、`write` は値を保存します。エフェクトを使えば、状態の値が変わるたびに保存できます。
 
 ```asuka
-import std/store
+import platform/store
 
 state units = store.read("units", "metric")
 effect { store.write("units", units) }

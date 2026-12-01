@@ -1,16 +1,17 @@
 // std/time: the test's clock, calendars, formatting, parsing.
 
 import std/time
+import platform/clock
 
 test "the test's clock" {
-  let t = time.now()
+  let t = clock.now()
   print(t.rfc3339())
   print(t.weekday())
-  let start = time.monotonic()
+  let start = clock.monotonic()
   await sleep(90s)
-  print(time.now().format("HH:mm:ss"))
-  print(time.monotonic() - start)
-  print(time.since(t).seconds())
+  print(clock.now().format("HH:mm:ss"))
+  print(clock.monotonic() - start)
+  print(clock.since(t).seconds())
 }
 
 test "fields and arithmetic" {
@@ -45,7 +46,7 @@ test "zones" {
   print(t.utc().sameDay(t))
   print(t.format("Z ZZZZ ZZZZZ X XX XXX"))
   print(t.utc().format("Z ZZZZ ZZZZZ X XX XXX"))
-  print(t.local().offset)
+  print(t.inZone(clock.zone()).offset)
 }
 
 test "formats" {
@@ -92,16 +93,16 @@ test "values only, in spawn" {
 }
 
 test "tickers" {
-  let start = time.now()
+  let start = clock.now()
   var seen: [Duration] = []
-  for await t in time.ticks(10s) {
+  for await t in clock.ticks(10s) {
     seen.push(t.sub(start))
     if seen.count() == 3 {
       break
     }
   }
   print(seen)
-  let ticker = time.ticker(1min)
+  let ticker = clock.ticker(1min)
   var n = 0
   for await t in ticker.ticks {
     n += 1

@@ -3,9 +3,10 @@
 // (Unread, Archive), selecting mails to archive together, and a rich
 // text field with a formatting toolbar for the message.
 //
-//   asuka dev --platform ios examples/mail
+//   asuka dev --target ios examples/mail
 
 import std/time
+import platform/clock
 
 struct Mail {
   id: int
@@ -21,7 +22,7 @@ let subjects = ["Release notes for 1.0", "Lunch on Friday?", "Re: the list's anc
 
 fn inbox(n: int) -> [Mail] {
   var out: [Mail] = []
-  var at = time.now()
+  var at = clock.now()
   for i in 0..<n {
     at = at.add(-(40 + i * 13 % 90) * 1min)
     out.push(Mail(
@@ -37,7 +38,7 @@ fn inbox(n: int) -> [Mail] {
 }
 
 fn day(t: time.Time) -> string {
-  let today = time.now()
+  let today = clock.now()
   if t.sameDay(today) { return "Today" }
   if t.sameDay(today.add(-24h)) { return "Yesterday" }
   return t.format("EEEE, MMMM d")

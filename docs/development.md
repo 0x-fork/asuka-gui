@@ -11,19 +11,19 @@ problems you may meet. To test an app's interface with no device or display, see
 
 ```sh
 asuka dev [flags] [dir]                     # this computer: macOS, Windows or Linux
-asuka dev --platform ios [flags] [dir]       # the iOS simulator
-asuka dev --platform ios --device iphone [dir]  # the iPhone (or iPad) plugged in
-asuka dev --platform android [flags] [dir]   # an Android emulator or phone
-asuka dev --platform ios,android [dir]       # both phones at once
-asuka dev --platform web [flags] [dir]       # your browser
+asuka dev --target ios [flags] [dir]         # the iOS simulator
+asuka dev --target ios --device iphone [dir]    # the iPhone (or iPad) plugged in
+asuka dev --target android [flags] [dir]     # an Android emulator or phone
+asuka dev --target ios,android [dir]         # both phones at once
+asuka dev --target web [flags] [dir]         # your browser
 ```
 
-`--platform` is one of `ios`, `android`, `mac`, `windows`, `linux` and
+`--target` is one of `ios`, `android`, `mac`, `windows`, `linux` and
 `web`; `asuka build` takes it likewise. Without it, the app runs (or
 builds) for the computer you're on. `ios,android` runs the app on the
 booted simulator and the first Android device or emulator at once: each
 save reloads both, each with its platform's build, and changing the
-settings, assets or native code launches both again. Another pair of
+settings, assets or platform code launches both again. Another pair of
 platforms takes two terminals. What it runs is a development build:
 [`@debug`](language/control-flow.md#code-for-development-builds) is
 true.
@@ -32,7 +32,7 @@ true.
 files, one of which has the `app` block, and its `asuka.toml`. The
 flags:
 
-- `--platform`: as above.
+- `--target`: as above.
 - `--lang`: show a language for this run (`de`, `zh-Hans`), or a pseudo
   locale: `en-XA` (accented and longer) or `ar-XB` (right to left).
   `--dir rtl` lays any app out right to left. See
@@ -55,7 +55,7 @@ On a phone:
 
 In a browser: `--port`, `--lan` (serve to your network, for a phone's
 browser) and `--no-open`; see [the
-web](web.md#asuka-dev---platform-web).
+web](web.md#asuka-dev---target-web).
 
 While it runs, its terminal takes keys: **r** starts the app over
 ([What a reload keeps](#what-a-reload-keeps)), **i** opens [the
@@ -67,7 +67,7 @@ profile](#recording-a-profile), and Ctrl-C stops.
 ## The player
 
 In development, the app runs in a **player**: the app's shell (its
-name, ID, icon, `Info.plist` or manifest, its native packages' code),
+name, ID, icon, `Info.plist` or manifest, its platform packages' code),
 which `asuka dev` builds once for the platform, installs and launches.
 It then sends the player your app; on each save it compiles again (a
 few milliseconds) and sends the new version, which the player loads in
@@ -82,7 +82,7 @@ A save that doesn't compile prints its errors, as `file:line:col:
 message`, and shows them over the app (see [Errors over the
 app](#errors-over-the-app)); the player keeps running what it had, and
 the next save that compiles goes on from there. A change to the rest of the app (its
-`asuka.toml`, its assets, its native packages' Swift, Kotlin or
+`asuka.toml`, its assets, its platform packages' Swift, Kotlin or
 JavaScript) builds the player again, reinstalls it if it changed, and
 launches it.
 
@@ -111,14 +111,14 @@ profile's entitlements (push, Sign in with Apple, App Attest) work only
 in a release build signed with one: see [Shipping](shipping.md#macos).
 
 **Windows.** `asuka dev` runs only on Windows itself; `asuka build
---platform windows` builds from any system (with Zig), one `.exe` with
+--target windows` builds from any system (with Zig), one `.exe` with
 the app in it. The player is a console program, so its output prints in
 the terminal; a release has no console.
 
 **Linux.** `asuka dev` on Linux runs the player on GTK 4 and libadwaita,
 which it needs installed (see [Getting
 started](getting-started.md#what-you-need)), under your session's
-display, Wayland or X11. On a Mac or a PC, `asuka dev --platform linux`
+display, Wayland or X11. On a Mac or a PC, `asuka dev --target linux`
 runs it only where `ASUKA_LINUX_RUN` names a command that runs a program
 on a Linux machine with a display, which sees this computer's files at
 the same paths: a VM, as `ASUKA_LINUX_RUN="orb -m ubuntu"` (OrbStack) or
@@ -192,11 +192,11 @@ users.
 ## Reloading
 
 Asuka watches the app's directory and its local dependencies'
-(`file:` in `asuka.toml`):
+(a directory in `asuka.toml`'s `[dependencies]`, `"../colors"`):
 
 - `.asuka` files: compiled and reloaded in place;
-- `asuka.toml` and `asuka.lock`, files under `assets/`, the language
-  catalogs, native packages' Swift, Kotlin and JavaScript, `Info.plist`
+- `asuka.toml`, files under `assets/`, the language
+  catalogs, platform packages' Swift, Kotlin and JavaScript, `Info.plist`
   and entitlements: the player is built and launched again (the app
   starts from nothing).
 
@@ -212,14 +212,14 @@ and `node_modules`.
 **An Android emulator or phone**: `asuka dev` reaches an emulator, or a
 phone over USB, through adb. For a phone, turn on USB debugging in its
 developer options, plug it in and accept the prompt, and check that
-`adb devices` lists it. `asuka dev --platform android` takes the first
+`adb devices` lists it. `asuka dev --target android` takes the first
 device adb lists, phone or emulator; with several, name it with
 `--device` and its serial.
 
 **An iPhone** (or iPad), with Xcode 26 or later: plug it in, unlock it
 and tap Trust; turn on Developer Mode in its Settings › Privacy &
 Security (it shows once the phone has met Xcode; the phone restarts).
-Then `asuka dev --platform ios --device iphone` runs on it, or
+Then `asuka dev --target ios --device iphone` runs on it, or
 `--device` with its name or UDID when several are connected (`xcrun
 devicectl list devices` lists them).
 
@@ -243,15 +243,15 @@ devicectl list devices` lists them).
   back, and a player opened again from the home screen finds it. If the
   player doesn't connect, Asuka says what to check.
 
-**A TV**: `asuka dev --platform tvos` runs the app on an Apple TV
-simulator, and `asuka dev --platform android --device <name>` on an
+**A TV**: `asuka dev --target tvos` runs the app on an Apple TV
+simulator, and `asuka dev --target android --device <name>` on an
 Android TV emulator or a TV that adb reaches: see [TVs](tv.md).
 
-**A watch**: `asuka dev --platform watchos` runs the app on an Apple
-Watch simulator, and `asuka dev --platform wearos` on a Wear OS emulator
+**A watch**: `asuka dev --target watchos` runs the app on an Apple
+Watch simulator, and `asuka dev --target wearos` on a Wear OS emulator
 or a watch that adb reaches: see [Apple Watch and Wear OS](watch.md).
 
-**A phone's browser**: `asuka dev --platform web --lan` serves the app to
+**A phone's browser**: `asuka dev --target web --lan` serves the app to
 your network, and prints the addresses to open, the first as a QR code
 for the phone's camera.
 
@@ -374,7 +374,7 @@ one) or `--debug-port` names another.
 In **VS Code**, the extension in `editors/vscode` (see
 [Editors](#editors)) adds two configurations to `launch.json`. **Asuka:
 Run and Debug** runs `asuka dev` for the app in a terminal and attaches
-once the app runs; `platform`, `device` and `args` say where and how,
+once the app runs; `target`, `device` and `args` say where and how,
 and stopping the debugger stops `asuka dev`. **Asuka: Attach to asuka
 dev** attaches to an `asuka dev` you started, on its `port`. With no
 `launch.json`, F5 in an `.asuka` file runs and debugs the workspace's
@@ -384,7 +384,7 @@ app on this computer.
 {
   "version": "0.2.0",
   "configurations": [
-    { "type": "asuka", "request": "launch", "name": "Asuka: Run and Debug", "app": "${workspaceFolder}", "platform": "ios" },
+    { "type": "asuka", "request": "launch", "name": "Asuka: Run and Debug", "app": "${workspaceFolder}", "target": "ios" },
     { "type": "asuka", "request": "attach", "name": "Asuka: Attach to asuka dev", "port": 8791 }
   ]
 }
@@ -444,7 +444,7 @@ What it does:
 - **Continue, step over, step into, step out and pause.** A pause stops
   the app the next time it runs code (a tap, a timer): an idle app runs
   none.
-- **Each device is a thread**: under `asuka dev --platform ios,android`
+- **Each device is a thread**: under `asuka dev --target ios,android`
   the iPhone and the emulator stop and go on each by itself.
 - The app's output, in the editor's debug console.
 - A save while the app is paused lets it go on, and the new code it
@@ -463,7 +463,7 @@ Not yet:
 - An expression that would make a type of the app's an interface's
   value where the app's own code never does (`let s: Shape = circle`
   with `Circle` never a `Shape` in the app): the debugger says so.
-- The web (`--platform web`): a page can't wait on its main thread while
+- The web (`--target web`): a page can't wait on its main thread while
   the app is paused.
 - Code a `spawn` runs on a worker doesn't stop.
 - The device shows nothing while the app is paused: the editor does.
@@ -607,7 +607,7 @@ doesn't. [Error codes](errors/README.md) lists them all.
 `asuka check --json` and `asuka test --json` write one JSON object per
 line instead, for tools and coding agents: `code`, `severity`, `file`,
 `range` (lines and columns from 1), `message`, `help` and `url`, and
-`platforms` when it's some platforms' only. The editor shows the code
+`targets` when it's some targets' only. The editor shows the code
 too, linked to its page.
 
 As the app runs under `asuka dev`, `asuka run` or `asuka test`, the
@@ -625,7 +625,8 @@ says a panic's code.
 ## Editors
 
 `asuka lsp` is Asuka's language server: diagnostics as you type,
-completion, hover with `///` docs, go to definition, references,
+completion, hover with `///` docs (on an import, whether the package
+is pure or a platform package, and why), go to definition, references,
 rename, formatting (`asuka fmt`'s), symbols, signature help and
 semantic highlighting for `.asuka` files. It checks the package being
 edited with your unsaved changes, and the packages that import it.
@@ -727,6 +728,13 @@ with an older Xcode, they're compiled once on your computer instead.
   builds found what they needed in it.
 - `asuka cache clean` empties it; the next builds compile everything
   again.
+- It also keeps the values builds make at build time ([a file's
+  values](language/declarations.md#a-files-values)) and the tests
+  `asuka test` passed ([results kept](testing.md#results-kept)), so
+  neither is done again for code that didn't change. Making values at
+  build time takes the core's runner, built with your C compiler the
+  first time; without one, `asuka check` says so once and they're made
+  as the app starts.
 - The cache stays under 10 GB, removing what was used least lately.
   `ASUKA_CACHE_MAX` sets another limit (`ASUKA_CACHE_MAX=20G`, `500M`;
   `0` for none), and `ASUKA_CACHE` another place for it.
@@ -778,9 +786,9 @@ with an older Xcode, they're compiled once on your computer instead.
 - **A release build on the phone**: an app installed by `asuka build`
   (another signing key) is uninstalled, with its data, to install the
   player.
-- **`asuka dev --platform windows runs the app on this computer`**:
+- **`asuka dev --target windows runs the app on this computer`**:
   `asuka dev` runs a Windows app on Windows only. Build it elsewhere
-  with `asuka build --platform windows`, and copy the folder to a PC.
+  with `asuka build --target windows`, and copy the folder to a PC.
 - **`... isn't installed` on Linux**: an app needs GTK 4.14 and
   libadwaita 1.5 or later, and some packages a library of their own:
   WebKitGTK 6.0 for `WebView`, GStreamer for video and audio, libsecret

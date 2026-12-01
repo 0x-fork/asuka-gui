@@ -147,7 +147,7 @@ component Reply(text: string, writing: bool) {
 
 - `theme` は `markdown.Theme` です。本文のフォントと色、見出し、リンク、コード（とその背景）、引用、区切り線のスタイル、ブロックの間隔とインデントの幅を指定します。指定しなかった部分はプラットフォームのものになります。
 - `render` はブロックをアプリのやり方で描きます。`markdown.Block`（`kind`、プレーンテキストの `text`、スタイル付きの `spans`、見出しの `level`、コードブロックの `language`、画像の `url`、表の `rows`）を受け取ってビューを返し、`none` を返せば Markdown 自身の描画になります。コードブロックのハイライト、コードから描く図、アプリ独自の画像などに使えます。
-- `on link(url)` はタップされたリンクを、書かれたままの宛先（相対パスも）で受け取ります。何を開くかはアプリが決めます。これがなければ、Web、メール、電話のリンクはそれを扱うアプリで開き、それ以外のリンクは何もしません。
+- `on link(url)` はタップされたリンクを、書かれたままの宛先（相対パスも）で受け取ります。何を開くかはアプリが決めます（Web、メール、電話のリンクは `platform/device` の `openURL`、アプリ自身のリンクは `navigate`）。これがなければ、タップしても何も起きません。
 
 ```asuka
 import std/markdown
@@ -421,6 +421,7 @@ component Destination {
 
 ```asuka
 import std/time
+import platform/clock
 
 component Settings {
   state wifi = true
@@ -430,7 +431,7 @@ component Settings {
   state size = 1
   state milk = -1
   state tint: Color = .blue
-  state when = time.now()
+  state when = clock.now()
 
   Column {
     gap: 16
@@ -473,7 +474,7 @@ component Settings {
       time.Picker {
         bind value: when
         mode: .dateTime
-        min: time.now()
+        min: clock.now()
       }
     }
   }
@@ -553,10 +554,11 @@ component Filters {
 
 ### 日付の範囲
 
-`DateRangePicker` は、デバイスのタイムゾーンで日付の範囲を選びます。`bind start` と `bind end` はどちらも 1970 年からのミリ秒です（ユーザーが選ぶと、最初の日と最後の日の午前 0 時。0 はまだ選ばれていないことを表します）。`std/time` の `time.RangePicker` は、これらを `time.Time?` としてバインドします。`min` と `max` で選べる日を限定でき、両端が選ばれると `on change(start, end)` がその範囲を受け取ります。終わりが始まりより前になることはありません。
+`DateRangePicker` は、デバイスのタイムゾーンで日付の範囲を選びます。`bind start` と `bind end` はどちらも 1970 年からのミリ秒です（ユーザーが選ぶと、最初の日と最後の日の午前 0 時。0 はまだ選ばれていないことを表します）。`std/time` の `time.RangePicker` は、これらをその `zone`（`platform/clock` の `zone()`：デバイスのタイムゾーン）での各日の午前 0 時の `time.Time?` としてバインドします。`min` と `max` で選べる日を限定でき、両端が選ばれると `on change(start, end)` がその範囲を受け取ります。終わりが始まりより前になることはありません。
 
 ```asuka
 import std/time
+import platform/clock
 
 component Stay {
   state from: time.Time? = none
@@ -565,7 +567,8 @@ component Stay {
   time.RangePicker {
     bind start: from
     bind end: to
-    min: time.now()
+    zone: clock.zone()
+    min: clock.now()
   }
 }
 ```
@@ -779,9 +782,10 @@ iOS と macOS では Core Graphics、Android では `Canvas`、ブラウザー�
 
 ### SVG ドキュメント
 
-アプリが実行中に受け取る SVG（ネットワークやファイルから、あるいはユーザーが選んだり貼り付けたりしたもの）は `svg.Document` です。Asuka がどのプラットフォームでも同じように読み込み、各プラットフォームが `Canvas` と同じく自分のベクター描画で描きます。`svg.parse(markup)` はマークアップを読み込み、SVG でなければエラーを投げます。`svg.load(source)` は http(s) の URL、ファイル、アセットを取得して、メインスレッドの外で読み込みます。表示するのは `svg.Picture(document)` です。
+アプリが実行中に受け取る SVG（ネットワークやファイルから、あるいはユーザーが選んだり貼り付けたりしたもの）は `svg.Document` です。Asuka がどのプラットフォームでも同じように読み込み、各プラットフォームが `Canvas` と同じく自分のベクター描画で描きます。`svg.parse(markup)` はマークアップを読み込み、SVG でなければエラーを投げます（マークアップは `platform/http` で取得するか `platform/fs` で読み、`spawn` でメインスレッドの外で解析します）。表示するのは `svg.Picture(document)` です。
 
 ```asuka check
+import platform/http
 import std/svg
 
 let heart = r"""<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>"""
@@ -790,7 +794,8 @@ component Logos {
   state logo: svg.Document? = none
 
   task {
-    logo = try? await svg.load("https://example.com/logo.svg")
+    let markup = (try await http.get("https://example.com/logo.svg")).text()
+    logo = try? await spawn { try svg.parse(markup) }
   }
 
   Row {
@@ -931,10 +936,10 @@ component Lesson(url: string, token: string) {
 
 ## Lottie アニメーション
 
-`std/lottie` は Lottie アニメーション（After Effects から Lottie JSON `.json` または dotLottie `.lottie` として書き出したもの）を、各プラットフォーム自身のプレーヤーで再生します。iOS と Mac では lottie-ios、Android では lottie-android、Web では lottie-web です。Windows と Linux には独自のプレーヤーがないので、そこでは Asuka が `Canvas` 上で再生します。シェイプ、グラデーション、トリムパス、リピーター、スター、プリコンポジション、アルファマットを描き、マスク、ほかのマット、画像、テキストは描きません。
+`platform/lottie` は Lottie アニメーション（After Effects から Lottie JSON `.json` または dotLottie `.lottie` として書き出したもの）を、各プラットフォーム自身のプレーヤーで再生します。iOS と Mac では lottie-ios、Android では lottie-android、Web では lottie-web です。Windows と Linux には独自のプレーヤーがないので、そこでは Asuka が `Canvas` 上で再生します。シェイプ、グラデーション、トリムパス、リピーター、スター、プリコンポジション、アルファマットを描き、マスク、ほかのマット、画像、テキストは描きません。
 
 ```asuka
-import std/lottie
+import platform/lottie
 
 component Success {
   state playing = true
@@ -961,7 +966,7 @@ component Success {
 - `fit` はボックスの埋め方で、`.contain`（既定）、`.cover`、`.stretch`、`.center` のどれかです。スタイルにサイズがなければ、アニメーション自身のサイズになります。
 - `overrides` はキーパスで色や値を変えます。テーマやダークモードに使えます。`lottie.color(keypath, c)`（キーパスの下の塗りと線）、`lottie.colors(keypath, light:, dark:)`、`lottie.opacity(keypath, v)`、`lottie.strokeWidth(keypath, w)` です。キーパスはルートからのレイヤー、グループ、シェイプの名前をドットでつないだもので、`*` は任意の一つの名前、`**` は任意の数の名前を表します（`"Ring"`、`"Circle.Disc.Fill 1"`、`"**.Stroke 1"`）。
 
-このパッケージを import したアプリは、これらのプレーヤーと一緒にビルドされます。Swift パッケージ（lottie-spm）、Gradle ライブラリ（`com.airbnb.android:lottie`）、そしてビューが最初に表示されたときに読み込まれる lottie-web のスクリプトです。import していないアプリには含まれません。[ネイティブパッケージ](native.md)なので、スマートフォンで `asuka dev` を使うと、このパッケージを使うアプリはホットリロードモードではなく、それ専用のビルドとして動きます。
+このパッケージを import したアプリは、これらのプレーヤーと一緒にビルドされます。Swift パッケージ（lottie-spm）、Gradle ライブラリ（`com.airbnb.android:lottie`）、そしてビューが最初に表示されたときに読み込まれる lottie-web のスクリプトです。import していないアプリには含まれません。[プラットフォームパッケージ](native.md)なので、スマートフォンで `asuka dev` を使うと、このパッケージを使うアプリはホットリロードモードではなく、それ専用のビルドとして動きます。
 
 ## Web ページ
 
@@ -1968,4 +1973,4 @@ component Hint {
 
 ## 独自のビュー
 
-Asuka が対応していないウィジェットがプラットフォームにある場合は、自分で `native component` を書けます。iOS と macOS では Swift、Android では Kotlin、Windows と Linux では C、Web では JavaScript で書きます。[ネイティブコード](native.md) を参照してください。
+Asuka が対応していないウィジェットがプラットフォームにある場合は、自分で `platform component` を書けます。iOS と macOS では Swift、Android では Kotlin、Windows と Linux では C、Web では JavaScript で書きます。[プラットフォームパッケージ](native.md)を参照してください。

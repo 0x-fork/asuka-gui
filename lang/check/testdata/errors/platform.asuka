@@ -1,29 +1,29 @@
-// @platform: the platform the app is compiled for, a Platform, usable
+// @target: the target the app is compiled for, a Target, usable
 // anywhere a value is. Every branch is checked, whichever it is.
 
-let here: Platform = @platform
-let desktop = @platform == .macOS || @platform == .windows || @platform == .linux
-let label = if @platform == .web { "page" } else { "app" }
+let here: Target = @target
+let desktop = @target == .macOS || @target == .windows || @target == .linux
+let label = if @target == .web { "page" } else { "app" }
 
-// A match of @platform needn't cover .unknown: it's never that.
-fn family() -> string = match @platform {
+// A match of @target needn't cover .unknown: it's never that.
+fn family() -> string = match @target {
   .iOS | .android => "mobile"
   .macOS | .windows | .linux => "desktop"
   .web => "web"
 }
 
-// Another Platform's must.
-fn familyOf(p: Platform) -> string = match p { // ERROR "match doesn't cover .unknown"
+// Another Target's must.
+fn familyOf(p: Target) -> string = match p { // ERROR "match doesn't cover .unknown"
   .iOS | .android => "mobile"
   .macOS | .windows | .linux => "desktop"
   .web => "web"
 }
 
 component Tray {
-  let mobile = @platform == .iOS || @platform == .android
+  let mobile = @target == .iOS || @target == .android
 
   Column {
-    if @platform == .linux {
+    if @target == .linux {
       Text("Linux")
     }
     Text(if mobile { "phone" } else { "computer" })
@@ -31,14 +31,14 @@ component Tray {
 }
 
 fn branches() {
-  if @platform == .linux {
+  if @target == .linux {
     showTrya() // ERROR "unknown name showTrya"
-  } else if @platform == .web {
+  } else if @target == .web {
     let n: int = "web" // ERROR "string"
   }
 }
 
-fn unknownConst() -> bool = @os == .linux // ERROR "no compile-time constant @os: there's @platform, the platform the app is compiled for, @debug, whether it's a development build, and @define"
+fn unknownConst() -> bool = @os == .linux // ERROR "no compile-time constant @os: there's @target, the target the app is compiled for, @debug, whether it's a development build, and @define"
 
 // @debug: whether it's a development build, a bool. Its branches are
 // checked too, whichever it is.
@@ -56,10 +56,10 @@ fn debugAssigned() {
   @debug = false // ERROR "can't assign"
 }
 
-fn notACase() -> bool = @platform == .linuxx // ERROR "Platform has no case or constant linuxx"
+fn notACase() -> bool = @target == .linuxx // ERROR "Target has no case or constant linuxx"
 
 fn assigned() {
-  @platform = .linux // ERROR "can't assign"
+  @target = .linux // ERROR "can't assign"
 }
 
 // @define: a value the build gives (none here, there's no asuka.toml),

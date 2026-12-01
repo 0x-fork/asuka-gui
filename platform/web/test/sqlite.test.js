@@ -1,4 +1,4 @@
-// SQLite's web side, in Node: std/sqlite's module (asqlite.wasm:
+// SQLite's web side, in Node: platform/sqlite's module (asqlite.wasm:
 // ../testing/asqlite.js) driven as the page's worker drives it
 // (sqlite-engine.js), its files (sqlite-vfs.js): answers, the tables
 // commits write and queries read, long answers, the browser's time zone,
@@ -116,7 +116,7 @@ function rowsOf(r, ncols, rows) {
   return done;
 }
 
-test("the module is the SQLite std/sqlite vendors", async () => {
+test("the module is the SQLite platform/sqlite vendors", async () => {
   const { e } = await engine();
   assert.equal(e.version(), await sqliteVersion());
 });

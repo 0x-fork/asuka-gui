@@ -13,7 +13,7 @@
 //   }
 //
 //   fn main() {
-//     let opts = flag.parse<Options>(os.args())
+//     let opts = os.flags<Options>()   // platform/os: flag.parse of args()
 //     …
 //   }
 //
@@ -28,13 +28,13 @@
 //
 // An enum whose cases carry structs of options is a set of commands
 // (tool add --force x): parse<Command>, or a field of a struct of the
-// enum's type, after its options. -h and --help print the help;
-// --version prints asuka.toml's version; a mistake prints what's wrong
-// and exits with 2.
+// enum's type, after its options. -h and --help, --version (asuka.toml's
+// version) and a mistake are a FlagError, with the text to print:
+// platform/os's flags<T>() prints it and exits (0 for help and the
+// version, 2 for a mistake), as a command-line tool does.
 
 import std/json
-import std/os
-import std/term
+import std/text
 
 /// What went otherwise than parsing: help or the version asked for, or
 /// a mistake in the command line (usage is the usage line to show with
@@ -88,49 +88,32 @@ struct Spec {
   isEnum: bool
 }
 
-native fn spec<T>() -> string
+pure platform fn spec<T>() -> string
 
-/// Reads args (os.args(): without the program) into a T. --help and
-/// --version print what they ask for and exit with 0; a mistake prints
-/// what's wrong, with the usage, and exits with 2.
-pub fn parse<T>(args: [string]) -> T {
-  do {
-    return try tryParse<T>(args)
-  } catch FlagError.help(text) {
-    print(text)
-    os.exit(0)
-  } catch FlagError.version(text) {
-    print(text)
-    os.exit(0)
-  } catch FlagError.usage(problem, usage, program) {
-    eprint("error: {problem}\n\n{usage}\n\nFor more, try '{program} --help'.")
-    os.exit(2)
-  } catch e {
-    eprint("error: {e.message}")
-    os.exit(2)
-  }
-}
-
-/// parse's work, without printing or exiting: a FlagError says what
-/// parse would have printed. program names the program in the help
-/// ("": os.program()'s name).
-pub fn tryParse<T>(args: [string], program: string = "") throws -> T {
+/// Reads args (a program's arguments, without the program: platform/os's
+/// args()) into a T. What's otherwise is a FlagError: help or the
+/// version asked for (the text to print), or a mistake (what's wrong,
+/// the usage line). program names the program in the help.
+/// platform/os's flags<T>() reads the process's own arguments, printing
+/// what a FlagError says and exiting.
+///
+///   let o = try flag.parse<Options>(["--jobs", "8", "a.txt"], program: "count")
+pub fn parse<T>(args: [string], program: string = "program") throws -> T {
   let s: Spec = try json.decode(spec<T>())
-  let text = try parseWith(s, args, programName(program))
-  return try json.decode<T>(text)
+  let out = try parseWith(s, args, programName(program))
+  return try json.decode<T>(out)
 }
 
 /// The help -h prints for T.
-pub fn help<T>(program: string = "") -> string {
+pub fn help<T>(program: string = "program") -> string {
   let s: Spec = (try? json.decode<Spec>(spec<T>())) ?? Spec(about: "", version: "", options: [], args: [], commands: [], commandField: "", isEnum: false)
   return helpText(s, programName(program))
 }
 
-fn programName(given: string) -> string {
-  if !given.isEmpty() {
-    return given
-  }
-  var p = os.program()
+// programName is the name a help shows of path: its last part, without
+// .exe.
+fn programName(path: string) -> string {
+  var p = path
   if let i = p.findAny("/\\") {
     p = lastPart(p)
   }
@@ -514,14 +497,14 @@ fn helpText(s: Spec, prog: string) -> string {
 fn table(rows: [(string, string)]) -> string {
   var w = 0
   for (l, _) in rows {
-    w = max(w, term.textWidth(l))
+    w = max(w, text.width(l))
   }
   var out = ""
   for (l, r) in rows {
     if r.isEmpty() {
       out += "  " + l + "\n"
     } else {
-      out += "  " + term.padEnd(l, w) + "  " + r + "\n"
+      out += "  " + text.padEnd(l, w) + "  " + r + "\n"
     }
   }
   return out

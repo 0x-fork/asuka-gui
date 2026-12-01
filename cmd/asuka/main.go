@@ -1,12 +1,12 @@
 // Command Asuka makes, runs and builds Asuka apps.
 //
-//	asuka new [--bin | --lib [--native]] <dir>  an app, a program (fn main), or a library (with a native module)
-//	asuka dev --platform ios <dir>           build, run on the iOS simulator or an iPhone, rebuild on save
-//	asuka dev --platform android <dir>       build, run on an Android emulator or device, rebuild on save
-//	asuka dev --platform mac <dir>           build, run on this Mac, rebuild on save
-//	asuka dev --platform windows <dir>       build, run on this PC, rebuild on save
-//	asuka dev --platform linux <dir>         build, run on this Linux machine, rebuild on save
-//	asuka dev --platform web <dir>           build, serve and open in the browser, rebuild on save
+//	asuka new [--bin] <dir>                     an app, or a program (fn main); asuka pkg new: a package
+//	asuka dev --target ios <dir>           build, run on the iOS simulator or an iPhone, rebuild on save
+//	asuka dev --target android <dir>       build, run on an Android emulator or device, rebuild on save
+//	asuka dev --target mac <dir>           build, run on this Mac, rebuild on save
+//	asuka dev --target windows <dir>       build, run on this PC, rebuild on save
+//	asuka dev --target linux <dir>         build, run on this Linux machine, rebuild on save
+//	asuka dev --target web <dir>           build, serve and open in the browser, rebuild on save
 //	asuka dev <dir>                          on macOS, Windows or Linux: run on this computer
 //	asuka test [dir]                         run an app's or a package's test blocks
 //	asuka run [--bin name] [dir] [-- args]   run a program on the VM; a file's tests, or show its app
@@ -16,7 +16,7 @@
 //	asuka explain [code]                     a diagnostic code's page: why, how to fix, examples
 //	asuka guide                              the language on one page, for coding agents
 //	asuka lsp                                the language server, for editors
-//	asuka doctor [-p platform]               what this computer can build for each platform, and what to install
+//	asuka doctor [-t target]                 what this computer can build for each target, and what to install
 //	asuka cache stats|clean                  the build cache's size and hits; empty it
 //	asuka upgrade [version]                  replace this asuka with its latest release
 package main
@@ -45,35 +45,35 @@ var version = "dev"
 
 func usage() {
 	fmt.Fprint(os.Stderr, `usage:
-  asuka new [--bin | --lib [--native]] <dir>
-                                            make an app, a program (a command-line tool), or a library
-                                            (with --native, its platforms' code)
-  asuka dev [-p platform] [flags] [dir]     run, rebuilding on save, on platform: ios (the
+  asuka new [--bin] <dir>                   make an app, or a program (a command-line tool)
+  asuka dev [-t target] [flags] [dir]       run, rebuilding on save, for target: ios (the
                                             simulator), android (an emulator or device), mac,
                                             windows, linux or web (the browser); default on
                                             macOS, Windows and Linux: this computer
-  asuka build [-p platform] [flags] [dir]   a release build for platform, likewise; a program's
-                                            executable (--bin name, --target os-arch)
+  asuka build [-t target] [flags] [dir]     a release build for target, likewise; a program's
+                                            executable (--bin name; --target os-arch: another desktop's)
   asuka test [-run pattern] [dir]           run the test blocks of an app or a package on the fake host;
                                             --bench times its benches, --fuzz fuzzes, --cover measures
   asuka run [--bin name] [dir] [-- args]    run a program's main, with its arguments; a file without
                                             one: its test blocks, and what its app shows
-  asuka publish -p platform [flags] [dir]
+  asuka publish -t target [flags] [dir]
                                             a release build, uploaded to TestFlight or Google Play;
                                             mac, windows, linux: its update, to asuka.toml's updates
   asuka update keygen                       make the key pair that signs a desktop app's updates
   asuka linux keygen                        make the OpenPGP key that signs a Linux app's .rpm and repositories
-  asuka native generate|check|new|add       native packages: Asuka declarations their Swift, Kotlin, JavaScript and C implement
+  asuka platform generate [--check] [dir]   a platform package's glue to its targets' code (Swift, Kotlin, JavaScript, C)
+  asuka platform add <target> [dir]         a target's project for a platform package that has others
   asuka generate [dir]                      write the functions of the app's catalogs
   asuka i18n init|add|check                 start, add languages to, and check the catalogs
   asuka fmt [-w] [-l] [paths]               format Asuka source (.asuka files) in its canonical form
   asuka doc [package] [name]                a package's documentation (std/time, platform/camera, ./util), as Markdown
-  asuka add <package>[@range]               add dependencies: asuka.toml, asuka.lock, fetched
-  asuka remove <package>                    remove dependencies
-  asuka install [-update] [dir]             fetch what asuka.lock names (resolving again with -update)
-  asuka pkg pack|publish [dir]              pack, or publish to the npm registry, a package
+  asuka add <repository>[@version]          add a package (its files' hash too), and say if it's pure
+  asuka remove <name>                       remove dependencies
+  asuka update [name] [--yes]               the dependencies' newer versions (--yes writes them)
+  asuka fetch [dir]                         fetch every dependency into the build cache (CI)
+  asuka pkg new|check|publish [dir]         make, check, or publish (tag and push) a package
   asuka cache stats|clean                   the build cache's size and hits; empty it
-  asuka doctor [-p platform] [--json]      what this computer can build and run for each platform, and what to install
+  asuka doctor [-t target] [--json]        what this computer can build and run for each target, and what to install
   asuka version                             print the CLI's version
   asuka upgrade [version]                   replace this asuka with its latest release (or version)
   asuka check [--json] [dir]                report an Asuka package's problems (file:line:col: error[code]: message)
@@ -119,8 +119,8 @@ func main() {
 		err = cmdUpdate(os.Args[2:])
 	case "linux":
 		err = cmdLinux(os.Args[2:])
-	case "native":
-		err = cmdNative(os.Args[2:])
+	case "platform":
+		err = cmdPlatform(os.Args[2:])
 	case "test":
 		err = cmdTest(os.Args[2:])
 	case "run":
@@ -133,8 +133,8 @@ func main() {
 		err = cmdAdd(os.Args[2:])
 	case "remove":
 		err = cmdRemove(os.Args[2:])
-	case "install":
-		err = cmdInstall(os.Args[2:])
+	case "fetch":
+		err = cmdFetch(os.Args[2:])
 	case "pkg":
 		err = cmdPkg(os.Args[2:])
 	case "version", "--version":
@@ -266,9 +266,9 @@ func devFlags(o *devOptions) *flagSet {
 	fs.about = "Runs the app, and runs it again with each change you save. A program (fn main,\n" +
 		"or --bin) runs on the VM with the arguments after --, again with each change."
 	fs.String(&o.bin, "bin", 0, "", "run the `program` asuka.toml's [bin.<name>] names, instead of the app")
-	platformFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS, platformWearOS,
+	targetFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS, platformWearOS,
 		platformIOS + "," + platformAndroid, platformAndroid + "," + platformIOS},
-		"the `platform` to run on: ios (the simulator, or an iPhone with --device), android (a device or emulator, a TV's too), tvos (an Apple TV simulator), watchos (an Apple Watch simulator), wearos (a Wear OS emulator or watch), ios,android (both phones at once, each save on each), mac (this Mac), windows (this PC), linux (this Linux machine, or ASUKA_LINUX_RUN's), or web (the browser: the core as WebAssembly, the views the page's DOM); default on macOS, Windows and Linux: this computer")
+		"the `target` to run on: ios (the simulator, or an iPhone with --device), android (a device or emulator, a TV's too), tvos (an Apple TV simulator), watchos (an Apple Watch simulator), wearos (a Wear OS emulator or watch), ios,android (both phones at once, each save on each), mac (this Mac), windows (this PC), linux (this Linux machine, or ASUKA_LINUX_RUN's), or web (the browser: the core as WebAssembly, the views the page's DOM); default on macOS, Windows and Linux: this computer")
 	fs.Int(&o.port, "port", 0, 0, "web: the dev server's `port` (default 8790, or a free one)")
 	fs.Bool(&o.lan, "lan", 0, "web: serve to this network too (a phone's browser), not only this machine")
 	fs.Bool(&o.noOpen, "no-open", 0, "web: don't open the page in the browser")
@@ -319,7 +319,7 @@ func cmdDev(args []string) error {
 	devDebugPort = o.debugPort
 	if o.platform == "" {
 		if o.platform = thisComputer(); o.platform == "" {
-			return errors.New("pick a platform: asuka dev --platform ios|android|web <dir>")
+			return errors.New("pick a target: asuka dev --target ios|android|web <dir>")
 		}
 	}
 	return devOn(dir, &o, stop)

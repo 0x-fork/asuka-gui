@@ -25,6 +25,7 @@
 import std/crypto
 import std/encoding
 import std/json
+import platform/random
 
 /// How register or signIn ended, when it didn't.
 pub enum PasskeyError: Error {
@@ -114,7 +115,7 @@ struct Response {
 }
 
 /// The platform's passkeys.
-native interface Authenticator {
+platform interface Authenticator {
   async fn available() -> bool
   /// @mainThread
   async fn register(c: Creation) -> Response
@@ -462,8 +463,8 @@ pub store FakeAuthenticator {
     if !c.algorithms.contains(-7) {
       throw PasskeyError.notAvailable // it makes ES256 keys only
     }
-    let key = try crypto.newPrivateKey(.ecdsaP256)
-    let id = crypto.randomBytes(16)
+    let key = try crypto.newPrivateKey(.ecdsaP256, random: random.bytes(32))
+    let id = random.bytes(16)
     let point = try key.publicKey().der.slice(26) // SPKI's 0x04 || x || y
     let cose = cborMap([
       (cborInt(1), cborInt(2)), (cborInt(3), cborInt(-7)), (cborInt(-1), cborInt(1)),

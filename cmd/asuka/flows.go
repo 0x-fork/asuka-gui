@@ -1027,7 +1027,7 @@ func testGUI(dir, platform, device, pattern, timeout string) error {
 	o := devOptions{platform: platform, device: device, flows: flows, noOpen: true}
 	if o.platform == "" {
 		if o.platform = thisComputer(); o.platform == "" {
-			return errors.New("pick a platform: asuka test --gui --platform ios|android|web <dir>")
+			return errors.New("pick a target: asuka test --gui --target ios|android|web <dir>")
 		}
 	}
 	appbuild.Debug = true

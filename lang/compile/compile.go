@@ -36,11 +36,12 @@ import (
 // Options say how to compile.
 type Options struct {
 	// Packages are packages given as sources rather than directories, by
-	// import path (std/http stubs in tests): file name → source.
+	// import path (platform/http stubs in tests): file name → source.
 	Packages map[string]map[string][]byte
 	// Resolve finds a dependency: the package that from (a dependency's
-	// ID; "" for the root package) imports as path (@acme/charts). Dir
-	// resolves through the project's asuka.lock when it's nil.
+	// name; "" for the root package) imports as path (charts). Dir
+	// resolves through the project's asuka.toml (pkgs.LoadGraph) when it's
+	// nil.
 	Resolve func(from, path string) (id, dir string, err error)
 	// Overlay holds files' unsaved contents by absolute path (an editor's
 	// open documents): read instead of what's on disk, and a .asuka file
@@ -58,10 +59,10 @@ type Options struct {
 	Lang, Direction string
 	// Project is the directory of the project the package is a target of
 	// (asuka.toml's [bin.<name>]: a program in a directory of its own),
-	// whose asuka.lock and catalogs it uses; "": the package's own.
+	// whose dependencies and catalogs it uses; "": the package's own.
 	Project string
 	// Platform is the platform the program is compiled for ("":
-	// target.Default): what @platform is, and which of each package's
+	// target.Default): what @target is, and which of each package's
 	// files are part of it (tray_linux.asuka only on Linux).
 	Platform target.Platform
 	// Debug compiles a development build (asuka dev, run and test):
@@ -112,6 +113,11 @@ type Options struct {
 	// its import path (std/time/time.asuka). A release's (asuka build),
 	// so that its bytes are the same wherever it's built (docs/shipping.md).
 	TrimPaths bool
+	// BuildTime computes the lets that may be made at build time on the
+	// VM runner (consts.go): their values become the program's
+	// constants, a throw a compile error. Nil: they're made as the
+	// program starts, and nothing is run.
+	BuildTime *BuildTime
 
 	// disk keeps what the compilations of one DirPlatforms read: each
 	// platform's reads the same directories and files.
@@ -269,7 +275,7 @@ func Dir(dir string, opts *Options) (*Result, error) {
 	}
 	l := &loader{fset: syntax.NewFileSet(), opts: opts, units: map[string]*unit{}}
 	// A package of the standard library's or the platform SDK's (its own
-	// tests, asuka test std/term) is compiled as its import path, which
+	// tests, asuka test platform/term) is compiled as its import path, which
 	// its native fns are the runtime's under.
 	root, err := l.loadDir(carried(abs), "", abs)
 	if err != nil {
@@ -285,7 +291,7 @@ func Dir(dir string, opts *Options) (*Result, error) {
 }
 
 // carried is the import path of the standard library's or the platform
-// SDK's package in dir (std/term), "" when dir isn't one of theirs: a
+// SDK's package in dir (platform/term), "" when dir isn't one of theirs: a
 // directory with an asuka.toml in theirs (std.Packages', found without
 // listing them all).
 func carried(dir string) string {
@@ -594,6 +600,15 @@ func (l *loader) compile(root *unit) *Result {
 	res.Program = prog
 	res.Diags = append(append([]check.Diagnostic{}, l.diags...), l.withoutTwice(prog.Diags)...)
 	res.Warnings = append(res.Warnings, prog.Warnings...)
+	if len(res.Diags) > 0 {
+		return res
+	}
+	var consts map[*check.Global]string
+	if bt := l.opts.BuildTime; bt != nil {
+		var errs []check.Diagnostic
+		consts, errs = buildTimeValues(prog, bt, &ir.Options{Platform: string(l.opts.Platform.Or()), Debug: l.opts.Debug, Version: projectVersion(vdir, l.opts.Variant)})
+		res.Diags = append(res.Diags, errs...)
+	}
 	if len(res.Diags) > 0 || l.opts.CheckOnly {
 		return res
 	}
@@ -629,7 +644,7 @@ func (l *loader) compile(root *unit) *Result {
 	// (asuka dev's): the optimizer's passes move values between
 	// registers, so its code has none.
 	p, diags := ir.Lower(prog, &ir.Options{Platform: string(l.opts.Platform.Or()), Debug: l.opts.Debug, Version: projectVersion(vdir, l.opts.Variant), Lang: l.opts.Lang, Direction: l.opts.Direction, Accent: accent, AccentFlags: accentFlags, Cover: cover, NoFuse: l.opts.NoFuse, Locals: !optimize,
-		Preview: preview, PreviewTests: l.opts.PreviewTests})
+		Preview: preview, PreviewTests: l.opts.PreviewTests, Consts: consts})
 	res.Diags = append(res.Diags, diags...)
 	if len(res.Diags) > 0 {
 		return res
@@ -700,7 +715,7 @@ func (l *loader) trimPaths(root *unit, project string, m *bytecode.Module) {
 
 // stdCDirs are the directories of the std and sdk packages the program
 // imports (all the way down) that have C of their own (their asuka.toml's
-// [c]: std/sqlite's SQLite), sorted.
+// [c]: platform/sqlite's SQLite), sorted.
 func (l *loader) stdCDirs() []string {
 	var dirs []string
 	for _, u := range l.units {

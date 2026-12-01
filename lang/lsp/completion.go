@@ -117,10 +117,10 @@ func (c *completer) run() {
 	}
 	before := string(src[lineStart:c.start])
 	if c.start > 0 && src[c.start-1] == '@' {
-		// @platform, @debug and @define, the compile-time constants.
-		if strings.HasPrefix("platform", c.prefix) {
-			c.add(CompletionItem{Label: "platform", Kind: 21, Detail: "@platform: Platform",
-				Documentation: &MarkupContent{Kind: "markdown", Value: platformDoc(fc.st.platform)}}, prioMember)
+		// @target, @debug and @define, the compile-time constants.
+		if strings.HasPrefix("target", c.prefix) {
+			c.add(CompletionItem{Label: "target", Kind: 21, Detail: "@target: Target",
+				Documentation: &MarkupContent{Kind: "markdown", Value: targetDoc(fc.st.platform)}}, prioMember)
 		}
 		if strings.HasPrefix("debug", c.prefix) {
 			c.add(CompletionItem{Label: "debug", Kind: 21, Detail: "@debug: bool",
@@ -704,7 +704,7 @@ func atItemStart(before string) bool {
 }
 
 var (
-	topKeywords       = []string{"component", "screen", "store", "worker", "struct", "enum", "interface", "fn", "async", "type", "style", "state", "let", "app", "test", "bench", "preview", "import", "pub", "native", "extern", "extend"}
+	topKeywords       = []string{"component", "screen", "store", "worker", "struct", "enum", "interface", "fn", "async", "type", "style", "state", "let", "app", "test", "bench", "preview", "import", "pub", "platform", "extern", "extend"}
 	componentKeywords = []string{"prop", "event", "state", "let", "use", "provide", "fn", "async", "task", "effect", "cleanup", "pub"}
 	viewKeywords      = []string{"if", "for", "match"}
 	stmtKeywords      = []string{"let", "var", "if", "for", "while", "match", "return", "throw", "break", "continue", "defer", "do", "emit", "try", "await"}

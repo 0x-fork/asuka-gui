@@ -3,14 +3,14 @@
 // one later; a callback is called during a call (and answers), and later
 // on its own, its writes showing.
 
-native interface Echo {
+platform interface Echo {
   fn upper(s: string) -> string
   async fn later(s: string) -> string
   fn each(items: [string], f: fn(string) -> int) -> int
   async fn ticks(n: int, tick: fn(int))
 }
 
-native interface Missing {
+platform interface Missing {
   fn nothing()
 }
 

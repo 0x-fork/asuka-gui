@@ -5,10 +5,10 @@
 // header, kept out of the disk cache, and tinted.
 //
 //   asuka dev examples/trip
-//   asuka dev --platform android examples/trip
+//   asuka dev --target android examples/trip
 
 import platform/image
-import std/time
+import platform/clock
 
 let cities = ["Amsterdam", "Athens", "Barcelona", "Berlin", "Kyoto", "Lisbon", "Osaka", "Paris", "Prague", "Reykjavík", "Rome", "Seoul", "Tokyo", "Vienna"]
 let amenities = ["Wi-Fi", "Breakfast", "Pool", "Parking", "Pets"]
@@ -54,7 +54,7 @@ component Trip {
       DateRangePicker {
         bind start: start
         bind end: end
-        min: time.now().unixMilli()
+        min: clock.now().unixMilli()
       }
       Text(daysText(start, end)) { color: .secondaryLabel }
 
@@ -146,7 +146,7 @@ test "the days of the stay" {
   let app = mount(Trip())
   app.expect("No dates yet")
   let day = 86_400_000
-  let start = time.now().unixMilli() + day
+  let start = clock.now().unixMilli() + day
   app.pickRange("When?", start, start + 3 * day)
   app.expect("3 nights")
 }

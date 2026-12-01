@@ -38,4 +38,10 @@ fn main() {
   print("{sums} {grid.count()}")
   let k = 10
   print(xs.map(x => x * k).filter(x => x % 20 == 0))
+  print(xs.flatMap(x => if x > 4 { [x, x * k] } else { [] }))
+  print(people.flatMap(p => [p.name, p.name.upper()]))
+  print(empty.flatMap(x => [x]))
+  let bits: [u8] = [1, 2]
+  print(bits.flatMap(b => [b, b + 1]))
+  print([[1, 2], [], [3]].flatMap(a => a.map(x => x * 10)))
 }

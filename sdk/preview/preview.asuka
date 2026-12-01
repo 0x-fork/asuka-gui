@@ -22,7 +22,7 @@ pub enum PreviewError: Error {
 }
 
 /// The system's viewer.
-native interface Viewer {
+platform interface Viewer {
   /// Shows the files (paths, assets' paths, http(s) URLs), the one at
   /// start first; returns once it's closed, or the file handed over.
   async fn show(files: [string], start: int, edit: bool)

@@ -40,6 +40,7 @@ type testRun struct {
 	fuzzTime          time.Duration
 	fuzzCases         uint64
 	update, ci        bool
+	noCache           bool
 	cover             bool
 	lcov, html        string
 	coverage          *coverage
@@ -116,12 +117,61 @@ func (tr *testRun) runPackage(m *bytecode.Module, cov *ir.Cover, p *appbuild.Pro
 		o.Cover = filepath.Join(work, "cover")
 	}
 	start := time.Now()
-	s, err := appbuild.RunTests(m, o, os.Stdout)
-	if err != nil {
-		return err
+	// Kept results (testcache.go): the tests whose code and inputs passed
+	// before aren't run again.
+	var cache *testCache
+	var keys map[string]string
+	var cached []appbuild.TestResult
+	if tr.cacheable() {
+		cache = openTestCache()
+	}
+	if cache != nil {
+		runner, err := appbuild.RunnerFor(m, work)
+		if err != nil {
+			return err
+		}
+		// The runner by what it is: one linked with a package's C is
+		// made in a directory of its own each run.
+		common := testCommon(tr) + "\x00" + fileHash(runner)
+		keys = keysOfTests(m, common, snaps)
+		o.Only, o.Inputs = []string{}, true
+		for _, t := range m.Tests {
+			if !strings.Contains(t.Name, tr.pattern) {
+				continue
+			}
+			if r, ok := cache.get(keys[t.Name]); ok {
+				cached = append(cached, appbuild.TestResult{Name: t.Name, OK: true, Cached: true, Pos: testPosOf(m, t.Name, p.Dir), Output: r.Output, Diags: r.Diags})
+				continue
+			}
+			o.Only = append(o.Only, t.Name)
+		}
+		for _, r := range cached {
+			tr.showCached(r)
+		}
+	}
+	s := &appbuild.TestSummary{}
+	if o.Only == nil || len(o.Only) > 0 {
+		var err error
+		if s, err = appbuild.RunTests(m, o, os.Stdout); err != nil {
+			return err
+		}
+	}
+	if cache != nil {
+		for _, r := range s.Results {
+			if r.OK && keys[r.Name] != "" && keepable(r) {
+				cache.put(keys[r.Name], cachedResult{Output: r.Output, Diags: r.Diags, Inputs: inputsOf(r)})
+			}
+		}
+	}
+	nCached := len(cached)
+	if nCached > 0 {
+		for _, r := range cached {
+			s.Diags = append(s.Diags, r.Diags...)
+		}
+		s.Results = append(cached, s.Results...)
 	}
 	if !tr.bench && !tr.fuzz {
-		if err := tr.writeSnapshots(m, p, snaps, s); err != nil {
+		if err := tr.writeSnapshots(m, p, snaps, s, nCached > 0); err != nil {
 			return err
 		}
 	}
@@ -163,8 +213,41 @@ func (tr *testRun) runPackage(m *bytecode.Module, cov *ir.Cover, p *appbuild.Pro
 	if jsonOut || tr.fuzz {
 		return nil
 	}
+	if nCached > 0 {
+		fmt.Printf("ok   %d %s passed (%d cached) in %.2fs\n", n, plural(n, "test", "tests"), nCached, time.Since(start).Seconds())
+		return nil
+	}
 	fmt.Printf("ok   %d %s passed in %.2fs\n", n, plural(n, "test", "tests"), time.Since(start).Seconds())
 	return nil
+}
+
+// showCached writes a kept result as a run writes one: what it printed
+// and the diagnostics it saw, then its line.
+func (tr *testRun) showCached(r appbuild.TestResult) {
+	for _, d := range r.Diags {
+		if jsonOut {
+			appbuild.WriteJSON(os.Stdout, d.Record())
+		} else {
+			fmt.Println(d.String())
+		}
+	}
+	for _, l := range r.Output {
+		if jsonOut {
+			appbuild.WriteJSON(os.Stdout, map[string]string{"output": l})
+		} else {
+			fmt.Println(l)
+		}
+	}
+	if jsonOut {
+		appbuild.WriteJSON(os.Stdout, r)
+		return
+	}
+	fmt.Printf("ok   %s (cached)\n", r.Name)
+}
+
+// testPosOf is where test name is declared, relative to dir.
+func testPosOf(m *bytecode.Module, name, dir string) string {
+	return appbuild.TestPos(m, name, cwdOr(dir))
 }
 
 func matching(pattern string) string {
@@ -299,7 +382,7 @@ func snapKey(k string) (string, int) {
 // writeSnapshots writes the snapshots the run saw that aren't stored (but
 // in CI), and with --update those that changed, and removes those no
 // test takes; it rewrites the inline ones in their calls.
-func (tr *testRun) writeSnapshots(m *bytecode.Module, p *appbuild.Project, s *snapshots, sum *appbuild.TestSummary) error {
+func (tr *testRun) writeSnapshots(m *bytecode.Module, p *appbuild.Project, s *snapshots, sum *appbuild.TestSummary, someCached bool) error {
 	seen := map[string]bool{}
 	changed := map[string]bool{} // .snap files to write
 	var written, updated, removed, obsolete []string
@@ -330,9 +413,10 @@ func (tr *testRun) writeSnapshots(m *bytecode.Module, p *appbuild.Project, s *sn
 			updated = append(updated, sn.Key)
 		}
 	}
-	// What no test took: only when every test ran, and passed (one that
-	// failed may not have reached its snapshots).
-	if tr.pattern == "" && sum.Failed() == 0 {
+	// What no test took: only when every test ran (none kept from before:
+	// its snapshots weren't seen), and passed (one that failed may not
+	// have reached its snapshots).
+	if tr.pattern == "" && sum.Failed() == 0 && !someCached {
 		for k, f := range s.fileOf {
 			if seen[k] {
 				continue

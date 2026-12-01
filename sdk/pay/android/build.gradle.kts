@@ -1,5 +1,5 @@
 // The pay package's Kotlin for Android: a library module the Asuka CLI
-// builds into the apps that import the package (asuka native), with
+// builds into the apps that import the package (asuka platform generate), with
 // Google Pay (play-services-wallet: its API enabled in the module's
 // manifest).
 plugins {

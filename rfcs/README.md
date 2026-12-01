@@ -32,6 +32,8 @@ Each RFC is a file `NNNN-short-name.md` with a header:
 | [0015](0015-diagnostics-with-codes.md) | Diagnostics with codes, for people and agents: one table, `asuka explain`, run-time detectors, `AGENTS.md` | Built |
 | [0016](0016-cleanup.md) | `cleanup { }`: what undoes an effect's run, or goes with its owner | Built |
 | [0017](0017-actions-and-grouped-loads.md) | Changes shown at once, and loads that land together: `optimistic`, `reload f`, `load (a(), b())` | Built |
+| [0018](0018-pure-code-build-time-values-and-error-sets.md) | Pure code, values made at build time, and the errors a function throws; kept test results, what a dependency reaches | Built |
+| [0019](0019-pure-and-platform-packages.md) | Pure packages, platform packages, and packages from repositories; target for the OS | Built |
 
 ## Background: hot reload today
 

@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 // The platform/ads package's Swift, for iOS (Google's Mobile Ads SDK has
 // none for the Mac): the Asuka CLI builds it with the apps that import
-// the package (asuka native).
+// the package (asuka platform generate).
 import PackageDescription
 
 let package = Package(

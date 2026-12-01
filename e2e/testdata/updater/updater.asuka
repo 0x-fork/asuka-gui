@@ -6,7 +6,7 @@
 // app with the update window and "Check for Updates…" in its menu.
 
 import platform/update
-import std/fs
+import platform/fs
 
 fn marker(name: string) -> string = fs.join([fs.appDir(), name])
 

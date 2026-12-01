@@ -103,6 +103,8 @@ func (c *Checker) finalize() {
 	vars := touchesVars(ctxs)
 	c.workerCalls(vars)
 	c.checkEffectWrites()
+	c.checkBindingCalls(ctxs)
+	c.finishErrors(c.allFuncs())
 	c.checkCleanupReads()
 	c.checkKeys()
 	touches := c.touchesState(ctxs)

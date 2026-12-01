@@ -47,11 +47,14 @@ func (b *fb) trCall(e *syntax.CallExpr, call *check.Call, dst int) int {
 		for i, x := range call.Args {
 			t := b.rawType(x)
 			v := b.value(x, -1)
-			if fi := check.TimeInstant(t); fi >= 0 && t != check.Int {
-				// A Time: its instant, in nanoseconds.
-				r := b.temp(bc.KInt)
-				b.emit(op("GETF"), r, v, fi)
-				v, t = r, check.Int
+			if fi, fo := check.TimeInstant(t), check.TimeOffset(t); fi >= 0 && fo >= 0 && t != check.Int {
+				// A Time: its instant, in nanoseconds, and its offset, in
+				// seconds east of UTC, so it's written on its own clock.
+				ri, ro := b.temp(bc.KInt), b.temp(bc.KInt)
+				b.emit(op("GETF"), ri, v, fi)
+				b.emit(op("GETF"), ro, v, fo)
+				pair := &check.Tuple{Elems: []check.Type{check.Int, check.Int}}
+				v, t = b.newStruct(b.l.shape(pair), pair.Elems, []int{ri, ro}, -1), pair
 			}
 			types[i], vals[i] = t, v
 		}

@@ -20,17 +20,17 @@ import (
 var errReported = errors.New("failed")
 
 // cmdCheck reports a package's diagnostics: for every platform's files
-// (a package's tray_linux.asuka is Linux's), or --platform's.
+// (a package's tray_linux.asuka is Linux's), or --target's.
 func cmdCheck(args []string) error {
 	var platform string
 	fs := newFlagSet("check", "[dir]")
 	fs.about = "Checks the Asuka package in dir (default .): its files, and what they import, for every\n" +
-		"platform (the files for some platforms only, tray_linux.asuka, with those of each). Prints\n" +
+		"target (the files for some targets only, tray_linux.asuka, with those of each). Prints\n" +
 		"each problem as file:line:col: error[code]: message, then its help and its page (asuka\n" +
-		"explain code prints the page), and which platforms it's on when not every one."
-	platformFlag(fs, &platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb},
-		"check for this `platform` only: ios, android, mac, windows, linux or web (default: every one)")
-	fs.Bool(&jsonOut, "json", 0, "write each diagnostic as JSON, one object per line on stdout: code, severity, file, range, message, help, url (and platforms, when not every one's)")
+		"explain code prints the page), and which targets it's on when not every one."
+	targetFlag(fs, &platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb},
+		"check for this `target` only: ios, android, mac, windows, linux or web (default: every one)")
+	fs.Bool(&jsonOut, "json", 0, "write each diagnostic as JSON, one object per line on stdout: code, severity, file, range, message, help, url (and targets, when not every one's)")
 	variantFlags(fs)
 	if err := fs.parse(args); err != nil {
 		return err
@@ -46,7 +46,7 @@ func cmdCheck(args []string) error {
 	if platform != "" {
 		ps = []target.Platform{langPlatform(platform)}
 	}
-	res, err := compile.DirPlatforms(dir, &compile.Options{Variant: appbuild.Variant, Defines: appbuild.Defines}, ps)
+	res, err := compile.DirPlatforms(dir, &compile.Options{Variant: appbuild.Variant, Defines: appbuild.Defines, BuildTime: appbuild.BuildTime()}, ps)
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func printPlatformDiags(w io.Writer, res *compile.Platforms, asJSON bool) bool {
 		if asJSON {
 			r := d.Record(sev)
 			for _, p := range d.Platforms {
-				r.Platforms = append(r.Platforms, string(p))
+				r.Targets = append(r.Targets, string(p))
 			}
 			fmt.Fprintln(w, r.JSON())
 			return

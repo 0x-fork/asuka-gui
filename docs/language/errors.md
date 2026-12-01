@@ -71,3 +71,78 @@ Boundary {
   on error(e) { Text("Something went wrong: {e.message}") }
 }
 ```
+
+## The errors a function throws
+
+The compiler works out which errors each function can throw: what it
+throws itself, what the functions it calls with `try` throw, less what
+its catches take. A `catch` chain that takes all of them takes
+everything, so the function around it doesn't throw, and a catch
+expression of one goes where a `try` can't, as one with `catch e`
+does:
+
+```asuka check
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 503)
+}
+
+fn status(online: bool) -> string {   // no throws: every error send throws is taken
+  do {
+    return "sent {try send(online: online)}"
+  } catch MailError.offline {
+    return "offline"
+  } catch MailError.server(code) {
+    return "the server said {code}"
+  }
+}
+
+fn describe(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {                    // no _: its arms take what send throws
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+```
+
+A catch that leaves one out is what it was: the function must throw,
+and the compiler says what gets past (`ParseError gets past them`). An
+error made with `Error("…")`, one a closure or an interface's method
+throws, and one a platform package's own code throws can be any
+error: only a catch that takes everything takes it. A fault (an
+overflow, an index out of range) is in no set either: it goes on past
+a catch chain that doesn't take everything, and a `match` without `_`
+throws it on, to the nearest catch that takes everything or the
+`Boundary`.
+
+`throws(MailError, ParseError)` says the set, for a function whose
+callers should be able to count on it (a package's `pub` one): its body
+may throw only those (the compiler says which other one it found:
+[undeclared-error](../errors/undeclared-error.md)), and its callers see
+those, whatever its body comes to throw. Without the parentheses, the
+set is what the body throws. `asuka doc` and the editor's hover show it
+either way: `fn readDir(path: string) throws(FsError) -> [Entry]`.
+
+```asuka check
+enum MailError: Error {
+  offline
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+pub fn send(text: string) throws(MailError, ParseError) {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  throw MailError.offline
+}
+```

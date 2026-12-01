@@ -21,7 +21,7 @@ compiles and links is `asuka.toml`'s `[c]`.
 Use C for a library that has a C API (SQLite, a codec, a vendor SDK),
 for code that's faster in C, or for code shared with other programs.
 For what only a platform's own language reaches (UIKit, Android's
-APIs, the DOM), write a [native package](native.md) instead.
+APIs, the DOM), write a [platform package](native.md) instead.
 
 ## A first call
 
@@ -356,8 +356,10 @@ cross builds), optimized for a release, with your warnings as they are.
   prebuilt for WASI.
 
 A package's C is its own `asuka.toml`'s `[c]`, paths relative to the
-package: an app that imports it builds it too. Its own packages
-(`./util`) share the app's `[c]`.
+package: an app that imports it builds it too, and a package with C of
+its own is a [platform package](packages.md#pure-packages-and-platform-packages),
+as is one with `extern` declarations. Its own packages (`./util`) share
+the app's `[c]`.
 
 ## Downloaded sources
 
@@ -444,12 +446,13 @@ extern fn acme_version() -> CString
 
 The libraries are linked into the app, as your own C is: there's nothing
 to find, embed or sign beside it as it runs, and what it doesn't call is
-left out. A package's `[c.prebuilt]` is published with it, the
-libraries in its tarball.
+left out. A package's `[c.prebuilt]` libraries are files of its
+repository, so the tag it's published with names them and its hash
+covers them.
 
 A vendor's dynamic library isn't linked from `[c]`. One for iOS or
 macOS (an XCFramework of a framework) and one for Android (an `.so` per
-ABI, or an AAR) ship in a [native package](native.md): a binary target
+ABI, or an AAR) ship in a [platform package](native.md): a binary target
 of its Swift package, the `jniLibs` or dependencies of its Gradle
 module. Each platform's own build embeds, signs and loads them, and the
 package's Swift and Kotlin call them.

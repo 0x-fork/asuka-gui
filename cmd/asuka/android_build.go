@@ -156,7 +156,7 @@ and give its password in ASUKA_KEYSTORE_PASSWORD (and ASUKA_KEY_PASSWORD if the 
 		fmt.Printf("asuka: built in %.0fs; adb install installs it\n", time.Since(start).Seconds())
 		return nil
 	}
-	fmt.Printf("asuka: built in %.0fs; asuka publish --platform %s builds and uploads it to Google Play\n", time.Since(start).Seconds(), platform)
+	fmt.Printf("asuka: built in %.0fs; asuka publish --target %s builds and uploads it to Google Play\n", time.Since(start).Seconds(), platform)
 	return nil
 }
 

@@ -169,7 +169,7 @@ static void check_str(ak_val v, const char *want, int line) {
 }
 
 static void local_name(const char *want, int line) {
-	check_str(fn("time.localZoneName")(NULL, 0), want, line);
+	check_str(fn("clock.zoneName")(NULL, 0), want, line);
 }
 
 TEST(tz_local_name) {

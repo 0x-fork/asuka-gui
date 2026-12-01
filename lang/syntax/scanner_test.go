@@ -108,6 +108,14 @@ func TestScanTokens(t *testing.T) {
 
 func TestScanKeywords(t *testing.T) {
 	for kw := keywordBeg + 1; kw < keywordEnd; kw++ {
+		if kw == NATIVE {
+			// platform: a name to the scanner; the parser makes it the
+			// keyword where a platform declaration starts.
+			if Lookup("platform") != IDENT {
+				t.Errorf("Lookup(platform) = %v, want a name", Lookup("platform"))
+			}
+			continue
+		}
 		toks, errs, _ := scanAll(kw.String())
 		if len(errs) > 0 || len(toks) != 1 || toks[0] != kw.String() {
 			t.Errorf("%s: %v %v", kw, toks, errs)
@@ -119,10 +127,10 @@ func TestScanKeywords(t *testing.T) {
 	// RFC 0007's, and RFC 0011's mut and extend.
 	const rfc = `app as async await bind break catch component continue
   defer do effect else emit enum event extend extern false fn for if
-  import in interface key let load match mut native none on prop provide
+  import in interface key let load match mut none on prop provide
   pub reload return screen self spawn state store struct style task test
   throw throws true try type use var while worker`
-	n := 0
+	n := 1 // platform, contextual: below
 	for _, w := range strings.Fields(rfc) {
 		n++
 		if !Lookup(w).IsKeyword() {

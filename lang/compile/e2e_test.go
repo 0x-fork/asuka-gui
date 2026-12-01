@@ -58,7 +58,7 @@ func runBothOn(t *testing.T, m *bc.Module, f *cbuild.Foreign, s suiteRunners) (s
 	t.Helper()
 	runner := testRunner(t, s)
 	if f == nil && m.C != nil {
-		// The C of the std packages it imports (std/sqlite's SQLite).
+		// The C of the std packages it imports (platform/sqlite's SQLite).
 		var err error
 		if f, err = Foreign(m, nil, nil); err != nil {
 			t.Fatal(err)

@@ -10,16 +10,17 @@ import std/compress
 import std/crypto
 import std/csv
 import std/encoding
-import std/fs
+import platform/fs
 import std/html
 import std/json
-import std/os
+import platform/os
 import std/regex
 import std/semver
 import std/template
 import std/time
 import std/toml
 import std/url
+import platform/clock
 
 let syllables = ["ka", "to", "ri", "su", "me", "no", "ha", "yu", "chi", "ra"]
 
@@ -114,7 +115,7 @@ fn numbers(n: int) -> string {
   for i in 0..<n {
     ints.push("{(i * 7919) % 1000003 - 500000}")
   }
-  let t0 = time.monotonic()
+  let t0 = clock.monotonic()
   var total = 0
   for s in ints {
     total += s.toInt() ?? 0
@@ -306,7 +307,7 @@ fn files(dir: string, text: string) throws -> string {
 async fn fileLines(dir: string, text: string) throws -> string {
   let path = "{dir}/stdbench-lines.txt"
   try fs.writeText(path, text)
-  let t0 = time.monotonic()
+  let t0 = clock.monotonic()
   var total = 0
   for await l in fs.lines(path) {
     total += l.byteCount()
@@ -404,7 +405,7 @@ async fn argon(n: int) throws -> string {
 async fn bcrypts(n: int) throws -> string {
   var ok = 0
   for _ in 0..<n {
-    let h = try await crypto.hashPasswordBcrypt("password", cost: 10)
+    let h = try await crypto.hashPasswordBcrypt("password", salt: "sixteen salt b.!".bytes(), cost: 10)
     ok += h.byteCount()
   }
   return "{ok}"
@@ -578,7 +579,7 @@ async fn main() throws {
   let scores: [Score] = if name == "sortby" { ints(1000000).map(x => Score(id: x, score: x % 100000)) } else { [] }
   let csvIn = if name == "csv" { csvText(500000) } else { "" }
   let tomlIn = if name == "toml" { tomlText(50000) } else { "" }
-  let t0 = time.monotonic()
+  let t0 = clock.monotonic()
   // STDBENCH_REPS: the work that many times (the runner's -instr).
   let reps = (os.env("STDBENCH_REPS") ?? "1").toInt() ?? 1
   var out = ""
@@ -635,6 +636,6 @@ async fn main() throws {
     }
   }
 
-  let ns = (time.monotonic() - t0).nanoseconds()
+  let ns = (clock.monotonic() - t0).nanoseconds()
   os.writeTo(.stderr, "{out}\t{ns}\n")
 }

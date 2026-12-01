@@ -558,9 +558,10 @@ pub component View(series: [Series]) {
   /// the calendar's steps the span suits (seconds, minutes, hours, days,
   /// weeks, months or years) and labeled in the user's language.
   prop dates: [time.Time] = []
-  /// The clock a time axis's days and hours are on: the device's zone
-  /// unless another is given.
-  prop zone: time.Zone = .local
+  /// The clock a time axis's days and hours are on: the first date's
+  /// zone unless another is given (platform/clock's times are on the
+  /// device's).
+  prop zone: time.Zone? = none
   /// What screen readers say the chart is ("Steps this week"); they
   /// read each series' values after it.
   prop label: string = ""
@@ -579,7 +580,7 @@ pub component View(series: [Series]) {
 
   let scale = valueScale(series, low, high)
   let timed = !dates.isEmpty()
-  let axis = if timed { timeAxis(dates, zone, series.any(s => s.kind == .bar), tickCount(width), i18n.region().firstWeekday) } else { none }
+  let axis = if timed { timeAxis(dates, zone ?? (dates.first()?.zone ?? .utc), series.any(s => s.kind == .bar), tickCount(width), max(environment().firstWeekday, 1)) } else { none }
   let count = if let x = axis { x.across.xs.count() } else { countOf(series, labels) }
   let across = if let x = axis { x.across } else { categories(count) }
   let spokenLabels = if let x = axis { if labels.isEmpty() { x.spoken } else { labels } } else { labels }

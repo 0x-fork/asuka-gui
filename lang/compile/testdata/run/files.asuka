@@ -1,9 +1,9 @@
-// std/fs's open files: written through a buffer, read a line or a part
+// platform/fs's open files: written through a buffer, read a line or a part
 // at a time, sought, closed; lines(path); glob and matches; chmod and
 // symbolic links.
 
-import std/fs
-import std/random
+import platform/fs
+import platform/random
 
 test "files" {
   let dir = fs.join([fs.tempDir(), "asuka-files-test-{random.int(0, 1000000000)}"])
@@ -66,7 +66,7 @@ test "files" {
   do {
     let _ = try await fs.open(dir)
   } catch e: fs.FsError {
-    print(match e { .isDirectory(_) => "a directory"; _ => e.message })
+    print(match e { .isDirectory(_) => "a directory", _ => e.message })
   }
   // glob and matches
   for name in ["src/a.ts", "src/ui/b.tsx", "src/ui/.hidden.ts", "src/c.md", "top.ts"] {

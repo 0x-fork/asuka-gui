@@ -46,7 +46,7 @@ func TestStdSwift(t *testing.T) {
 				t.Fatal(err)
 			}
 			if stale, err := nativegen.Stale(p); err != nil || len(stale) > 0 {
-				t.Fatalf("stale generated files (asuka native generate %s): %v %v", pkg, stale, err)
+				t.Fatalf("stale generated files (asuka platform generate %s): %v %v", pkg, stale, err)
 			}
 			srcs, _ := filepath.Glob(filepath.Join(pkg, nativegen.SwiftDir, "*.swift"))
 			mod := strings.ToUpper(name[:1]) + name[1:] + "Native"
@@ -55,7 +55,7 @@ func TestStdSwift(t *testing.T) {
 			if m := regexp.MustCompile(`\.macOS\("([0-9.]+)"\)`).FindStringSubmatch(string(manifest)); m != nil {
 				swiftc(t, append([]string{"-target", arch + "-apple-macos" + m[1], "-module-name", mod, "-I", mac, "-I", filepath.Join("Sources", "CAsuka", "include"), "-wmo", "-c", "-o", filepath.Join(dir, name+".o")}, srcs...)...)
 			}
-			// iOS where the package says it builds there (std/watch is
+			// iOS where the package says it builds there (platform/watch is
 			// the Mac's alone).
 			if simSDK != "" && strings.Contains(string(manifest), ".iOS(") {
 				swiftc(t, append([]string{"-sdk", simSDK, "-target", arch + "-apple-ios16.0-simulator", "-module-name", mod, "-I", ios, "-I", filepath.Join("..", "ios", "Sources", "CAsuka", "include"), "-typecheck"}, srcs...)...)

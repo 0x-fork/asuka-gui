@@ -313,7 +313,7 @@ func (tc *Toolchain) LibWith(core string, kind LibKind, o LibOptions, out string
 		}
 		objs = append(objs, units...)
 	}
-	// The std packages' C the app imports (std/sqlite's): their libraries,
+	// The std packages' C the app imports (platform/sqlite's): their libraries,
 	// which link.c names.
 	var libs []archiveRef
 	for _, u := range ffi.libs() {
@@ -412,7 +412,7 @@ func exportFlags() []string {
 		"asuka_run", "asuka_dev_reload", "asuka_dev_restart", "asuka_dev_frame", "asuka_free_string", "asuka_web_start", "asuka_io", "asuka_set_app_dir", "asuka_set_dir", "asuka_set_start",
 		// spawn on the page's workers (core/src/abi/web.c)
 		"asuka_web_workers", "asuka_spawn_done", "asuka_worker_start", "asuka_worker_call", "asuka_worker_answered",
-		// std/sqlite's answers from the page's SQLite worker (core/src/sqlite/sqlite.c)
+		// platform/sqlite's answers from the page's SQLite worker (core/src/sqlite/sqlite.c)
 		"asuka_sqlite_done",
 		// platform/crash's record (core/src/std/crash.c)
 		"asuka_crash_start", "asuka_crash_notify", "asuka_crash_where", "asuka_crash_read",
@@ -439,7 +439,7 @@ type ExeOptions struct {
 	// Link are what the link takes besides the C library.
 	Link []string
 	// Foreign is the C the app's externs call, and the std packages' it
-	// imports (std/sqlite's SQLite).
+	// imports (platform/sqlite's SQLite).
 	Foreign *Foreign
 	Debug   bool
 	// Builtins are the ones App calls (its module's): only the std

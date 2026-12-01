@@ -1,4 +1,4 @@
-// nettls.c: TLS on std/net's sockets, on the net thread (net.c's
+// nettls.c: TLS on platform/net's sockets, on the net thread (net.c's
 // netint.h): a connection's session (tls.h's layer) between its socket
 // and its buffers. net.c calls it through ak_net_tls, which tls.c sets
 // as a configuration is first made: an app without TLS links none of

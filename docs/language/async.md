@@ -48,7 +48,7 @@ async fn loadThread(id: string) throws -> Thread {
   ```
 - `spawn { … }` runs a block on another thread, for work that would hold
   the main thread up (parsing, image processing). It may use values only,
-  not state, a file's vars, stores, views, native objects or C pointers,
+  not state, a file's vars, stores, views, platform objects or C pointers,
   nor a file's `let` that holds one (a database): the compiler says so
   if it does. On
   the web it runs on one of the page's Web Workers, which make the
@@ -122,7 +122,7 @@ store Notes {
   `throws` fn throws, comes back as a value. Inside the worker they're
   ordinary functions that don't await; its other fns are its own.
 - What crosses is what `spawn` takes: values, never state, stores,
-  views, closures or native objects; a worker's fns don't read the main
+  views, closures or platform objects; a worker's fns don't read the main
   thread's state either. It may make and keep a C handle of its own (an
   [extern type](../c.md#types-c-owns), a database it opens): it never
   leaves the worker, and it's released there.

@@ -175,12 +175,12 @@ component Badge {
 #### パッケージ
 
 ```asuka
-import std/time
+import platform/clock
 
-let today = time.now().format("EEE d MMM")
+let today = clock.now().format("EEE d MMM")
 ```
 
-`pub` を付けた宣言はほかのパッケージから見えます。標準ライブラリ（`std/…`）とプラットフォーム SDK（`platform/…`）は CLI に同梱されているので、import するだけで使えます。`tray_linux.asuka` という名前のファイルは Linux でだけパッケージに含まれ、`@platform == .linux` は定数なので、あるプラットフォーム向けのコードはほかのプラットフォームのビルドに入りません。`@debug` は `asuka dev` では true で、開発専用のコードはリリースビルドに入りません。[ファイル、パッケージ、インポート](https://asuka.egoist.dev/ja/docs/language/packages)、[標準ライブラリとプラットフォーム SDK](https://asuka.egoist.dev/ja/docs/stdlib)、[特定のプラットフォーム向けのコード](https://asuka.egoist.dev/ja/docs/language/control-flow#特定のプラットフォーム向けのコード)、[開発ビルド向けのコード](https://asuka.egoist.dev/ja/docs/language/control-flow#開発ビルド向けのコード)を参照してください。
+`pub` を付けた宣言はほかのパッケージから見えます。標準ライブラリ（`std/…`）とプラットフォーム SDK（`platform/…`）は CLI に同梱されているので、import するだけで使えます。`tray_linux.asuka` という名前のファイルは Linux でだけパッケージに含まれ、`@target == .linux` は定数なので、あるターゲット向けのコードはほかのターゲットのビルドに入りません。`@debug` は `asuka dev` では true で、開発専用のコードはリリースビルドに入りません。[ファイル、パッケージ、インポート](https://asuka.egoist.dev/ja/docs/language/packages)、[標準ライブラリとプラットフォーム SDK](https://asuka.egoist.dev/ja/docs/stdlib)、[特定のターゲット向けのコード](https://asuka.egoist.dev/ja/docs/language/control-flow#特定のターゲット向けのコード)、[開発ビルド向けのコード](https://asuka.egoist.dev/ja/docs/language/control-flow#開発ビルド向けのコード)を参照してください。
 
 #### テスト
 
@@ -201,7 +201,7 @@ test "adding counts" {
 
 #### 次に読むもの
 
-- [言語リファレンス](https://asuka.egoist.dev/ja/docs/language)：型とそのメソッドから、スタイル、ナビゲーション、ネイティブコードまで、それぞれの全体。
+- [言語リファレンス](https://asuka.egoist.dev/ja/docs/language)：型とそのメソッドから、スタイル、ナビゲーション、プラットフォームのコードまで、それぞれの全体。
 - [コンポーネント](https://asuka.egoist.dev/ja/docs/components)：アプリを形作る要素。
 - [基本概念](https://asuka.egoist.dev/ja/docs/concepts)：何が更新されるか、オーナー、メインスレッド。
 
@@ -210,16 +210,16 @@ test "adding counts" {
 ソースファイルの拡張子は `.asuka` です。ソースファイルを入れたディレクトリが一つの**パッケージ**になります。同じパッケージのファイルどうしは、何もインポートしなくても互いの宣言が見えます。ほかのパッケージから見えるのは、`pub` を付けた宣言だけです。`private` を付けた宣言はそのファイルだけのものです（[非公開の宣言](https://asuka.egoist.dev/ja/docs/language/declarations#非公開の宣言)）。
 
 ```asuka
-import std/http                 // 標準ライブラリ
-import platform/camera          // プラットフォーム SDK
-import @acme/charts               // 依存パッケージ（asuka add @acme/charts）
+import std/json                   // 標準ライブラリ
+import platform/camera            // プラットフォーム SDK
+import charts                     // 依存パッケージ（asuka add https://github.com/acme/charts）
 import ./components               // このパッケージと同じ階層にあるパッケージ
 import ./model.{Message, Folder}  // パッケージ名を付けずに使う名前
 import ./theme as t               // 短い別名
 import ../model                   // 1 つ上のディレクトリにあるパッケージ
 ```
 
-パッケージの名前は、パッケージ名を通して使います（`http.get(url)`、`components.Card("Hi")`）。パッケージ名はパスの最後の部分です。最後の部分が名前として使えないパッケージ（`@acme/line-charts`）は、`as` で名前を付けてインポートします。プレリュード（組み込みの型、要素、関数）はインポートする必要がありません。`std/...` と `platform/...` のパッケージは CLI に付属していて、一覧は[標準ライブラリとプラットフォーム SDK](https://asuka.egoist.dev/ja/docs/stdlib)にあります。ほかのパッケージには `std/` や `platform/` で始まる名前を付けられません。
+パッケージの名前は、パッケージ名を通して使います（`json.encode(v)`、`components.Card("Hi")`）。パッケージ名はパスの最後の部分で、依存パッケージなら `asuka.toml` に書いた名前です。`as` を使えば別の名前を付けられます。プレリュード（組み込みの型、要素、関数）はインポートする必要がありません。`std/...` と `platform/...` のパッケージは CLI に付属していて、一覧は[標準ライブラリとプラットフォーム SDK](https://asuka.egoist.dev/ja/docs/stdlib)にあります。ほかのパッケージには `std/` や `platform/` で始まる名前を付けられません。
 
 文と宣言は行末で終わります。一行に複数書くときは `;` で区切ります。演算子、カンマ、開き括弧で終わる行は、次の行に続きます。次の行が `.name` や `?.name` で始まるとき、または式の先頭になれない二項演算子（`-` 以外のすべて。`-` は `-x` のように式の先頭になれます）で始まるときも、その行は次の行に続きます。そのため、メソッドチェーンは 1 ステップずつ行を分けて書けます。
 
@@ -247,9 +247,9 @@ let tint: Color = if urgent {
 
 名前は文字か `_` で始まり、そのあとに文字、数字、`_` が続きます。文字はどの言語の文字でもよく、結合文字も含みます（`total`、`नमस्ते`、`ราคา`、`名前`）。これは Unicode の識別子（UAX #31 の XID_Start と XID_Continue）で、Swift、Rust、Python と同じです。見た目が同じ名前は同じ名前です。名前は Unicode の NFC 形式で比較されるので、`é` を 1 文字で入力しても、`e` とアクセント記号で入力しても、同じ名前になります。
 
-#### 特定のプラットフォーム向けのファイル
+#### 特定のターゲット向けのファイル
 
-ファイル名がプラットフォームのサフィックスで終わるファイルは、そのプラットフォーム向けにアプリをビルドするときだけパッケージに含まれます。サフィックスは `_ios`、`_android`、`_macos`、`_windows`、`_linux`、`_web` のほか、複数のプラットフォームをまとめた `_desktop`（macOS、Windows、Linux）と `_mobile`（iOS、Android）があります。プラットフォームごとのファイルはそれぞれ同じ名前を宣言でき、パッケージのほかのファイルはそれをふつうの宣言と同じように使います。
+ファイル名がターゲットのサフィックスで終わるファイルは、そのターゲット向けにアプリをビルドするときだけパッケージに含まれます。サフィックスは `_ios`、`_android`、`_macos`、`_windows`、`_linux`、`_web` のほか、複数のターゲットをまとめた `_desktop`（macOS、Windows、Linux）と `_mobile`（iOS、Android）があります。ターゲットごとのファイルはそれぞれ同じ名前を宣言でき、パッケージのほかのファイルはそれをふつうの宣言と同じように使います。
 
 ```asuka
 // feedback_mobile.asuka：iOS と Android
@@ -266,16 +266,16 @@ pub fn confirm() { accessibility.announce("Done") }
 pub fn confirm() {}
 ```
 
-1 つの名前は、どのプラットフォームでも 1 回だけ宣言します。すべてのプラットフォームに含まれるファイルで宣言するか、その名前を持つプラットフォームごとのファイルでそれぞれ宣言するかのどちらかです。すべてのプラットフォームに含まれるファイルとあるプラットフォームのファイルの両方で宣言した名前や、あるプラットフォームで同時に含まれる 2 つのファイル（`feedback_desktop.asuka` と `feedback_linux.asuka`）の両方で宣言した名前は、どのプラットフォーム向けにビルドしてもエラーになります。サフィックスだけの名前のファイル（`linux.asuka`）は、ふつうのファイルです。
+1 つの名前は、どのターゲットでも 1 回だけ宣言します。すべてのターゲットに含まれるファイルで宣言するか、その名前を持つターゲットごとのファイルでそれぞれ宣言するかのどちらかです。すべてのターゲットに含まれるファイルとあるターゲットのファイルの両方で宣言した名前や、あるターゲットで同時に含まれる 2 つのファイル（`feedback_desktop.asuka` と `feedback_linux.asuka`）の両方で宣言した名前は、どのターゲット向けにビルドしてもエラーになります。サフィックスだけの名前のファイル（`linux.asuka`）は、ふつうのファイルです。
 
-どのパッケージもファイル名で同じように扱われます。アプリのパッケージも、依存パッケージも、標準ライブラリも同じです。ビルドされるのは常にどれか 1 つのプラットフォーム向けです。`asuka dev` と `asuka build` はアプリを動かすプラットフォーム向けに、`asuka test` は `--platform` でほかを指定しない限り iOS 向けに、プログラムは実行するコンピューター向け（または `--target` の指定先向け）にビルドします。`asuka check` はプラットフォームごとにファイルをチェックし、エラーがすべてのプラットフォームのものでないときは、どのプラットフォームのエラーかを示します。たとえば一部のプラットフォームのファイルでしか宣言していない名前は、ほかのプラットフォームで使っている箇所がエラーになります。エディターは、あるプラットフォームのファイルをそのプラットフォームのファイルと合わせて読み、それ以外のファイルは iOS のファイルと合わせて読みます。エラーはすべてのプラットフォームのものを表示します。1 つのファイルの中でプラットフォームごとにコードを分けるには、[`@platform`](https://asuka.egoist.dev/ja/docs/language/control-flow#特定のプラットフォーム向けのコード) を使います。
+どのパッケージもファイル名で同じように扱われます。アプリのパッケージも、依存パッケージも、標準ライブラリも同じです。ビルドされるのは常にどれか 1 つのターゲット向けです。`asuka dev` と `asuka build` はアプリを動かすターゲット向けに、`asuka test` は `--target` でほかを指定しない限り iOS 向けに、プログラムは実行するコンピューター向け（または `--target` の指定先向け）にビルドします。`asuka check` はターゲットごとにファイルをチェックし、エラーがすべてのターゲットのものでないときは、どのターゲットのエラーかを示します。たとえば一部のターゲットのファイルでしか宣言していない名前は、ほかのターゲットで使っている箇所がエラーになります。エディターは、あるターゲットのファイルをそのターゲットのファイルと合わせて読み、それ以外のファイルは iOS のファイルと合わせて読みます。エラーはすべてのターゲットのものを表示します。1 つのファイルの中でターゲットごとにコードを分けるには、[`@target`](https://asuka.egoist.dev/ja/docs/language/control-flow#特定のターゲット向けのコード) を使います。
 
 #### アプリ、プログラム、ライブラリ
 
 パッケージはエントリーポイントになるか、ライブラリになるかのどちらかです。`app { }` ブロックを持つパッケージはアプリで、このブロックが表示する内容になります（[ナビゲーション](https://asuka.egoist.dev/ja/docs/language/navigation#ナビゲーション)を参照）。ファイルで `fn main()` を宣言しているパッケージは**プログラム**、つまりコマンドラインツールです。`main` は引数を受け取らず（引数は `os.args()` で読みます）、値も返さず（`os.exit(code)` で終了コードを指定して終了します）、`async` にすることもエラーを投げることもできます。`main` が終わるとプログラムも終わります。どちらも持たないパッケージはライブラリで、ほかのパッケージからインポートされます。1 つのパッケージがアプリとプログラムの両方になることはできず、プログラムはコンポーネントを宣言できません。ビューを表示しないからです。エントリーポイントを持つのは、アプリやプログラムを構成するパッケージだけです。インポートしたパッケージにある `main` は、ほかの関数と変わりません。詳しくは[プログラム](https://asuka.egoist.dev/ja/docs/programs)を参照してください。
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   print("Hello, {os.args().first() ?? "world"}!")
@@ -316,7 +316,7 @@ let title = "{"Total":*^11}"         // ***Total***
 let table = row("asuka", 12500, 0.4) // asuka     12,500   40.0%
 ```
 
-幅は文字（コードポイント）の数で数え、ターミナルでの表示幅ではありません。ターミナルの桁数で数えるには（漢字・かな・ハングルや絵文字は 2 桁）、`std/term` の `textWidth`、`padEnd`、`fit` を使います（[プログラム](https://asuka.egoist.dev/ja/docs/programs#揃った表)を参照）。
+幅は文字（コードポイント）の数で数え、ターミナルでの表示幅ではありません。ターミナルの桁数で数えるには（漢字・かな・ハングルや絵文字は 2 桁）、`std/text` の `width`、`padEnd`、`fit` を使います（[プログラム](https://asuka.egoist.dev/ja/docs/programs#揃った表)を参照）。
 
 `print(a, b, c)` は、値を補間と同じ見た目で、スペースで区切って標準出力（アプリのログ）に 1 行書きます。`eprint` は標準エラーに書きます。Swift の `print` と同じく、値のあとに `separator:`（値のあいだに書くもの）と `terminator:`（最後に書くもの。指定しなければ改行）を渡せます：`print(x, y, separator: ", ")`、`print("Saving…", terminator: "")`。
 
@@ -631,6 +631,20 @@ fn fib(n: int) -> int {
 ```
 
 ファイルの値は、ほかのどのコードよりも先に作られます。パッケージの値はそれをインポートするパッケージの値より先に、それぞれの値は初期化式が読む値のあとに作られます（直接にせよ間接にせよ自分自身を読むのはエラーです）。var はローカル変数と同じくその場で変更され、`cache[n] = v` は何もコピーしません。状態と同じくメインスレッドのものなので、`spawn` のブロックと [ワーカー](https://asuka.egoist.dev/ja/docs/language/async#ワーカー) では使えず、それを使う関数も呼べません（コンパイラーがどれかを示します）。先に読み出して、その値を渡します。`asuka dev` がアプリを再読み込みすると、ファイルの var は let と同じく初期化式から作り直されます。状態は値を保ちます。
+
+アプリの実行中に変わるもの（状態、ファイルの var、ファイル、時計、ネットワーク、端末の設定）を何も読まずに計算されるファイルの `let` は、**ビルド時に作られます**。`asuka check`、`build`、`dev`、`test`、`run` とエディターがそれを計算し、プログラムはリテラルと同じく、作られた値を持って起動します。コンパイル済みの正規表現、リストから作った表、解析済みの日付は起動時の負担になりません。失敗する値はビルドを失敗させ、書かれた場所で知らせます（[constant-throws](https://asuka.egoist.dev/ja/docs/errors/constant-throws)）。
+
+```asuka
+import std/regex
+
+let word = regex.must("[a-z]+")                         // ビルドが一度だけコンパイルする
+let squares = (1..10).map(n => n * n)
+let byLength = ["one", "three", "five"].grouped(by: s => s.count())
+
+fn isWord(s: string) -> bool = word.matches(s)
+```
+
+値がビルド時に作られるのは、それを作ってもアプリから見える何も変わらず、起動時に違いうるものを何も読まないときだけです。それ以外は今までどおりプログラムの起動時に作られ、何も書く必要はありません。データでない値（クロージャー、データベース、プラットフォームのオブジェクト）も起動時に作られます。
 
 #### 構造体
 
@@ -1161,23 +1175,23 @@ fn tally(words: [string]) -> ([string: int], [int: [string]]) {
 }
 ```
 
-#### 特定のプラットフォーム向けのコード
+#### 特定のターゲット向けのコード
 
-`@platform` は、アプリのビルド先のプラットフォームを表す `Platform` 型の値です（`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web`）。これはコンパイル時に決まる定数で、追跡されません。ファイルのトップレベルやコンポーネントの本体も含め、値を書ける場所ならどこでも使えます。`@platform` で決まる分岐のうち、あるプラットフォームが通らない側は、そのプラットフォームのビルドに含まれません。コードも、文字列も、ビューも含まれません。
+`@target` は、アプリのビルド先（ターゲット）を表す `Target` 型の値です（`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web`）。これはコンパイル時に決まる定数で、追跡されません。ファイルのトップレベルやコンポーネントの本体も含め、値を書ける場所ならどこでも使えます。`@target` で決まる分岐のうち、あるターゲットが通らない側は、そのターゲット向けのビルドに含まれません。コードも、文字列も、ビューも含まれません。
 
 ```asuka
 import platform/device
 
-let saveKey = if @platform == .macOS { "⌘S" } else { "Ctrl+S" }
+let saveKey = if @target == .macOS { "⌘S" } else { "Ctrl+S" }
 
 component Toolbar {
   prop link: string
 
   Row {
-    if @platform == .iOS || @platform == .android {
+    if @target == .iOS || @target == .android {
       Button("Share") { on press { device.share(link) } }
     }
-    match @platform {
+    match @target {
       .macOS | .windows | .linux => Text("Save with {saveKey}")
       _ => Text("Saved as you go")
     }
@@ -1185,13 +1199,13 @@ component Toolbar {
 }
 ```
 
-これは `if` とその `else if`、`match @platform`（`@platform` が `.unknown` になることはないので、`.unknown` を扱う必要はありません）、`@platform` の比較に対する `&&`、`||`、`!`、そしてビューの中の `if` に当てはまります。ビューの中の `if` では、もう一方の分岐のビューは作られることすらありません。ただし、どのプラットフォーム向けにビルドしても、すべての分岐がチェックされます。プラットフォームの API はどのプラットフォームでも同じ宣言なので、Linux 向けの分岐にある誤りは、iOS 向けにビルドするときもエラーになります。あるプラットフォーム専用の宣言は、専用のファイルに分けたほうがわかりやすいことがよくあります。[特定のプラットフォーム向けのファイル](https://asuka.egoist.dev/ja/docs/language/packages#特定のプラットフォーム向けのファイル)を参照してください。
+これは `if` とその `else if`、`match @target`（`@target` が `.unknown` になることはないので、`.unknown` を扱う必要はありません）、`@target` の比較に対する `&&`、`||`、`!`、そしてビューの中の `if` に当てはまります。ビューの中の `if` では、もう一方の分岐のビューは作られることすらありません。ただし、どのターゲット向けにビルドしても、すべての分岐がチェックされます。パッケージの API はどのターゲットでも同じ宣言なので、Linux 向けの分岐にある誤りは、iOS 向けにビルドするときもエラーになります。あるターゲット専用の宣言は、専用のファイルに分けたほうがわかりやすいことがよくあります。[特定のターゲット向けのファイル](https://asuka.egoist.dev/ja/docs/language/packages#特定のターゲット向けのファイル)を参照してください。
 
-`environment().platform` は、ビューが動いているプラットフォームをシステムが伝えるものです（テストでは `mount(…, platform:)` が伝えます）。ビューのために追跡されます。プラットフォームごとにどのコードをビルドするかは `@platform` で決めます。Apple TV のアプリは iOS のアプリからビルドされるので、そこでの `@platform` は `.iOS` です。テレビかどうかは `environment().tv` で判断します（[テレビ](https://asuka.egoist.dev/ja/docs/tv)）。Apple Watch のアプリも同じで、ウォッチかどうかは `environment().watch` で判断します（[Apple Watch](https://asuka.egoist.dev/ja/docs/watch)）。
+`environment().target` は、ビューが動いているターゲットをシステムが伝えるものです（テストでは `mount(…, target:)` が伝えます）。ビューのために追跡されます。ターゲットごとにどのコードをビルドするかは `@target` で決めます。Apple TV のアプリは iOS のアプリからビルドされるので、そこでの `@target` は `.iOS` です。テレビかどうかは `environment().tv` で判断します（[テレビ](https://asuka.egoist.dev/ja/docs/tv)）。Apple Watch のアプリも同じで、ウォッチかどうかは `environment().watch` で判断します（[Apple Watch](https://asuka.egoist.dev/ja/docs/watch)）。
 
 #### 開発ビルド向けのコード
 
-`@debug` は、アプリが開発ビルドかどうかを表す `bool` です。`asuka dev`、`asuka run`、`asuka test` では true、`asuka build` と `asuka publish` が作るものでは false になります。これも定数で、`@platform` と同じように畳み込まれます。リリースビルドが通らない側、たとえばデバッグメニュー、ステージングサーバーのアドレス、開発中だけ必要なログは、リリースビルドに含まれません。
+`@debug` は、アプリが開発ビルドかどうかを表す `bool` です。`asuka dev`、`asuka run`、`asuka test` では true、`asuka build` と `asuka publish` が作るものでは false になります。これも定数で、`@target` と同じように畳み込まれます。リリースビルドが通らない側、たとえばデバッグメニュー、ステージングサーバーのアドレス、開発中だけ必要なログは、リリースビルドに含まれません。
 
 ```asuka
 let server = if @debug { "https://staging.example.com" } else { "https://example.com" }
@@ -1201,14 +1215,14 @@ component About {
 
   Column {
     Text("Version {version}")
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Development build, talking to {server}")
     }
   }
 }
 ```
 
-`!@debug` も畳み込まれ、`@platform` の比較と `&&`、`||` で組み合わせた場合も同じです。通る側の分岐が return するなら、その後ろのコードも含まれません。`if !@debug { return cached }` と書けば、ブロックの残りはリリースビルドに入りません。`@platform` の分岐でも同じです。どのビルドでも両方の分岐がチェックされるので、開発ビルドの側で作業しているあいだに、リリースビルドの側が知らないうちに壊れることはありません。
+`!@debug` も畳み込まれ、`@target` の比較と `&&`、`||` で組み合わせた場合も同じです。通る側の分岐が return するなら、その後ろのコードも含まれません。`if !@debug { return cached }` と書けば、ブロックの残りはリリースビルドに入りません。`@target` の分岐でも同じです。どのビルドでも両方の分岐がチェックされるので、開発ビルドの側で作業しているあいだに、リリースビルドの側が知らないうちに壊れることはありません。
 
 テストは `asuka dev` と同じく開発ビルドです。`asuka test --release` を付けると、出荷するアプリと同じく `@debug` を false にしてテストを実行します。プログラムなら `asuka run --release` も同様です。ベンチマーク（`asuka test --bench`）はリリースビルドが実行するものを計測するので、`@debug` は false です。
 
@@ -1311,11 +1325,11 @@ component Card(title: string) {
 Card("Plan") { padding: 8; width: 240 }   // padding は 8、radius は 12
 ```
 
-本体が `@platform`（または `@debug`）による `else` 付きの `if` で、どの分岐も要素ひとつのコンポーネントも同じです。ビルドごとにどれかひとつの分岐だけがコンパイルされ、呼び出し側のスタイルはそれに付きます。
+本体が `@target`（または `@debug`）による `else` 付きの `if` で、どの分岐も要素ひとつのコンポーネントも同じです。ビルドごとにどれかひとつの分岐だけがコンパイルされ、呼び出し側のスタイルはそれに付きます。
 
 ```asuka
 component Player(source: string) {
-  if @platform == .windows || @platform == .linux {
+  if @target == .windows || @target == .linux {
     CanvasPlayer(source)
   } else {
     NativePlayer(source)
@@ -1663,7 +1677,7 @@ async fn loadThread(id: string) throws -> Thread {
     return pages.map(p => p.text())
   }
   ```
-- `spawn { … }` はブロックを別のスレッドで実行します。メインスレッドを止めてしまうような処理（パース、画像処理）に使います。中で使えるのは値だけで、状態、ファイルの var、ストア、ビュー、ネイティブのオブジェクト、C のポインター、そしてそれらを持つファイルの `let`（データベースなど）は使えません。使っていればコンパイラーが教えてくれます。Web では、ページの Web Worker の一つで実行されます。Worker はファイルの値だけを自分で作り、それ以外は作りません。呼び出しの間で何かを持ち続ける処理（インデックス、自分で開くデータベースなど）には [ワーカー](#ワーカー) を使います。
+- `spawn { … }` はブロックを別のスレッドで実行します。メインスレッドを止めてしまうような処理（パース、画像処理）に使います。中で使えるのは値だけで、状態、ファイルの var、ストア、ビュー、プラットフォームのオブジェクト、C のポインター、そしてそれらを持つファイルの `let`（データベースなど）は使えません。使っていればコンパイラーが教えてくれます。Web では、ページの Web Worker の一つで実行されます。Worker はファイルの値だけを自分で作り、それ以外は作りません。呼び出しの間で何かを持ち続ける処理（インデックス、自分で開くデータベースなど）には [ワーカー](#ワーカー) を使います。
 - `for await message in socket.messages { … }` はストリーム、つまり `Stream<T>` を読みます。時間とともに届く値です。`Stream(send => { … })` で作ります。ストリームが最初に読まれたときにブロックがタスクとして動き出し、`send(x)` のたびに値が一つ届きます。ブロックが戻るとストリームは終わり、ブロックが投げたエラーでストリームも失敗します。ループを抜けると（`break`、エラー、オーナーがなくなる）ブロックはキャンセルされます。ストリームの読み手は一つだけです。
 
   ```asuka
@@ -1707,7 +1721,7 @@ store Notes {
 
 - ワーカーの `var`、`let`、パラメーター（`worker Index(language: string)`）はワーカー自身のものです。読み書きするのはワーカーの fn だけで、ワーカーのスレッドで行われます。`state`（ビューが読むことはありません）、props、イベント、ビューは持ちません。
 - 外から呼ぶと、ワーカーの `pub fn` は非同期です（`await index.find(q)`）。引数は値として渡り、呼び出しは呼ばれた順に一つずつ実行され、結果、または `throws` の関数が投げたエラーも値として戻ってきます。ワーカーの中では普通の関数で、`await` はしません。それ以外の fn はワーカー専用です。
-- 渡せるものは `spawn` と同じで、値だけです。状態、ストア、ビュー、クロージャ、ネイティブのオブジェクトは渡せません。ワーカーの fn はメインスレッドの状態も読みません。C のハンドルは自分で作って持てます（[extern type](https://asuka.egoist.dev/ja/docs/c#c-が所有する型)、開いたデータベースなど）。それがワーカーの外に出ることはなく、解放もワーカーの中で行われます。
+- 渡せるものは `spawn` と同じで、値だけです。状態、ストア、ビュー、クロージャ、プラットフォームのオブジェクトは渡せません。ワーカーの fn はメインスレッドの状態も読みません。C のハンドルは自分で作って持てます（[extern type](https://asuka.egoist.dev/ja/docs/c#c-が所有する型)、開いたデータベースなど）。それがワーカーの外に出ることはなく、解放もワーカーの中で行われます。
 - ワーカーは、それを作ったコンポーネントやストアに属します。それがなくなるとワーカーは止まります。実行中の呼び出しは最後まで動き、待っている呼び出しはキャンセルされます。呼び出し元のタスクには、エラーではなく自分自身のキャンセルとして見えます。オーナーのいないワーカーは、どこからも参照されなくなり、渡された呼び出しをすべて実行し終えると止まります。
 - Web では、ワーカーはそれぞれ専用の Web Worker になります。
 
@@ -1981,6 +1995,62 @@ Boundary {
 }
 ```
 
+#### 関数が投げるエラー
+
+コンパイラーは、各関数が投げうるエラーを割り出します。自分で投げるもの、`try` で呼ぶ関数が投げるもの、そこから catch が受け取るものを除いたものです。一連の `catch` がそれらを全部受け取るなら、すべてを受け取ったことになります。外側の関数に `throws` は要らず、そうした catch 式は `catch e` のあるものと同じく、`try` を使えない場所にも書けます。
+
+```asuka
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 503)
+}
+
+fn status(online: bool) -> string {   // throws は要らない：send が投げるエラーはすべて受け取る
+  do {
+    return "sent {try send(online: online)}"
+  } catch MailError.offline {
+    return "offline"
+  } catch MailError.server(code) {
+    return "the server said {code}"
+  }
+}
+
+fn describe(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {                    // _ は要らない：各アームが send の投げるものを受け取る
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+```
+
+一つでも取りこぼす catch は今までどおりです。関数は throws でなければならず、コンパイラーはすり抜けるものを示します（`ParseError gets past them`）。`Error("…")` で作ったエラー、クロージャーやインターフェースのメソッドが投げるエラー、プラットフォームパッケージ自身のコードが投げるエラーは、どんなエラーでもありえます。すべてを受け取る catch だけがそれを受け取ります。障害（オーバーフロー、範囲外の添字）もどの集合にも入りません。すべてを受け取らない catch の連なりを通り抜け、`_` のない `match` もそれを投げ直して、いちばん近い、すべてを受け取る catch か `Boundary` まで届けます。
+
+`throws(MailError, ParseError)` は集合を明示します。呼び出し側が当てにできるべき関数（パッケージの `pub` な関数）向けです。本体はそれらしか投げられず（ほかに見つけたものはコンパイラーが示します：[undeclared-error](https://asuka.egoist.dev/ja/docs/errors/undeclared-error)）、本体が今後何を投げるようになっても、呼び出し側に見えるのはそれらです。括弧を書かなければ、集合は本体が投げるものになります。どちらの場合も、`asuka doc` とエディターのホバーがそれを示します：`fn readDir(path: string) throws(FsError) -> [Entry]`。
+
+```asuka
+enum MailError: Error {
+  offline
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+pub fn send(text: string) throws(MailError, ParseError) {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  throw MailError.offline
+}
+```
+
 ### スタイル
 
 すべての要素がスタイルのプロパティを受け取ります。まずレイアウト（`direction`、`justify`、`align`、`gap`、`padding`、`margin`、`width`、`height`、`grow`、`shrink`、`absolute`、`top`、`grid` など）、次に見た目（`background`、`radius`、`border`、`opacity`、`shadow`、`gradient`、`font`、`color`、`lines`、`letterSpacing`、`lineHeight` など）です。詳しくは[レイアウトとスタイル](https://asuka.egoist.dev/ja/docs/layout)を参照してください。
@@ -2219,7 +2289,7 @@ component ShareLink(link: string) {
 }
 ```
 
-アプリが各プラットフォームでどのコードを持つかは、コンパイル時に決まる定数 `@platform` で決めます（[特定のプラットフォーム向けのコード](https://asuka.egoist.dev/ja/docs/language/control-flow#特定のプラットフォーム向けのコード)）。`environment().platform` はビューが実際に動いているプラットフォームで、環境のほかの値と同じように追跡されます。
+アプリが各ターゲットでどのコードを持つかは、コンパイル時に決まる定数 `@target` で決めます（[特定のターゲット向けのコード](https://asuka.egoist.dev/ja/docs/language/control-flow#特定のターゲット向けのコード)）。`environment().target` はビューが実際に動いているターゲットで、環境のほかの値と同じように追跡されます。
 
 `useKeys` とこれらの `on…` による登録は、コンポーネントの本体（またはアプリのブロック）に書きます。アプリのブロックでは、これらをイベントとしても扱えます：`on openURL(url) { … }`、`on files(paths) { … }`、`on share(items) { … }`、`on quit(e) { … }`、`on secondInstance(args, dir) { … }`、`on foreground { … }`、`on background { … }`。ブロックの最初の `Window` がメインウィンドウです。`Window` の外に何も表示しない（トレイアイコン、メニューバーだけの）app ブロックには、メインウィンドウがありません（[ナビゲーション](https://asuka.egoist.dev/ja/docs/navigation#ウィンドウ)）。
 
@@ -2291,24 +2361,26 @@ screen Message(id: int) at ":id" {
 
 ### ほかの言語のテキスト
 
-`tr.inboxTitle(unread: n)` はアプリのカタログ（`locales/en.json`、`de.json` など）のメッセージを返します。カタログはアプリのコンパイル時にチェックされ、キーや引数が足りなかったり型が違ったりするとエラーになります。バインディングの中で使ったメッセージはアプリの言語に従うので、言語を切り替えると（std/i18n の `i18n.setLocale("de")`）表示も変わります。右から左に書く言語では、アプリ全体が右から並びます。詳しくは[多言語対応](https://asuka.egoist.dev/ja/docs/i18n)を参照してください。
+`tr.inboxTitle(unread: n)` はアプリのカタログ（`locales/en.json`、`de.json` など）のメッセージを返します。カタログはアプリのコンパイル時にチェックされ、キーや引数が足りなかったり型が違ったりするとエラーになります。バインディングの中で使ったメッセージはアプリの言語に従うので、言語を切り替えると（platform/locale の `locale.set("de")`）表示も変わります。右から左に書く言語では、アプリ全体が右から並びます。詳しくは[多言語対応](https://asuka.egoist.dev/ja/docs/i18n)を参照してください。
 
-### ネイティブコード
+### プラットフォームのコード
 
-プラットフォームにしかできないことは、ネイティブパッケージに入れます。Asuka で宣言し、各プラットフォームの言語で実装します。
+ターゲット自身のコードにしかできないことは、プラットフォームパッケージに入れます。Asuka で宣言し、各ターゲットの言語で実装します。
 
 ```asuka
-pub native interface Haptics {
+pub platform interface Haptics {
   fn impact(style: Feedback)
 }
 
-pub native component MapView(region: Region) {
+pub platform component MapView(region: Region) {
   prop pins: [Pin] = []
   event regionChanged(region: Region)
 }
 ```
 
-モジュールを作ることも呼び出すことも失敗する可能性がある（そのプラットフォームにコードがないかもしれない）ので、どちらにも `try` を付けます（`let h = try Haptics()`、`try h.impact(.light)`）。`asuka native generate` は、各プラットフォームが実装する Swift、Kotlin、JavaScript、C のコードを生成します。詳しくは[ネイティブコード](https://asuka.egoist.dev/ja/docs/native)を参照してください。
+モジュールを作ることも呼び出すことも失敗する可能性がある（ターゲットにコードがないかもしれない）ので、どちらにも `try` を付けます（`let h = try Haptics()`、`try h.impact(.light)`）。`asuka platform generate` は、各ターゲットが実装する Swift、Kotlin、JavaScript、C とのグルーコードを生成します。詳しくは[プラットフォームパッケージ](https://asuka.egoist.dev/ja/docs/native)を参照してください。
+
+`platform` がキーワードになるのは、`fn`、`async`、`interface`、`component`、`(` の前だけです。ほかの場所では普通の名前で、`import platform/camera` もほかと同じ import です。
 
 C は直接呼び出せます。`extern` 宣言では、C の関数が何を受け取り何を返すかを C の型で書きます。Asuka からは、それぞれが Asuka 自身の型に見えます（`Int32` は `int`、`CString` は `string`）。
 
@@ -2326,6 +2398,8 @@ extern struct Point {
 
 `extern type` は C が渡すポインターで、最後の参照がなくなると release で解放されます。`extern struct` は値渡しで受け渡しされ、C に渡した関数はコールバックになります。アプリがコンパイルしてリンクする C は、`asuka.toml` の `[c]` に書きます。詳しくは [Asuka から C を呼び出す](https://asuka.egoist.dev/ja/docs/c)を参照してください。
 
+これらのどれか（`platform interface` や `platform component`、`extern` 宣言、`[c]`）を宣言するパッケージや、そうしたパッケージを import するパッケージは、プラットフォームパッケージです。それ以外のパッケージは純粋です（[パッケージ](https://asuka.egoist.dev/ja/docs/packages#純粋なパッケージとプラットフォームパッケージ)）。
+
 ### テスト
 
 ```asuka
@@ -2341,7 +2415,7 @@ test "archiving removes the row" {
 
 `asuka test` は、パッケージのテストをデバイスなしで実行します。プラットフォームと同じようにビューをレイアウトし、テキストは 1 文字あたり固定の幅で測ります。また、時間はほかに実行できるものが何もないときにしか進みません（テストの中の `sleep(5s)` には時間がかかりません）。`mount` はアプリを返すので、それを操作して確かめます（`tap`、`longPress`、`type(_, into:)`、`submit`、`toggle`、`slide`、`select`、`swipe(_, action:)`、`refresh`、`scrollTo`、`back`、`dismiss`、`pickDate`、`pickRange`、`remove`、`chooseSuggestion`、`pickColor`、`expect`、`expectNo`、`texts()`、`disabled(text)`、`until`、`waitFor`、`idle`）。`in(.navigationBar)`、`in(.sidebar)`、`nextTo(label)` で、テキストが指すものを絞り込めます。ルーターがあれば、`mount(…, at: "/inbox/1")`、`href`、`history()`、`goBack()`、`goForward()` も使えます。詳しくは[テスト](https://asuka.egoist.dev/ja/docs/testing)を参照してください。
 
-テストはどのファイルにも書けますが、パッケージの**テストファイル**にも書けます。ファイル名が `_test.asuka` で終わるものです（`parser_test.asuka`。1 つのプラットフォーム用なら `tray_linux_test.asuka`）。テストファイルの宣言とインポート（テスト用のデータやヘルパー）は、そのパッケージ自身のテストを実行するとき（`asuka test`、`asuka check`、エディター）にだけパッケージの一部になります。ビルドにはそれらも、`test`、`bench`、`preview` のブロック（[プレビュー](https://asuka.egoist.dev/ja/docs/language/components#プレビュー)）も含まれず、このパッケージをインポートするほかのパッケージからも見えません。そのため、テストにしか要らないパッケージをテストファイルでインポートしても、アプリには入りません。
+テストはどのファイルにも書けますが、パッケージの**テストファイル**にも書けます。ファイル名が `_test.asuka` で終わるものです（`parser_test.asuka`。1 つのターゲット用なら `tray_linux_test.asuka`）。テストファイルの宣言とインポート（テスト用のデータやヘルパー）は、そのパッケージ自身のテストを実行するとき（`asuka test`、`asuka check`、エディター）にだけパッケージの一部になります。ビルドにはそれらも、`test`、`bench`、`preview` のブロック（[プレビュー](https://asuka.egoist.dev/ja/docs/language/components#プレビュー)）も含まれず、このパッケージをインポートするほかのパッケージからも見えません。そのため、テストにしか要らないパッケージをテストファイルでインポートしても、アプリには入りません。
 
 パラメーターのあるテストはプロパティテストで、`asuka test` がパラメーターの値を生成して実行します。失敗した入力は、まだ失敗するいちばん単純なものに縮小されます。`bench "name" { … }` はベンチマークで、`asuka test --bench` が計測します。その中の `measure { … }` が計測される部分で、準備のあとに書きます。`keep(x)` は、結果が最適化で省かれないようにします。`expectSnapshot(value)` と `expectInlineSnapshot(value, "…")` は、値を出力したものをスナップショットと比べます。スナップショットは `asuka test` が書き込みます。
 
@@ -2376,6 +2450,7 @@ bench "fib 20" {
 - cannot-infer-type: 書かれた内容から値の型を判断できない. 値を置く場所で型を書きます（`let ids: [int] = []`、`Type.case`、`f<T>(…)`）。
 - cleanup-reads-what-it-follows: エフェクトが追従するものを読むエフェクトの cleanup. この実行の値を `let` に取っておき、cleanup ではそれを読みます。
 - closure-keeps-itself: 自分を保存した変数を通して自分を呼ぶクロージャー. 代わりにブロックの中で関数 `fn name(…) { … }` を宣言します。
+- constant-throws: ビルド時に作られる値がエラーを投げる. 値を直します（パターン、書式、テキストの中の数）。
 - constraint-not-met: ジェネリックやメソッドが必要とするものを型が持っていない. 満たす型を使う（値全体ではなく id を使う）か、足りないものを型に与えます。
 - deprecated-syntax: 置き換えられた古い書き方（`asuka fmt` が書き直す）. `asuka fmt -w` を実行するか、`style: name` と書きます。
 - duplicate-declaration: 同じ場所で 2 回宣言された名前. どちらかの名前を変えるか、不要なほうを削除します。
@@ -2384,7 +2459,7 @@ bench "fib 20" {
 - effect-writes-what-it-follows: 自分が読む状態に書き込むエフェクト. 宣言の時点で範囲に収める（`state n: int = min(n ?? 0, 3)`）か、別のものに追従する（`effect(other) { … }`、`state x(other) = …`）か、読むものを変えるハンドラーの中で書き込みます。
 - embed-file: パッケージにないファイルの `embed`. パスを直すか、ファイルをパッケージに追加します。
 - extension-conflict: 型がすでに持つ名前、またはほかの拡張も追加する名前を追加する拡張. メソッドの名前を変えるか、拡張を 1 つだけ残します。
-- fn-body: 本体のない関数、または持てない本体を持つ関数. 本体（`{ … }` か `= 式`）を書くか、native や extern の宣言から外します。
+- fn-body: 本体のない関数、または持てない本体を持つ関数. 本体（`{ … }` か `= 式`）を書くか、platform や extern の宣言から外します。
 - follows-nothing: 追従するもののない `state x()`. 追従するものを書く（`state x(a) = …`）か、`state x = peek(…)` と書きます。
 - format-spec: 値に合わない補間の書式. メッセージのとおり、値の型に合った書式を書きます：`{n:>6}`、`{x:.2f}`、`{n:#x}`、`{name:<12}`。
 - group-not-calls: `load (…)` の要素が、どれも呼び出しというわけではない. 呼び出しだけをまとめ（`load (api.user(id), api.posts(id))`）、値はそれらの呼び出しに渡すか、load の横に置きます。
@@ -2400,10 +2475,10 @@ bench "fib 20" {
 - invalid-constant: コンパイル時に作られる値が、リテラルでないか解析できない. リテラルそのものを渡し、解析できないとメッセージが示す部分を直します。
 - invalid-declaration: 置かれた場所が受け付けない形で書かれた宣言. その場所の形で書きます。
 - invalid-define: ビルドがその型の値を与えていない `@define`. asuka.toml の `[defines]`（または `--define`）でキーに値を与えるか、既定値を書きます：`@define("API_URL", "https://example.com")`。
-- invalid-entry: 実行のされ方と違う形で宣言されたプログラムの `fn main`. `fn main() { … }` と宣言し、引数は std/os で読みます。
+- invalid-entry: 実行のされ方と違う形で宣言されたプログラムの `fn main`. `fn main() { … }` と宣言し、引数は platform/os で読みます。
 - invalid-extension: 拡張できないものの `extend`、または受け付けない形の `extend`. 名前のある型を拡張するか、代わりに関数を宣言します。
 - invalid-extern: C が裏付けられない extern 宣言. 解放する関数を `extern fn close(x: T)` と宣言し、ほかは C のとおりに宣言します。
-- invalid-flag-spec: `flag.parse` がコマンドラインを読み込めない型. スイッチには既定値を付け（`verbose: bool = false`）、オプションはメッセージが挙げる型にします。
+- invalid-flag-spec: `flag.parse`（と `os.flags`）がコマンドラインを読み込めない型. スイッチには既定値を付け（`verbose: bool = false`）、オプションはメッセージが挙げる型にします。
 - invalid-for: `for` がたどれないものをたどっている. メッセージのとおりのものをたどります（`0..<n`、`m.keys()`、`for await x in stream`）。
 - invalid-literal: 正しく書かれていない数値、色、時間、エスケープ. メッセージのとおり、決まった形のどれかで書きます。
 - invalid-modifier: 当てはまらない場所にある `pub`、`mut`、`async`、`throws`、型パラメーター. メッセージが示す修飾子を外します。
@@ -2476,6 +2551,7 @@ bench "fib 20" {
 - tr-in-package: アプリではないパッケージでの `tr`. テキストをパラメーターとして受け取り、アプリから `tr.key()` を渡してもらいます。
 - type-arguments: 型引数の数が違う. 宣言のとおりの数だけ型を渡します（`Set<int>`、`Page<Item>`）。
 - type-mismatch: 期待とは違う型の値. 期待される型の値を渡すか、変換します（`float(n)`、`int(x)`、`"{n}"`）。
+- undeclared-error: 関数が throws(…) に書かれていないエラーを投げる. `throws(…)` に書き加えるか、関数の中で受け取るか、括弧を外して（`throws` だけにして）本体が投げるエラーをそのまま集合にします。
 - undefined-name: 使われている場所で何も宣言していない名前. 綴りを直す（近い名前をメッセージが提案します）か、宣言しているパッケージをインポートするか、宣言します。
 - unexpected-block: ブロックを取らない呼び出しのあとにあるブロック. 値を括弧の中で渡し、ブロックを外します。
 - unhandled-error: 受け取り手のいない場所からエラーが出ていきうる. 関数に `throws` を付けるか、エラーを捕捉します（`try … catch { fallback }`、`do { } catch { }`、`try?`）。
@@ -2490,5 +2566,5 @@ bench "fib 20" {
 - wide-fanout: 1 回の書き込みが 1,000 を超えるバインディングと let を、2 回以上実行した. 行が表示するものをパスで読む（`todos[i].done`、`for t in todos key t.id`）か、セットの `contains` を使い、書き込みがそれを読むものだけを実行するようにします。
 - worker-captures-state: メインスレッドの状態を読むワーカー. メインスレッドで状態（または var）を読み、その値を `pub fn` に渡します。
 - worker-misuse: ワーカー自身の値を外から読んでいる、または作れない・呼べない場所でワーカーを作ったり呼んだりしている. 値を `pub fn` から返し、`await` で呼び出します。
-- write-in-binding: UI が追従する場所で状態に書き込んでいる. 状態にはハンドラー（`on press { … }`）、fn、タスク、エフェクトの中で書き込みます。
+- write-in-binding: UI が追従する場所で状態に書き込んでいる. 状態にはハンドラー（`on press { … }`）、fn、タスク、エフェクトの中で書き込み、書き込む関数もそこから呼びます。
 - write-in-memo: `let` の計算中に状態に書き込んでいる. 状態にはハンドラー、fn、タスク、エフェクトで書き込みます。

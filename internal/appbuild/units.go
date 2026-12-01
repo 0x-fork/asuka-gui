@@ -15,7 +15,7 @@ import (
 
 // Units are the C a release of the CLI prebuilds for t (internal/
 // prebuilt), each a static library per configuration: the core's and the
-// std and sdk packages' own C (their [c]: std/sqlite's SQLite)
+// std and sdk packages' own C (their [c]: platform/sqlite's SQLite)
 // everywhere; on the Mac, the C its host shares with the desktops'; on
 // Linux and Windows, the host's, the native registry's and every std and
 // sdk package's desktop C.
@@ -88,7 +88,7 @@ func StdDesktopDirs() []string {
 }
 
 // StdCDirs are the std and sdk packages with C of their own (their
-// asuka.toml's [c]: std/sqlite).
+// asuka.toml's [c]: platform/sqlite).
 func StdCDirs() []string {
 	ds, err := std.PackageDirs()
 	if err != nil {
@@ -108,15 +108,15 @@ func StdCDirs() []string {
 // allocation for the worker to pass bytes in.
 var SQLiteExports = []string{"asq_call", "asq_version", "malloc", "free"}
 
-// SQLiteWasm is std/sqlite's C for the web (its [c.web]: SQLite with
+// SQLiteWasm is platform/sqlite's C for the web (its [c.web]: SQLite with
 // asq_wasm.c's system) linked into the WebAssembly module the page's
 // SQLite worker runs, asqlite.wasm, which a web build of an app that
-// imports std/sqlite carries: from its library (prebuilt, or built into
+// imports platform/sqlite carries: from its library (prebuilt, or built into
 // the cache), linked once into the cache. debug: a dev build's.
 func SQLiteWasm(debug bool) (string, error) {
-	dir, ok := std.Package(std.Prefix + "sqlite")
+	dir, ok := std.Package(std.PlatformPrefix + "sqlite")
 	if !ok {
-		return "", fmt.Errorf("appbuild: no std/sqlite")
+		return "", fmt.Errorf("appbuild: no platform/sqlite")
 	}
 	t := cbuild.Target{OS: "wasm", Arch: "wasm32"}
 	u, _, err := cbuild.StdC(dir, t, std.Embedded())
@@ -130,12 +130,12 @@ func SQLiteWasm(debug bool) (string, error) {
 	return tc.WasmModule(u, SQLiteExports, debug, "asqlite.wasm")
 }
 
-// UsesSQLite reports whether c (a module's) imports std/sqlite: its build
+// UsesSQLite reports whether c (a module's) imports platform/sqlite: its build
 // links SQLite (on the web, carries SQLiteWasm).
 func UsesSQLite(c *bytecode.C) bool {
 	if c == nil {
 		return false
 	}
-	dir, ok := std.Package(std.Prefix + "sqlite")
+	dir, ok := std.Package(std.PlatformPrefix + "sqlite")
 	return ok && slices.Contains(c.Std, dir)
 }

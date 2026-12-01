@@ -559,7 +559,7 @@ final class AsukaTextField: UITextField {
 
     private func boot() {
         started = true
-        // The app's own files (std/fs's appDir): Application Support,
+        // The app's own files (platform/fs's appDir): Application Support,
         // which the app makes as it writes there (the App Group's, with a
         // share sheet or a push rewrite: AsukaShared). Before the crash
         // record, which is kept there.

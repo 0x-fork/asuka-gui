@@ -157,7 +157,7 @@ type Events struct {
 }
 
 // Server serves players. A module is a platform's: what players of
-// that platform get (the app's packages' files for it, @platform's
+// that platform get (the app's packages' files for it, @target's
 // branches), each from when it says hello.
 type Server struct {
 	ln      net.Listener

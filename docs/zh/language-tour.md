@@ -161,12 +161,12 @@ component Badge {
 ## 包
 
 ```asuka check
-import std/time
+import platform/clock
 
-let today = time.now().format("EEE d MMM")
+let today = clock.now().format("EEE d MMM")
 ```
 
-`pub` 让声明对其他包可见。标准库（`std/…`）和平台 SDK（`platform/…`）都随命令行工具一起提供：直接 import 就能用。名为 `tray_linux.asuka` 的文件只在 Linux 上属于它所在的包，而 `@platform == .linux` 是一个常量，所以只给某个平台的代码不会出现在其他平台的构建里；`@debug` 在 `asuka dev` 下为 true，只用于开发的代码不会进入发布构建。见[文件、包与导入](language/packages.md)、[标准库与平台 SDK](stdlib.md)、[特定平台的代码](language/control-flow.md#特定平台的代码)以及[开发构建的代码](language/control-flow.md#开发构建的代码)。
+`pub` 让声明对其他包可见。标准库（`std/…`）和平台 SDK（`platform/…`）都随命令行工具一起提供：直接 import 就能用。名为 `tray_linux.asuka` 的文件只在 Linux 上属于它所在的包，而 `@target == .linux` 是一个常量，所以只给某个目标的代码不会出现在其他目标的构建里；`@debug` 在 `asuka dev` 下为 true，只用于开发的代码不会进入发布构建。见[文件、包与导入](language/packages.md)、[标准库与平台 SDK](stdlib.md)、[特定目标的代码](language/control-flow.md#特定目标的代码)以及[开发构建的代码](language/control-flow.md#开发构建的代码)。
 
 ## 测试
 
@@ -187,6 +187,6 @@ test "adding counts" {
 
 ## 接下来
 
-- [语言参考](language/README.md)：每一部分的完整内容，从类型及其方法到样式、导航和原生代码。
+- [语言参考](language/README.md)：每一部分的完整内容，从类型及其方法到样式、导航和平台代码。
 - [组件](components.md)：构成应用的各种元素。
 - [核心概念](concepts.md)：什么会更新、所有者、主线程。

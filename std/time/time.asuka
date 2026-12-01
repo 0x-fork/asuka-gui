@@ -1,34 +1,28 @@
 // Package std/time is dates and times: an instant, read on a zone's
-// wall clock.
+// wall clock. It's pure: what time it is now, and the device's zone, are
+// platform/clock's (clock.now(), clock.zone()).
 //
-//   let t = time.now()
+//   let t = clock.now()
 //   Text(t.format("EEE d MMM, HH:mm"))
 //   let deadline = t.add(2h)
-//   let left = deadline.sub(time.now())
+//   let left = deadline.sub(clock.now())
 //
-// A zone is the device's (.local), UTC, an offset, or one of the IANA
-// tz database's, by name: time.zone("America/New_York"). The database
-// is Asuka's own copy (tzdataVersion()), so a named zone's dates, its
-// daylight saving time among them, are the same on every platform:
+// A zone is UTC, an offset, or one of the IANA tz database's, by name:
+// time.zone("America/New_York"). The database is Asuka's own copy
+// (tzdataVersion()), so a named zone's dates, its daylight saving time
+// among them, are the same on every target:
 //
 //   let ny = try time.zone("America/New_York")
 //   let paris = try time.zone("Europe/Paris")
 //   let meeting = time.date(2026, 3, 9, hour: 9, zone: ny)
 //   let there = meeting.inZone(paris).format("HH:mm zzz")  // 14:00 CET
 //
-// In tests (asuka test, the fake host) the clock is the test's: now()
-// starts at 2026-01-01T00:00:00Z and moves only as the test's time does
-// (sleep), and the local zone is UTC, so a test sees the same dates on
-// every run and every computer.
 
 /// A day of the week.
 pub enum Weekday { sunday, monday, tuesday, wednesday, thursday, friday, saturday }
 
 /// Where a time's wall clock is.
 pub enum Zone {
-  /// The device's zone, with the system's rules (daylight saving time):
-  /// what its clock shows, wherever it is now.
-  local
   utc
   /// A zone always seconds east of UTC (west when negative).
   fixed(seconds: int)
@@ -39,14 +33,9 @@ pub enum Zone {
   /// the database doesn't have is UTC.
   named(name: string)
 
-  /// The zone's IANA name: a named zone's, UTC's ("UTC"), and the
-  /// device's for local when the system says it (Europe/Paris; "UTC" in
-  /// tests); none for a fixed zone, or a device that doesn't say.
+  /// The zone's IANA name: a named zone's, UTC's ("UTC"); none for a
+  /// fixed zone.
   fn name() -> string? = match self {
-    .local => {
-      let n = localZoneName()
-      if n.isEmpty() { none } else { n }
-    }
     .utc => "UTC"
     .fixed(_) => none
     .named(n) => n
@@ -118,8 +107,6 @@ pub struct Time {
   fn inZone(zone: Zone) -> Time = at(instant, zone)
   /// The same instant on UTC's clock.
   fn utc() -> Time = at(instant, .utc)
-  /// The same instant on the device's clock (its zone, with its rules).
-  fn local() -> Time = at(instant, .local)
 
   /// Whether t is on the same day as this, on this one's clock.
   fn sameDay(t: Time) -> bool {
@@ -185,22 +172,12 @@ let utcZone: Zone = .utc
 
 let weekdays: [Weekday] = [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
 
-/// Now, on zone's clock.
-pub fn now(zone: Zone = .local) -> Time = at(wallNanos(), zone)
-
-/// A clock that only goes forward (the system's time can be set back):
-/// for measuring how long something takes.
-pub native fn monotonic() -> Duration
-
-/// How long it's been since t.
-pub fn since(t: Time) -> Duration = now().sub(t)
-
 /// The time seconds after 1970-01-01T00:00:00Z.
-pub fn unix(seconds: int, zone: Zone = .local) -> Time = at(seconds * nsPerSecond, zone)
+pub fn unix(seconds: int, zone: Zone = .utc) -> Time = at(seconds * nsPerSecond, zone)
 /// The time milliseconds after 1970-01-01T00:00:00Z.
-pub fn unixMilli(milliseconds: int, zone: Zone = .local) -> Time = at(milliseconds * 1_000_000, zone)
+pub fn unixMilli(milliseconds: int, zone: Zone = .utc) -> Time = at(milliseconds * 1_000_000, zone)
 /// The time nanoseconds after 1970-01-01T00:00:00Z.
-pub fn unixNano(nanoseconds: int, zone: Zone = .local) -> Time = at(nanoseconds, zone)
+pub fn unixNano(nanoseconds: int, zone: Zone = .utc) -> Time = at(nanoseconds, zone)
 
 /// The time at a date and a time of day on zone's clock. Fields out of
 /// their range overflow into the next: month 13 is January of the next
@@ -210,12 +187,11 @@ pub fn unixNano(nanoseconds: int, zone: Zone = .local) -> Time = at(nanoseconds,
 /// lands as far past the change as it was into the gap: 2:30 on the day
 /// New York's clocks go from 2:00 to 3:00 is 3:30 (Temporal's and
 /// java.time's choice).
-pub fn date(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0, nanosecond: int = 0, zone: Zone = .local) -> Time {
+pub fn date(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0, nanosecond: int = 0, zone: Zone = .utc) -> Time {
   let y = year + floorDiv(month - 1, 12)
   let m = floorMod(month - 1, 12) + 1
   let wall = daysFromCivil(y, m, day) * 86400 + hour * 3600 + minute * 60 + second
   let off = match zone {
-    .local => localWallOffset(wall)
     .utc => 0
     .fixed(s) => s
     .named(n) => zoneWallOffset(n, wall)
@@ -271,46 +247,9 @@ pub fn daysIn(month: int, year: int) -> int {
   return if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
 }
 
-/// The time every period, from period from now, until the loop that
-/// reads it ends: for await t in time.ticks(1s) { now = t }.
-pub fn ticks(every: Duration) -> Stream<Time> = Stream(send => {
-  while true {
-    await sleep(every)
-    send(now())
-  }
-})
-
-/// Times every period, as a stream, until stop.
-pub struct Ticker {
-  /// now(), every period: for await t in ticker.ticks { … }.
-  ticks: Stream<Time>
-  /// Ends ticks: the loop reading them ends at the next one, without it.
-  /// (Leaving the loop, or the task's end, stops it too.)
-  stop: fn()
-}
-
-/// A ticker of every period, from period from now:
-///
-///   let ticker = time.ticker(1s)
-///   defer { ticker.stop() }
-///   for await t in ticker.ticks { now = t }
-pub fn ticker(every: Duration) -> Ticker {
-  var stopped = false
-  let ticks = Stream<Time>(send => {
-    while !stopped {
-      await sleep(every)
-      if !stopped {
-        send(now())
-      }
-    }
-  })
-  return Ticker(ticks: ticks, stop: () => { stopped = true })
-}
-
 // at is the time at instant ns on zone's clock: the zone's offset then.
 fn at(ns: int, zone: Zone) -> Time {
   let off = match zone {
-    .local => localOffset(floorDiv(ns, nsPerSecond))
     .utc => 0
     .fixed(s) => s
     .named(n) => zoneOffset(n, floorDiv(ns, nsPerSecond))
@@ -340,34 +279,31 @@ fn floorDiv(a: int, b: int) -> int {
 
 fn floorMod(a: int, b: int) -> int = a - floorDiv(a, b) * b
 
-native fn wallNanos() -> int
-native fn localOffset(unix: int) -> int
-native fn localWallOffset(wall: int) -> int
-native fn zoneID(name: string) throws -> string
-native fn zoneOffset(name: string, unix: int) -> int
-native fn zoneWallOffset(name: string, wall: int) -> int
-native fn localZoneName() -> string
-native fn zoneNames() -> [string]
-native fn wallField(instant: int, offset: int, field: int) -> int
-native fn formatFields(pattern: string, instant: int, offset: int, zone: string) -> string
-native fn formatRFC3339(instant: int, offset: int) -> string
-native fn parseRFC3339(s: string) throws -> int
-native fn parsedOffset() -> int
-native fn parsedZone(s: string) -> string
-native fn parseDurationNanos(s: string) throws -> int
-native fn tzVersion() -> string
+pure platform fn zoneID(name: string) throws -> string
+pure platform fn zoneOffset(name: string, unix: int) -> int
+pure platform fn zoneWallOffset(name: string, wall: int) -> int
+pure platform fn zoneNames() -> [string]
+pure platform fn wallField(instant: int, offset: int, field: int) -> int
+pure platform fn formatFields(pattern: string, instant: int, offset: int, zone: string) -> string
+pure platform fn formatRFC3339(instant: int, offset: int) -> string
+pure platform fn parseRFC3339(s: string) throws -> int
+pure platform fn parsedOffset() -> int
+pure platform fn parsedZone(s: string) -> string
+pure platform fn parseDurationNanos(s: string) throws -> int
+pure platform fn tzVersion() -> string
 
 /// A date or a time, chosen the platform's way: the prelude's
-/// DatePicker, of a Time (bind value: when). Its choices are in zone.
+/// DatePicker, of a Time (bind value: when). Its choices are in zone
+/// (none: value's).
 ///
-///   time.Picker { bind value: when; mode: .dateTime; min: time.now() }
+///   time.Picker { bind value: when; mode: .dateTime; min: clock.now() }
 pub component Picker {
-  prop value: Time = now()
+  prop value: Time
   prop mode: DateMode = .date
   prop min: Time? = none
   prop max: Time? = none
   prop inline = false
-  prop zone: Zone = .local
+  prop zone: Zone? = none
   event valueChange(value: Time)
 
   DatePicker {
@@ -376,23 +312,23 @@ pub component Picker {
     min: min?.unixMilli() ?? 0
     max: max?.unixMilli() ?? 0
     inline: inline
-    on change(ms) { emit valueChange(unixMilli(ms, zone: zone)) }
+    on change(ms) { emit valueChange(unixMilli(ms, zone: zone ?? value.zone)) }
   }
 }
 
 /// A range of days, chosen the platform's way: the prelude's
 /// DateRangePicker, of Times (bind start: from; bind end: to). The user's
-/// choice is the start of its first and last days in zone; none, nothing
-/// chosen yet.
+/// choice is the start of its first and last days in zone (the device's:
+/// platform/clock's zone()); none, nothing chosen yet.
 ///
-///   time.RangePicker { bind start: from; bind end: to; min: time.now() }
+///   time.RangePicker { bind start: from; bind end: to; zone: clock.zone(); min: clock.now() }
 pub component RangePicker {
   prop start: Time? = none
   prop end: Time? = none
   prop min: Time? = none
   prop max: Time? = none
   prop inline = false
-  prop zone: Zone = .local
+  prop zone: Zone
   event startChange(start: Time?)
   event endChange(end: Time?)
 

@@ -1,24 +1,24 @@
-// time.c: std/time's builtins. A Time (std/time/time.asuka) is an
-// instant (nanoseconds since the Unix epoch), its zone, and the zone's
-// offset at that instant, as Go's time.Time is: the wall clock's fields
-// (year, month, day, …) are computed here when they're asked for. What
-// it needs from C:
+// time.c: std/time's builtins, and platform/clock's. A Time
+// (std/time/time.asuka) is an instant (nanoseconds since the Unix epoch),
+// its zone, and the zone's offset at that instant, as Go's time.Time is:
+// the wall clock's fields (year, month, day, …) are computed here when
+// they're asked for. platform/clock's, the device's clock and zone:
 //
-//	time.wallNanos() -> int            now; with the manual clock (tests),
+//	clock.wallNanos() -> int           now; with the manual clock (tests),
 //	                                   2026-01-01T00:00:00Z plus its time
-//	time.monotonic() -> Duration       (rt/lib.c's)
-//	time.localOffset(unix) -> int      the local zone's offset from UTC at
-//	                                   that second, in seconds east (UTC in
-//	                                   tests, so they see the same dates)
-//	time.localWallOffset(wall) -> int  the local zone's offset that makes a
-//	                                   wall-clock second an instant (tz.h's
-//	                                   rule for skipped and repeated ones)
+//	clock.monotonic() -> Duration      (rt/lib.c's)
+//	clock.offset(unix) -> int          the device's zone's offset from UTC
+//	                                   at that second, in seconds east (UTC
+//	                                   in tests, so they see the same dates)
+//	clock.zoneName() -> string         the device's zone's IANA name, or ""
+//
+// std/time's, pure:
+//
 //	time.zoneID(name) -> string        a named zone's name as the database
 //	                                   spells it; throws for one it lacks
 //	time.zoneOffset(name, unix) -> int, time.zoneWallOffset(name, wall)
 //	                                   likewise for a named zone (tz.c's;
 //	                                   UTC's for a name it doesn't know)
-//	time.localZoneName() -> string     the device's zone's name, or ""
 //	time.zoneNames() -> [string]       the places' zones, and UTC
 //	time.tzVersion() -> string         the database's release: 2026f
 //	time.wallField(instant, offset, k) -> int   the wall clock's year (k
@@ -99,16 +99,6 @@ static int64_t local_offset(int64_t t) {
 static ak_val local_offset_fn(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
 	return (ak_val){.i = local_offset(args[0].i)};
-}
-
-static int32_t local_at(const void *ctx, int64_t t) {
-	AK_UNUSED(ctx);
-	return (int32_t)local_offset(t);
-}
-
-static ak_val local_wall_offset_fn(ak_val *args, uint32_t n) {
-	AK_UNUSED(n);
-	return (ak_val){.i = ak_tz_wall_offset(args[0].i, local_at, NULL)};
 }
 
 // ---- Named zones ----
@@ -824,20 +814,25 @@ static ak_val parse_duration_fn(ak_val *args, uint32_t n) {
 	return (ak_val){.i = d};
 }
 
+// platform/clock's: the device's clock and its zone (a table of its own:
+// std/time is pure, and an app that only formats dates links none of it).
+const ak_lib_entry ak_std_clock[] = {
+	{"clock.wallNanos", wall_nanos},
+	{"clock.offset", local_offset_fn},
+	{"clock.zoneName", local_zone_name_fn},
+	{NULL, NULL},
+};
+
 const ak_lib_entry ak_std_time[] = {
-	{"time.wallNanos", wall_nanos},
-	{"time.localOffset", local_offset_fn},
 	{"time.wallField", wall_field_fn},
 	{"time.formatFields", format_fields},
 	{"time.formatRFC3339", format_rfc3339_fn},
 	{"time.parseRFC3339", parse_fn},
 	{"time.parsedOffset", parsed_offset_fn},
 	{"time.parsedZone", parsed_zone_fn},
-	{"time.localWallOffset", local_wall_offset_fn},
 	{"time.zoneID", zone_id_fn},
 	{"time.zoneOffset", zone_offset_fn},
 	{"time.zoneWallOffset", zone_wall_offset_fn},
-	{"time.localZoneName", local_zone_name_fn},
 	{"time.zoneNames", zone_names_fn},
 	{"time.tzVersion", tzdata_version_fn},
 	{"time.parseDurationNanos", parse_duration_fn},

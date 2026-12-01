@@ -1,15 +1,15 @@
-// std/os: the process and the machine it runs on, on the VM and compiled
+// platform/os: the process and the machine it runs on, on the VM and compiled
 // to C (core/src/std/os.c): the same in a test as out of one.
 
-import std/os
+import platform/os
 
 test "the process and the machine" {
   print(!os.hostname().isEmpty())
   print(os.pid() > 0 && os.ppid() > 0)
-  print(os.platform() != .unknown && os.arch() != .unknown)
+  print(os.target() != .unknown && os.arch() != .unknown)
   let u = os.user()
   print(!u.name.isEmpty() && !u.home.isEmpty())
-  print(u.uid != none || os.platform() == .windows)
+  print(u.uid != none || os.target() == .windows)
   print(os.executable() != none)
 }
 

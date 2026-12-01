@@ -21,7 +21,7 @@
 // The system advances the position by itself while playing.
 
 import platform/audio
-import std/time
+import platform/clock
 
 /// Where playback is.
 pub enum State {
@@ -69,7 +69,7 @@ struct Info {
 
 /// The system's media controls.
 /// @mainThread
-native interface Center {
+platform interface Center {
   /// Shows info and enables its commands.
   fn set(info: Info)
   /// Takes it away: the app no longer shows, and its commands are off.
@@ -129,7 +129,7 @@ fn same(info: Info, was: Info, elapsed: float) -> bool {
 }
 
 fn publish(info: Info) {
-  let now = time.now().instant
+  let now = clock.now().instant
   if let was = sent {
     if same(info, was, float(now - sentAt) / 1e9) {
       return

@@ -253,7 +253,7 @@ TEST(inflate_zlibs_streams) {
 	bad[sizeof bad - 1] ^= 1;  // Adler-32
 	bad[1] = 0xda;
 	CHECK(call("compress.decodeBytes", (ak_val[]){B(bad, sizeof bad), I(AK_CZ_ZLIB), I(-1)}, 3, 1).p == NULL);
-	CHECK_EQ_INT(call("compress.failureKind", NULL, 0, 0).i, AK_CZ_CORRUPT);
+	CHECK_EQ_INT(call("compress.compressFailureKind", NULL, 0, 0).i, AK_CZ_CORRUPT);
 }
 
 // Broken streams fail, never read or write out of bounds (ASan): every
@@ -323,7 +323,7 @@ TEST(inflate_bomb_bounded) {
 	uint64_t before = ak_alloc_bytes;
 	ak_val r = call("compress.decodeBytes", (ak_val[]){B(packed->data, packed->len), I(AK_CZ_GZIP), I(1 << 20)}, 3, 1);
 	CHECK(r.p == NULL);
-	CHECK_EQ_INT(call("compress.failureKind", NULL, 0, 0).i, AK_CZ_TOO_LARGE);
+	CHECK_EQ_INT(call("compress.compressFailureKind", NULL, 0, 0).i, AK_CZ_TOO_LARGE);
 #ifndef NDEBUG
 	CHECK(ak_alloc_bytes - before < (8u << 20));
 #endif
@@ -372,7 +372,7 @@ TEST(gzip_header_fields) {
 	// Reserved flags set: corrupt.
 	g[3] |= 0x20;
 	CHECK(call("compress.decodeBytes", (ak_val[]){B(g, k), I(AK_CZ_GZIP), I(100)}, 3, 1).p == NULL);
-	CHECK_EQ_INT(call("compress.failureKind", NULL, 0, 0).i, AK_CZ_CORRUPT);
+	CHECK_EQ_INT(call("compress.compressFailureKind", NULL, 0, 0).i, AK_CZ_CORRUPT);
 }
 
 // The CRC-32 of "123456789" is its check value (ISO 3309).
@@ -492,7 +492,7 @@ TEST(extract_over_links) {
 	ent under[] = {{"sub/x.txt", "x", 0, 0, NULL}};
 	REQUIRE(encode_to(z, 0, under, 1));
 	CHECK(!extract(z, dir));
-	CHECK_EQ_INT(call("archive.failureKind", NULL, 0, 0).i, AK_CZ_UNSAFE);
+	CHECK_EQ_INT(call("archive.archiveFailureKind", NULL, 0, 0).i, AK_CZ_UNSAFE);
 	char *x = path_in(outside, "x.txt");
 	CHECK(access(x, F_OK) != 0);
 	// A file where a directory goes: not a directory.
@@ -502,7 +502,7 @@ TEST(extract_over_links) {
 	ent in_file[] = {{"file/x.txt", "x", 0, 0, NULL}};
 	REQUIRE(encode_to(z, 0, in_file, 1));
 	CHECK(!extract(z, dir));
-	CHECK_EQ_INT(call("archive.failureKind", NULL, 0, 0).i, AK_CZ_NOT_DIR);
+	CHECK_EQ_INT(call("archive.archiveFailureKind", NULL, 0, 0).i, AK_CZ_NOT_DIR);
 	free(x);
 	free(sub);
 	free(victim);

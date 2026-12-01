@@ -1,12 +1,13 @@
 // Package std/crypto has hashes, MACs, key derivation, authenticated
-// encryption, password hashing, signatures, the system's randomness and
-// UUIDs. It's the same C on every platform, the web's too, so what one
-// platform seals, hashes or signs, every other opens and verifies.
+// encryption, password hashing and signatures. It's the same C on every
+// target, the web's too, so what one seals, hashes or signs, every other
+// opens and verifies. It's pure: what needs randomness (a key, a nonce, a
+// salt) takes it, from platform/random's bytes(n), so the same input
+// gives the same output (and a test can give fixed bytes).
 //
 //   let digest = encoding.hexEncode(crypto.sha256(data))
-//   let id = crypto.uuid()
-//   let sealed = try crypto.seal(key, plaintext)
-//   let stored = try await crypto.hashPassword(password)
+//   let sealed = try crypto.seal(key, plaintext, nonce: random.bytes(24))
+//   let stored = try await crypto.hashPassword(password, salt: random.bytes(16))
 //   let ok = try crypto.verify(try crypto.publicKey(pem), message, signature, scheme: .rsaPKCS1v15(.sha256))
 //
 // What can fail throws a CryptoError: a key that isn't one, an argument
@@ -43,23 +44,23 @@ pub enum CryptoError: Error {
 // ---- Hashes ----
 
 /// SHA-256 of data (32 bytes).
-pub native fn sha256(data: bytes) -> bytes
+pub pure platform fn sha256(data: bytes) -> bytes
 
 /// SHA-384 of data (48 bytes).
-pub native fn sha384(data: bytes) -> bytes
+pub pure platform fn sha384(data: bytes) -> bytes
 
 /// SHA-512 of data (64 bytes).
-pub native fn sha512(data: bytes) -> bytes
+pub pure platform fn sha512(data: bytes) -> bytes
 
 /// SHA-1 of data (20 bytes): for what needs it (old protocols, Git);
 /// it isn't safe against collisions.
-pub native fn sha1(data: bytes) -> bytes
+pub pure platform fn sha1(data: bytes) -> bytes
 
 /// MD5 of data (16 bytes): a checksum for what asks for one (an S3
 /// object's ETag, Content-MD5), not for security: collisions are easy to
 /// make. For a checksum of your own, use sha256 (or compress.crc32 for
 /// one that's quick and short).
-pub native fn md5(data: bytes) -> bytes
+pub pure platform fn md5(data: bytes) -> bytes
 
 /// A hash function, for what's built on one: hmac, hkdf, pbkdf2 and the
 /// signatures.
@@ -92,7 +93,7 @@ fn hashCode(h: Hash) -> int = match h {
 // ---- MACs and key derivation ----
 
 /// HMAC-SHA256 of data under key (32 bytes).
-pub native fn hmacSHA256(key: bytes, data: bytes) -> bytes
+pub pure platform fn hmacSHA256(key: bytes, data: bytes) -> bytes
 
 /// HMAC-SHA512 of data under key (64 bytes).
 pub fn hmacSHA512(key: bytes, data: bytes) -> bytes = hmacWith(4, key, data)
@@ -144,22 +145,14 @@ pub fn pbkdf2(password: bytes, salt: bytes, iterations: int, length: int = 32, h
   return pbkdf2With(hashCode(hash), password, salt, iterations, length)
 }
 
-native fn hmacWith(hash: int, key: bytes, data: bytes) -> bytes
-native fn hkdfExtractWith(hash: int, salt: bytes, secret: bytes) -> bytes
-native fn hkdfExpandWith(hash: int, key: bytes, info: bytes, length: int) -> bytes
-native fn pbkdf2With(hash: int, password: bytes, salt: bytes, iterations: int, length: int) -> bytes
-
-// ---- Randomness ----
-
-/// count bytes of the system's randomness: safe for keys and tokens.
-pub native fn randomBytes(count: int) -> bytes
-
-/// A random (version 4) UUID, lower-case: 0f8fad5b-d9cb-469f-a165-70867728950e.
-pub native fn uuid() -> string
+pure platform fn hmacWith(hash: int, key: bytes, data: bytes) -> bytes
+pure platform fn hkdfExtractWith(hash: int, salt: bytes, secret: bytes) -> bytes
+pure platform fn hkdfExpandWith(hash: int, key: bytes, info: bytes, length: int) -> bytes
+pure platform fn pbkdf2With(hash: int, password: bytes, salt: bytes, iterations: int, length: int) -> bytes
 
 /// Whether a and b are the same bytes, in time that doesn't depend on
 /// where they differ (for comparing MACs and tokens).
-pub native fn equal(a: bytes, b: bytes) -> bool
+pub pure platform fn equal(a: bytes, b: bytes) -> bool
 
 // ---- Authenticated encryption ----
 
@@ -209,21 +202,18 @@ fn cipherName(c: Cipher) -> string = match c {
   .aes128GCM => "AES-128-GCM"
 }
 
-/// A new key for cipher, from the system's randomness.
-pub fn newKey(cipher: Cipher = .xChaCha20Poly1305) -> bytes = randomBytes(cipher.keySize())
-
-/// plaintext encrypted and authenticated under key with a nonce from the
-/// system's randomness: the nonce, then the ciphertext, then the tag
-/// (plaintext's size plus cipher.nonceSize() plus tagSize). additionalData
-/// is authenticated but not encrypted (what the message is about: an id,
-/// a header), and open must be given the same. A key of the wrong size
-/// throws invalidKey.
+/// plaintext encrypted and authenticated under key (cipher.keySize()
+/// random bytes: platform/random's bytes) with nonce (cipher.nonceSize()
+/// random bytes, new for each message): the nonce, then the ciphertext,
+/// then the tag (plaintext's size plus cipher.nonceSize() plus tagSize).
+/// additionalData is authenticated but not encrypted (what the message is
+/// about: an id, a header), and open must be given the same. A key or a
+/// nonce of the wrong size throws.
 ///
-///   let key = crypto.newKey()
-///   let sealed = try crypto.seal(key, note.bytes(), additionalData: id.bytes())
+///   let key = random.bytes(32)
+///   let sealed = try crypto.seal(key, note.bytes(), nonce: random.bytes(24), additionalData: id.bytes())
 ///   let note = (try crypto.open(key, sealed, additionalData: id.bytes())).string()
-pub fn seal(key: bytes, plaintext: bytes, additionalData: bytes = bytes(), cipher: Cipher = .xChaCha20Poly1305) throws -> bytes {
-  let nonce = randomBytes(cipher.nonceSize())
+pub fn seal(key: bytes, plaintext: bytes, nonce: bytes, additionalData: bytes = bytes(), cipher: Cipher = .xChaCha20Poly1305) throws -> bytes {
   return nonce.concat(try sealWithNonce(key, nonce: nonce, plaintext: plaintext, additionalData: additionalData, cipher: cipher))
 }
 
@@ -270,14 +260,14 @@ fn checkCipher(key: bytes, nonce: bytes, cipher: Cipher) throws {
   }
 }
 
-native(crypto_aead) fn sealBytes(cipher: int, key: bytes, nonce: bytes, plaintext: bytes, additionalData: bytes) -> bytes?
-native(crypto_aead) fn openBytes(cipher: int, key: bytes, nonce: bytes, ciphertext: bytes, additionalData: bytes) -> bytes?
+pure platform(crypto_aead) fn sealBytes(cipher: int, key: bytes, nonce: bytes, plaintext: bytes, additionalData: bytes) -> bytes?
+pure platform(crypto_aead) fn openBytes(cipher: int, key: bytes, nonce: bytes, ciphertext: bytes, additionalData: bytes) -> bytes?
 
 // ---- Passwords ----
 
 /// password hashed with argon2id (RFC 9106), for storing: a PHC string
-/// ($argon2id$v=19$m=65536,t=3,p=4$salt$hash) holding a 16-byte salt from
-/// the system's randomness, the parameters and the 32-byte hash, which
+/// ($argon2id$v=19$m=65536,t=3,p=4$salt$hash) holding salt (16 random
+/// bytes, new for each password), the parameters and the 32-byte hash, which
 /// verifyPassword reads. memory is in KiB (64 MiB unless the call says),
 /// iterations the passes over it, parallelism its lanes (hashed at once,
 /// a thread each, as far as the device has cores): RFC 9106's second
@@ -286,19 +276,20 @@ native(crypto_aead) fn openBytes(cipher: int, key: bytes, nonce: bytes, cipherte
 /// thread, so the app doesn't wait. Parameters out of range throw
 /// invalidArgument, as does memory the device can't give.
 ///
-///   let stored = try await crypto.hashPassword(password)
+///   let stored = try await crypto.hashPassword(password, salt: random.bytes(16))
 ///   if try await crypto.verifyPassword(attempt, hash: stored) { ... }
-pub async fn hashPassword(password: string, memory: int = 65536, iterations: int = 3, parallelism: int = 4) throws -> string {
-  return try await spawn { try argon2Now(password, memory, iterations, parallelism) }
+pub async fn hashPassword(password: string, salt: bytes, memory: int = 65536, iterations: int = 3, parallelism: int = 4) throws -> string {
+  return try await spawn { try argon2Now(password, salt, memory, iterations, parallelism) }
 }
 
 /// password hashed with bcrypt ($2b$, cost a power of two: 10 unless the
-/// call says; 4 to 31), for a system that reads bcrypt; hashPassword's
+/// call says; 4 to 31) with salt (16 random bytes, new for each
+/// password), for a system that reads bcrypt; hashPassword's
 /// argon2id is better for one that doesn't. bcrypt reads only 72 bytes of
 /// a password, so a longer one (or one with a NUL character) throws
 /// invalidArgument rather than being cut short.
-pub async fn hashPasswordBcrypt(password: string, cost: int = 10) throws -> string {
-  return try await spawn { try bcryptNow(password, cost) }
+pub async fn hashPasswordBcrypt(password: string, salt: bytes, cost: int = 10) throws -> string {
+  return try await spawn { try bcryptNow(password, salt, cost) }
 }
 
 /// Whether hash (hashPassword's or hashPasswordBcrypt's, or another
@@ -323,15 +314,15 @@ pub async fn argon2id(password: bytes, salt: bytes, length: int = 32, memory: in
   return try await spawn { try argon2KeyNow(password, salt, length, memory, iterations, parallelism) }
 }
 
-fn argon2Now(password: string, memory: int, iterations: int, parallelism: int) throws -> string {
-  if let h = hashArgon2(password, memory, iterations, parallelism) {
+fn argon2Now(password: string, salt: bytes, memory: int, iterations: int, parallelism: int) throws -> string {
+  if let h = hashArgon2(password, memory, iterations, parallelism, salt) {
     return h
   }
   throw CryptoError.invalidArgument(passwordFailure())
 }
 
-fn bcryptNow(password: string, cost: int) throws -> string {
-  if let h = hashBcrypt(password, cost) {
+fn bcryptNow(password: string, salt: bytes, cost: int) throws -> string {
+  if let h = hashBcrypt(password, cost, salt) {
     return h
   }
   throw CryptoError.invalidArgument(passwordFailure())
@@ -352,11 +343,11 @@ fn argon2KeyNow(password: bytes, salt: bytes, length: int, memory: int, iteratio
   throw CryptoError.invalidArgument(passwordFailure())
 }
 
-native(crypto_password) fn argon2(variant: int, password: bytes, salt: bytes, length: int, memory: int, iterations: int, parallelism: int) -> bytes?
-native(crypto_password) fn hashArgon2(password: string, memory: int, iterations: int, parallelism: int) -> string?
-native(crypto_password) fn hashBcrypt(password: string, cost: int) -> string?
-native(crypto_password) fn verifyHash(password: string, hash: string) -> int
-native(crypto_password) fn passwordFailure() -> string
+pure platform(crypto_password) fn argon2(variant: int, password: bytes, salt: bytes, length: int, memory: int, iterations: int, parallelism: int) -> bytes?
+pure platform(crypto_password) fn hashArgon2(password: string, memory: int, iterations: int, parallelism: int, salt: bytes) -> string?
+pure platform(crypto_password) fn hashBcrypt(password: string, cost: int, salt: bytes) -> string?
+pure platform(crypto_password) fn verifyHash(password: string, hash: string) -> int
+pure platform(crypto_password) fn passwordFailure() -> string
 
 // ---- Signatures ----
 
@@ -364,19 +355,22 @@ native(crypto_password) fn passwordFailure() -> string
 /// message by the private key of publicKey (32 bytes). It's strict, as
 /// Go's crypto/ed25519 is: a signature that isn't canonical, or a key
 /// that's no point of the curve, doesn't verify.
-pub native fn ed25519Verify(publicKey: bytes, message: bytes, signature: bytes) -> bool
+pub pure platform fn ed25519Verify(publicKey: bytes, message: bytes, signature: bytes) -> bool
 
 /// The Ed25519 signature of message (64 bytes) by privateKey: its 32-byte
 /// seed, or the 64 bytes Go and `asuka update keygen` keep (the seed, then
 /// the public key). A key of another size throws.
-pub native fn ed25519Sign(privateKey: bytes, message: bytes) -> bytes
+pub pure platform fn ed25519Sign(privateKey: bytes, message: bytes) -> bytes
 
 /// The public key (32 bytes) of an Ed25519 private key.
-pub native fn ed25519PublicKey(privateKey: bytes) -> bytes
+pub pure platform fn ed25519PublicKey(privateKey: bytes) -> bytes
 
-/// A new Ed25519 private key, from the system's randomness: 64 bytes, the
-/// seed then the public key, as Go keeps them.
-pub native fn ed25519NewKey() -> bytes
+/// The Ed25519 private key of seed (32 random bytes: platform/random's
+/// bytes(32)): 64 bytes, the seed then the public key, as Go keeps them.
+/// A seed of another size throws.
+///
+///   let key = crypto.ed25519Key(seed: random.bytes(32))
+pub pure platform fn ed25519Key(seed: bytes) -> bytes
 
 // The same, and RSA's and ECDSA's, with keys read from PEM, DER or JWKs:
 
@@ -503,15 +497,19 @@ pub struct PrivateKey {
 
   /// The key as PEM, encrypted with password: -----BEGIN ENCRYPTED
   /// PRIVATE KEY-----, PKCS#8's PBES2 as OpenSSL 3 writes it
-  /// (PBKDF2-HMAC-SHA256 of 600000 iterations, a random salt;
-  /// AES-256-CBC), what OpenSSL (openssl pkey) and decryptPrivateKey
-  /// read. The iterations take time on purpose (a guess at the password
-  /// takes as long): it runs on another thread.
+  /// (PBKDF2-HMAC-SHA256 of 600000 iterations; AES-256-CBC), what
+  /// OpenSSL (openssl pkey) and decryptPrivateKey read; random is 32
+  /// random bytes, its salt and IV (new each time). The iterations take
+  /// time on purpose (a guess at the password takes as long): it runs on
+  /// another thread. random of another size throws invalidArgument.
   ///
-  ///   try fs.writeText("key.pem", try await key.encryptedPEM(password: password))
-  async fn encryptedPEM(password: string) -> string {
+  ///   try fs.writeText("key.pem", try await key.encryptedPEM(password: password, random: random.bytes(32)))
+  async fn encryptedPEM(password: string, random: bytes) throws -> string {
+    if random.count() != 32 {
+      throw CryptoError.invalidArgument("encryptedPEM takes 32 random bytes: its salt and IV")
+    }
     let key = der
-    return await spawn { pemOf(encryptKey(key, password.bytes(), 600000), "ENCRYPTED PRIVATE KEY") }
+    return await spawn { pemOf(encryptKey(key, password.bytes(), 600000, random) ?? bytes(), "ENCRYPTED PRIVATE KEY") }
   }
 
   /// The key as a JWK, JSON, its private parts too.
@@ -617,15 +615,16 @@ pub fn privateKeyFromJWK(jwk: string) throws -> PrivateKey {
   throw CryptoError.invalidKey("it isn't a JWK: JSON with a kty")
 }
 
-/// A new private key from the system's randomness: ECDSA over P-256
-/// unless the call says, P-384, P-521 or Ed25519. RSA keys aren't made
-/// here (.rsa throws invalidArgument): they take long to make and are
-/// larger; make one with OpenSSL and read it with privateKey.
+/// A new private key made from random (32 random bytes or more:
+/// platform/random's bytes(32); the same bytes make the same key): ECDSA
+/// over P-256 unless the call says, P-384, P-521 or Ed25519. RSA keys
+/// aren't made here (.rsa throws invalidArgument): they take long to make
+/// and are larger; make one with OpenSSL and read it with privateKey.
 ///
-///   let key = try crypto.newPrivateKey()
+///   let key = try crypto.newPrivateKey(random: random.bytes(32))
 ///   let signature = try crypto.sign(key, message, scheme: .ecdsa(.sha256))
-pub fn newPrivateKey(kind: KeyKind = .ecdsaP256) throws -> PrivateKey {
-  if let der = generateKey(kindCode(kind)) {
+pub fn newPrivateKey(kind: KeyKind = .ecdsaP256, random: bytes) throws -> PrivateKey {
+  if let der = generateKey(kindCode(kind), random) {
     return try privateFrom(der)
   }
   throw CryptoError.invalidArgument(keyFailure())
@@ -774,22 +773,22 @@ fn jwkOf(der: bytes, private: bool) throws -> string {
   throw CryptoError.invalidKey(keyFailure())
 }
 
-native(crypto_pk) fn readPublic(data: bytes, pem: bool) -> bytes?
-native(crypto_pk) fn readPrivate(der: bytes) -> bytes?
-native(crypto_pk) fn keyInfo(der: bytes, private: bool) -> [int]?
-native(crypto_pk) fn publicOf(der: bytes) -> bytes?
-native(crypto_pk) fn keyParts(der: bytes, private: bool) -> [bytes]?
-native(crypto_pk) fn keyFromParts(kind: int, parts: [bytes], private: bool) -> bytes?
-native(crypto_pk) fn generateKey(kind: int) -> bytes?
-native(crypto_pk) fn pemOf(der: bytes, label: string) -> string
-native(crypto_pk) fn verifySignature(der: bytes, scheme: int, hash: int, message: bytes, signature: bytes) -> int
-native(crypto_pk) fn signMessage(der: bytes, scheme: int, hash: int, message: bytes) -> bytes?
-native(crypto_pk) fn keyFailure() -> string
+pure platform(crypto_pk) fn readPublic(data: bytes, pem: bool) -> bytes?
+pure platform(crypto_pk) fn readPrivate(der: bytes) -> bytes?
+pure platform(crypto_pk) fn keyInfo(der: bytes, private: bool) -> [int]?
+pure platform(crypto_pk) fn publicOf(der: bytes) -> bytes?
+pure platform(crypto_pk) fn keyParts(der: bytes, private: bool) -> [bytes]?
+pure platform(crypto_pk) fn keyFromParts(kind: int, parts: [bytes], private: bool) -> bytes?
+pure platform(crypto_pk) fn generateKey(kind: int, random: bytes) -> bytes?
+pure platform(crypto_pk) fn pemOf(der: bytes, label: string) -> string
+pure platform(crypto_pk) fn verifySignature(der: bytes, scheme: int, hash: int, message: bytes, signature: bytes) -> int
+pure platform(crypto_pk) fn signMessage(der: bytes, scheme: int, hash: int, message: bytes) -> bytes?
+pure platform(crypto_pk) fn keyFailure() -> string
 
 // Key files (keyfile.c): read, decrypted, written encrypted; tables of
 // their own.
-native(crypto_keyfile) fn readKeyFile(data: bytes, pem: bool) -> bytes?
-native(crypto_keyfile) fn keyFileFailure() -> string
-native(crypto_keyfile) fn keyFileStatus() -> int
-native(crypto_keydecrypt) fn decryptKeyFile(data: bytes, pem: bool, password: bytes) -> bytes?
-native(crypto_keyenc) fn encryptKey(der: bytes, password: bytes, iterations: int) -> bytes
+pure platform(crypto_keyfile) fn readKeyFile(data: bytes, pem: bool) -> bytes?
+pure platform(crypto_keyfile) fn keyFileFailure() -> string
+pure platform(crypto_keyfile) fn keyFileStatus() -> int
+pure platform(crypto_keydecrypt) fn decryptKeyFile(data: bytes, pem: bool, password: bytes) -> bytes?
+pure platform(crypto_keyenc) fn encryptKey(der: bytes, password: bytes, iterations: int, random: bytes) -> bytes?

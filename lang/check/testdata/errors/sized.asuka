@@ -71,6 +71,6 @@ struct Pixel {
   b: u8
 }
 
-native component Gauge {
+platform component Gauge {
   prop level: u8 = 0 // ERROR "level can't cross to the platform's view: a u8 doesn't cross to the platform: pass an int"
 }

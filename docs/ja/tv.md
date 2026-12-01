@@ -2,27 +2,27 @@
 
 Asuka のアプリは Apple TV と Android TV（Google TV も含む）で、テレビ純正のウィジェットを使って動きます。スマートフォンでスマートフォンのウィジェットを使うのと同じです。テレビにはタッチがありません。リモコンでフォーカスをビューからビューへ動かし、中央のボタンでフォーカスのあるビューを押します。これを行うのはプラットフォーム自身のフォーカスエンジンで、アプリのビューの上で動きます。tvOS では UIKit の、Android のテレビでは Android のフォーカスエンジンです。
 
-テレビでも同じコードが動きます。Apple TV のアプリは iOS アプリのコードからビルドされるので、iPad と同じく `@platform == .iOS` です。Android TV で動くのは Android アプリそのもので、スマートフォンとテレビで一つのビルドを共有します。`environment().tv` を見れば、アプリがテレビで動いていることがわかります。部屋の向こうから見る距離に合わせて、画面を大きく、シンプルにするのに使います。
+テレビでも同じコードが動きます。Apple TV のアプリは iOS アプリのコードからビルドされるので、iPad と同じく `@target == .iOS` です。Android TV で動くのは Android アプリそのもので、スマートフォンとテレビで一つのビルドを共有します。`environment().tv` を見れば、アプリがテレビで動いていることがわかります。部屋の向こうから見る距離に合わせて、画面を大きく、シンプルにするのに使います。
 
 ## Apple TV
 
 ```sh
-asuka dev --platform tvos .                # Apple TV シミュレーターで実行し、保存のたびに再読み込み
-asuka build --platform tvos --simulator .  # シミュレーター用のリリース .app
-asuka build --platform tvos .              # Apple TV 実機用の .ipa（dist/tvos に出力）
-asuka publish --platform tvos .            # ビルドして TestFlight にアップロード
-asuka publish --platform tvos --update .   # アプリのコードのアップデートを無線で配信
+asuka dev --target tvos .                  # Apple TV シミュレーターで実行し、保存のたびに再読み込み
+asuka build --target tvos --simulator .    # シミュレーター用のリリース .app
+asuka build --target tvos .                # Apple TV 実機用の .ipa（dist/tvos に出力）
+asuka publish --target tvos .              # ビルドして TestFlight にアップロード
+asuka publish --target tvos --update .     # アプリのコードのアップデートを無線で配信
 ```
 
-`asuka dev --platform tvos` は、Apple TV シミュレーターでアプリを動かします。起動中のものがあればそれを、なければ Apple TV 4K のシミュレーターを起動して使います（`--device` でほかのものを指定できます）。tvOS シミュレーターは Xcode の tvOS プラットフォームと一緒にインストールされます。Xcode › Settings › Components から入れるか、`xcodebuild -downloadPlatform tvOS` を実行してください。シミュレーターでは、矢印キーがリモコンの方向ボタン、Return が中央のボタン、Escape が Menu（戻る）ボタンになります。Window › Show Apple TV Remote でリモコンそのものも表示できます。
+`asuka dev --target tvos` は、Apple TV シミュレーターでアプリを動かします。起動中のものがあればそれを、なければ Apple TV 4K のシミュレーターを起動して使います（`--device` でほかのものを指定できます）。tvOS シミュレーターは Xcode の tvOS プラットフォームと一緒にインストールされます。Xcode › Settings › Components から入れるか、`xcodebuild -downloadPlatform tvOS` を実行してください。シミュレーターでは、矢印キーがリモコンの方向ボタン、Return が中央のボタン、Escape が Menu（戻る）ボタンになります。Window › Show Apple TV Remote でリモコンそのものも表示できます。
 
-`asuka build --platform tvos` は、iOS のビルドが iOS のプロビジョニングプロファイルで署名するのと同じように、アプリの ID に対応する tvOS のプロビジョニングプロファイルで署名します（`--profile` で選べます。デフォルトは App Store 用で、`--distribution` でも選べます）。iPhone アプリのプロファイルでは Apple TV アプリに署名できないので、developer.apple.com で tvOS 用のものを作ってください（Profiles › + › tvOS）。tvOS 17 以降で動きます。
+`asuka build --target tvos` は、iOS のビルドが iOS のプロビジョニングプロファイルで署名するのと同じように、アプリの ID に対応する tvOS のプロビジョニングプロファイルで署名します（`--profile` で選べます。デフォルトは App Store 用で、`--distribution` でも選べます）。iPhone アプリのプロファイルでは Apple TV アプリに署名できないので、developer.apple.com で tvOS 用のものを作ってください（Profiles › + › tvOS）。tvOS 17 以降で動きます。
 
-`asuka publish --platform tvos` は、`--platform ios` と同じように `.ipa` をビルドして App Store Connect にアップロードします。キーもオプション（`--groups`、`--review`、`--notes`、`--file`）も同じです（[ストアへの公開](shipping.md#ストアへの公開)）。Apple TV アプリは iPhone アプリと同じレコードのプラットフォームの一つで、バンドル ID と App 内課金を共有します。先に App Store Connect でそのレコードに tvOS を追加してください（アプリのページで Add Platform › tvOS）。
+`asuka publish --target tvos` は、`--target ios` と同じように `.ipa` をビルドして App Store Connect にアップロードします。キーもオプション（`--groups`、`--review`、`--notes`、`--file`）も同じです（[ストアへの公開](shipping.md#ストアへの公開)）。Apple TV アプリは iPhone アプリと同じレコードのプラットフォームの一つで、バンドル ID と App 内課金を共有します。先に App Store Connect でそのレコードに tvOS を追加してください（アプリのページで Add Platform › tvOS）。
 
-ストアのリリースのあいだ、Apple TV のアプリもスマートフォンのアプリと同じように、コードを無線で更新できます（[アプリのコードのアップデート](shipping.md#スマートフォンアプリのコードのアップデート)）。`asuka.toml` に `[updates]` を書いて作ったビルドは `platform/update` でアップデートを確認し、`asuka publish --platform tvos --update` はアプリのコードに署名して `[updates]` の指定先にアップロードします（`asuka build --platform tvos --update` は、独自のサーバー向けに `dist/tvos/updates` に書き出します）。Apple TV のアップデートは iPhone のものとは別です。Apple TV のビルドは独自のネイティブ部分（少ないホストの部品と、tvOS 向けにビルドされたパッケージだけ）を持つので、アップデートはどちらか一方のために作られ、それぞれ自分のものだけを受け取ります。変更を両方に届けるには、`--platform ios` と `--platform tvos` でそれぞれ公開してください。Android TV は同じビルドなので、Android アプリのアップデートを受け取ります。
+ストアのリリースのあいだ、Apple TV のアプリもスマートフォンのアプリと同じように、コードを無線で更新できます（[アプリのコードのアップデート](shipping.md#スマートフォンアプリのコードのアップデート)）。`asuka.toml` に `[updates]` を書いて作ったビルドは `platform/update` でアップデートを確認し、`asuka publish --target tvos --update` はアプリのコードに署名して `[updates]` の指定先にアップロードします（`asuka build --target tvos --update` は、独自のサーバー向けに `dist/tvos/updates` に書き出します）。Apple TV のアップデートは iPhone のものとは別です。Apple TV のビルドは独自のネイティブ部分（少ないホストの部品と、tvOS 向けにビルドされたパッケージだけ）を持つので、アップデートはどちらか一方のために作られ、それぞれ自分のものだけを受け取ります。変更を両方に届けるには、`--target ios` と `--target tvos` でそれぞれ公開してください。Android TV は同じビルドなので、Android アプリのアップデートを受け取ります。
 
-Apple TV のアプリがファイルを保存できるのはキャッシュだけです。tvOS はアプリに Application Support も Documents も用意しておらず、アプリが動いていないあいだにキャッシュを消すことがあります。そのため Apple TV では、`fs.appDir()`、`std/sqlite` のデータベース、ダウンロードしたアップデートはそこに置かれます。残しておく必要があるものは `std/storage`（小さな値）、iCloud（`platform/icloud`）、またはサーバーに保存してください。
+Apple TV のアプリがファイルを保存できるのはキャッシュだけです。tvOS はアプリに Application Support も Documents も用意しておらず、アプリが動いていないあいだにキャッシュを消すことがあります。そのため Apple TV では、`fs.appDir()`、`platform/sqlite` のデータベース、ダウンロードしたアップデートはそこに置かれます。残しておく必要があるものは `platform/storage`（小さな値）、iCloud（`platform/icloud`）、またはサーバーに保存してください。
 
 Apple TV でのアプリのアイコンは 5:3 のレイヤー画像です。Asuka は `asuka.toml` の `icon` からこれを作ります。アイコンを、その隅の色で塗った背景の中央に置き、二つのレイヤーに分けるので、フォーカスがアイコンに来ると tvOS がそれらを傾けて視差効果を出します。トップシェルフの画像（アプリのアイコンがホーム画面の最上段にあるとき、その上に表示される画像）も同じように作ります。`[tv]` の `banner` で両方に自分の画像を使え、`background` でアイコンの後ろの色を指定できます（[asuka.toml](asuka-toml.md#tv)）。
 
@@ -39,7 +39,7 @@ android = true
 
 するとビルドに、Android TV と Google Play が求めるものが入ります。テレビのランチャーの intent（`LEANBACK_LAUNCHER`）、タッチスクリーンと Leanback ライブラリが必須ではないという宣言（`uses-feature … required="false"`。これで Google Play が一つのアプリをスマートフォンにもテレビにも配信します）、そしてテレビのランチャーに表示されるバナー（320 × 180、`icon` または `tv.banner` から作成）です。
 
-試すには、Android Studio の Device Manager で Android TV のエミュレーター（テレビのデバイスと、Android TV か Google TV のシステムイメージ）を作り、`asuka dev --platform android --device <エミュレーターの名前> .` を実行します。エミュレーターでは、矢印キーが D-pad、Return が中央のボタン、Escape が戻るボタンです。
+試すには、Android Studio の Device Manager で Android TV のエミュレーター（テレビのデバイスと、Android TV か Google TV のシステムイメージ）を作り、`asuka dev --target android --device <エミュレーターの名前> .` を実行します。エミュレーターでは、矢印キーが D-pad、Return が中央のボタン、Escape が戻るボタンです。
 
 ## リモコン
 
@@ -120,7 +120,7 @@ component Shelf(items: [string]) {
 
 ## Apple TV のパッケージ
 
-標準ライブラリのパッケージは、ネイティブコードを持つもの（`std/http`、`std/websocket`、`std/sqlite`、`std/store`、`std/svg`）も含めて、Apple TV でも iPhone と同じように動きます。プラットフォーム SDK のパッケージは、tvOS にそのサービスがあるものが Apple TV で動きます。ただし、スマートフォンよりできることが少ないものもあります。
+標準ライブラリは、Apple TV でも iPhone と同じように動きます（`std/svg` のビューも同じです）。ファイル、ネットワーク、データを扱うプラットフォーム SDK のパッケージ（`platform/fs`、`platform/http`、`platform/websocket`、`platform/sqlite`、`platform/store`）も同様です。プラットフォーム SDK のそれ以外のパッケージは、tvOS にそのサービスがあるものが Apple TV で動きます。ただし、スマートフォンよりできることが少ないものもあります。
 
 | パッケージ | Apple TV では |
 |---|---|
@@ -146,13 +146,13 @@ component Shelf(items: [string]) {
 
 ほかのパッケージは、tvOS にないものを使うため tvOS 向けにはビルドされません。`platform/ads`（Google の広告 SDK は tvOS に対応していません）、`agerange`、`biometric`（`check` はないと答えます）、`calendar`、`camera` と `record`（Apple TV 自体にはカメラもマイクもありません）、`compose`、`contacts`、`dialog`、`health`、`liveactivity`、`nfc`、`pay`、`pdf`、`photos`、`preview`、`print`、`review`（tvOS には評価のプロンプトがありません）、`scan`、`sensors`、`sharesheet`、`shortcuts`、`transcribe`、`webauth`、`webview`、`widget`、それにデスクトップ用のもの（`tray`、`dock`、`hotkey` など）は iPhone と同じです。これらを呼ぶと `unsupported` を投げるか、ないと答えます（`biometric.check`）。
 
-## tvOS のネイティブパッケージ
+## tvOS のプラットフォームパッケージ
 
 
-ネイティブパッケージの Swift は、`Package.swift` のプラットフォームに tvOS が含まれていれば（あるいはプラットフォームを一つも挙げていなければ）、tvOS 向けにビルドされます。
+プラットフォームパッケージの Swift は、`Package.swift` のプラットフォームに tvOS が含まれていれば（あるいはプラットフォームを一つも挙げていなければ）、tvOS 向けにビルドされます。
 
 ```swift
 platforms: [.iOS("16.0"), .tvOS("17.0"), .macOS("11.0")],
 ```
 
-tvOS を挙げていないパッケージは tvOS のビルドから外れ、そのモジュールは tvOS では `unsupported` を投げます。パッケージにコードがまったくないプラットフォームと同じです（[ネイティブコード](native.md#ios-と-macosswift)）。tvOS の UIKit が iOS と違うところでは、パッケージの Swift で `#if os(tvOS)` を使って分けます。テレビのアプリに必要なエンタイトルメントは、`Package.swift` の隣の `tvOS.entitlements` に書きます。
+tvOS を挙げていないパッケージは tvOS のビルドから外れ、そのモジュールは tvOS では `unsupported` を投げます。パッケージにコードがまったくないターゲットと同じです（[プラットフォームパッケージ](native.md#ios-と-macosswift)）。tvOS の UIKit が iOS と違うところでは、パッケージの Swift で `#if os(tvOS)` を使って分けます。テレビのアプリに必要なエンタイトルメントは、`Package.swift` の隣の `tvOS.entitlements` に書きます。

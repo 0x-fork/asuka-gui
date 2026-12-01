@@ -1,6 +1,6 @@
 // Constants folded where they're known, and left to throw where they
 // overflow: the same results, and the same errors at the same lines.
-import std/os
+import platform/os
 
 fn ints() -> string {
   let a = 40
@@ -49,4 +49,3 @@ fn main() throws {
     print(try overflow(0))
   }
 }
-

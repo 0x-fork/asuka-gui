@@ -17,6 +17,7 @@
 import platform/host
 import std/json
 import std/time
+import platform/clock
 
 /// What a widget shows.
 pub struct Entry {
@@ -317,7 +318,7 @@ pub store FakeWidgets {
   /// The user taps a button or an action part of a widget of the kind,
   /// or flips its toggle to isOn: actions() gets it.
   pub fn tap(kind: string, action: string, value: string = "", isOn: bool = false, config: [string: string] = [:]) {
-    let a = Action(kind: kind, id: action, value: value, isOn: isOn, config: config, at: time.now())
+    let a = Action(kind: kind, id: action, value: value, isOn: isOn, config: config, at: clock.now())
     if readers.isEmpty() {
       pending = pending + [a]
       return

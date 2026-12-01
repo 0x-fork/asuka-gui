@@ -6,18 +6,18 @@
 
 ```sh
 asuka dev [flags] [dir]                     # このコンピューター：macOS、Windows、Linux
-asuka dev --platform ios [flags] [dir]       # iOS シミュレーター
-asuka dev --platform ios --device iphone [dir]  # 接続している iPhone（または iPad）
-asuka dev --platform android [flags] [dir]   # Android のエミュレーターまたは実機
-asuka dev --platform ios,android [dir]       # 両方のスマートフォンで同時に
-asuka dev --platform web [flags] [dir]       # ブラウザー
+asuka dev --target ios [flags] [dir]         # iOS シミュレーター
+asuka dev --target ios --device iphone [dir]    # 接続している iPhone（または iPad）
+asuka dev --target android [flags] [dir]     # Android のエミュレーターまたは実機
+asuka dev --target ios,android [dir]         # 両方のスマートフォンで同時に
+asuka dev --target web [flags] [dir]         # ブラウザー
 ```
 
-`--platform` には `ios`、`android`、`mac`、`windows`、`linux`、`web` のいずれかを指定します。`asuka build` でも同じように使えます。省略すると、今使っているコンピューター向けにアプリを実行（またはビルド）します。`ios,android` を指定すると、起動中の iOS シミュレーターと最初の Android 実機またはエミュレーターで同時にアプリを実行します。保存するたびに両方がそれぞれのプラットフォーム向けのビルドで再読み込みされ、設定、アセット、ネイティブコードを変更すると両方が起動し直します。それ以外の組み合わせでは、ターミナルを二つ開いてください。実行されるのは開発ビルドで、[`@debug`](language/control-flow.md#開発ビルド向けのコード) は true です。
+`--target` には `ios`、`android`、`mac`、`windows`、`linux`、`web` のいずれかを指定します。`asuka build` でも同じように使えます。省略すると、今使っているコンピューター向けにアプリを実行（またはビルド）します。`ios,android` を指定すると、起動中の iOS シミュレーターと最初の Android 実機またはエミュレーターで同時にアプリを実行します。保存するたびに両方がそれぞれのプラットフォーム向けのビルドで再読み込みされ、設定、アセット、プラットフォームのコードを変更すると両方が起動し直します。それ以外の組み合わせでは、ターミナルを二つ開いてください。実行されるのは開発ビルドで、[`@debug`](language/control-flow.md#開発ビルド向けのコード) は true です。
 
 `dir` はアプリのディレクトリで、デフォルトはカレントディレクトリです。ここにはアプリの `.asuka` ファイル（そのうち一つに `app` ブロックがあります）と `asuka.toml` を置きます。フラグは次のとおりです。
 
-- `--platform`：上で説明したとおりです。
+- `--target`：上で説明したとおりです。
 - `--lang`：この実行でだけ表示する言語（`de`、`zh-Hans`）か、疑似ロケールを指定します。疑似ロケールは `en-XA`（アクセント記号付きで長めのテキスト）と `ar-XB`（右から左）です。`--dir rtl` を付けると、どのアプリでも右から左にレイアウトします。[多言語対応](i18n.md)を参照してください。
 - `--once`：アプリを一度だけ起動し、ファイルの監視はしません。
 - `--debug-port`：エディターのデバッガーが接続するポートです（[デバッガー](#デバッガー)を参照）。
@@ -28,20 +28,20 @@ asuka dev --platform web [flags] [dir]       # ブラウザー
 - `--device`：iOS ではシミュレーターの名前か UDID（デフォルトは起動中の iPhone で、なければ最近の iPhone Pro を起動して使います）、接続している iPhone か iPad の名前か UDID、または接続している 1 台を表す `iphone` を指定します（[デバイス](#デバイス)を参照）。Android では adb のシリアル番号か AVD の名前を指定します（デフォルトは adb が最初に挙げるデバイスで、なければ最初の AVD を起動して使います）。
 - `--team`：iPhone で実行するときに、開発用アプリに署名する Apple Developer のチームを指定します。
 
-ブラウザーでは `--port`、`--lan`（スマートフォンのブラウザーから使えるよう、ネットワーク上に配信します）、`--no-open` が使えます。[Web](web.md#asuka-dev---platform-web) を参照してください。
+ブラウザーでは `--port`、`--lan`（スマートフォンのブラウザーから使えるよう、ネットワーク上に配信します）、`--no-open` が使えます。[Web](web.md#asuka-dev---target-web) を参照してください。
 
 実行中は、ターミナルでキーを押して操作できます。**r** でアプリを最初からやり直し（[リロードで保たれるもの](#リロードで保たれるもの)）、**i** で[インスペクター](#インスペクター)を開き、**v** でアプリの[プレビュー](#プレビュー)を一覧します（数字で一つを表示し、**0** でアプリに戻ります）。**p** は[パフォーマンスのオーバーレイ](#オーバーレイ)を表示し、**t** は[プロファイルを記録](#プロファイルを記録する)し、Ctrl-C で終了します。
 
 ## 開発用アプリ
 
-開発中、アプリは**開発用アプリ**の中で動きます。これはアプリの外側（名前、ID、アイコン、`Info.plist` またはマニフェスト、ネイティブパッケージのコード）で、`asuka dev` がプラットフォームごとに一度だけビルドし、インストールして起動します。そこへ `asuka dev` があなたのアプリを送ります。保存するたびにコンパイルし直し（数ミリ秒です）、新しいバージョンを送ります。開発用アプリはそれをその場で読み込み、アプリの状態を保ったまま、結果を報告します。
+開発中、アプリは**開発用アプリ**の中で動きます。これはアプリの外側（名前、ID、アイコン、`Info.plist` またはマニフェスト、プラットフォームパッケージのコード）で、`asuka dev` がプラットフォームごとに一度だけビルドし、インストールして起動します。そこへ `asuka dev` があなたのアプリを送ります。保存するたびにコンパイルし直し（数ミリ秒です）、新しいバージョンを送ります。開発用アプリはそれをその場で読み込み、アプリの状態を保ったまま、結果を報告します。
 
 ```
 asuka: compiled in 3.1 ms
 asuka: reloaded in 2.2 ms, 4 states kept
 ```
 
-保存した内容がコンパイルできない場合は、エラーが `file:line:col: message` の形でターミナルに表示され、アプリの上にも表示されます（[アプリに重なるエラー表示](#アプリに重なるエラー表示)を参照）。開発用アプリはそれまでのバージョンを実行し続け、次にコンパイルできたときに、そこから続きます。アプリのそれ以外の部分（`asuka.toml`、アセット、ネイティブパッケージの Swift・Kotlin・JavaScript）が変わると、開発用アプリをビルドし直し、変わっていれば再インストールしてから起動します。
+保存した内容がコンパイルできない場合は、エラーが `file:line:col: message` の形でターミナルに表示され、アプリの上にも表示されます（[アプリに重なるエラー表示](#アプリに重なるエラー表示)を参照）。開発用アプリはそれまでのバージョンを実行し続け、次にコンパイルできたときに、そこから続きます。アプリのそれ以外の部分（`asuka.toml`、アセット、プラットフォームパッケージの Swift・Kotlin・JavaScript）が変わると、開発用アプリをビルドし直し、変わっていれば再インストールしてから起動します。
 
 ## デスクトップでの実行
 
@@ -51,9 +51,9 @@ macOS、Windows、Linux では、`asuka dev` は開発用アプリをウィン�
 
 **macOS。** 開発用アプリは、リリース版と同じ形の `.app` として Asuka のキャッシュ内に置かれます。この `.app` には、`Info.plist`（`asuka.toml` の名前、bundle ID、URL スキーム、利用目的の説明文、言語）とアイコンが含まれ、アドホック署名されます。そのため、Finder から開いたときと同じく、システムからはそのアプリ自身として扱われます。Dock にはアプリの名前とアイコンが表示され、通知もアプリ自身のものになり、プライバシーに関する許可の確認（カメラ、位置情報、連絡先）もターミナルではなくアプリに対して、アプリの利用目的の説明文とともに表示されます。プロビジョニングプロファイルのエンタイトルメントが必要なパッケージ（プッシュ通知、Sign in with Apple、App Attest）は、そのプロファイルで署名したリリースビルドでしか動きません。[配布](shipping.md#macos)を参照してください。
 
-**Windows。** `asuka dev` は Windows 上でしか動きません。一方、`asuka build --platform windows` はどのシステムからでも（Zig で）ビルドでき、アプリを含む 1 つの `.exe` ができます。開発用アプリはコンソールプログラムなので、出力はターミナルに表示されます。リリース版にはコンソールがありません。
+**Windows。** `asuka dev` は Windows 上でしか動きません。一方、`asuka build --target windows` はどのシステムからでも（Zig で）ビルドでき、アプリを含む 1 つの `.exe` ができます。開発用アプリはコンソールプログラムなので、出力はターミナルに表示されます。リリース版にはコンソールがありません。
 
-**Linux。** Linux では、`asuka dev` は GTK 4 と libadwaita の上で開発用アプリを実行します。これらがインストールされている必要があります（[はじめに](getting-started.md#必要なもの)を参照）。アプリは、セッションのディスプレイ（Wayland または X11）で動きます。Mac や PC で `asuka dev --platform linux` を実行できるのは、`ASUKA_LINUX_RUN` に、ディスプレイのある Linux マシンでプログラムを実行するコマンドを指定した場合だけです。そのマシンからは、このコンピューターのファイルが同じパスで見える必要があります。たとえば VM で、`ASUKA_LINUX_RUN="orb -m ubuntu"`（OrbStack）や `ASUKA_LINUX_RUN="limactl shell default"`（Lima）のように指定します。Asuka はそのマシンのアーキテクチャー向けに開発用アプリをビルドし（Zig が必要です）、開発用アプリはネットワーク経由で `asuka dev` に接続します。接続先は、このコンピューターの最初のアドレスか、`ASUKA_DEV_HOST` に指定したアドレスです。
+**Linux。** Linux では、`asuka dev` は GTK 4 と libadwaita の上で開発用アプリを実行します。これらがインストールされている必要があります（[はじめに](getting-started.md#必要なもの)を参照）。アプリは、セッションのディスプレイ（Wayland または X11）で動きます。Mac や PC で `asuka dev --target linux` を実行できるのは、`ASUKA_LINUX_RUN` に、ディスプレイのある Linux マシンでプログラムを実行するコマンドを指定した場合だけです。そのマシンからは、このコンピューターのファイルが同じパスで見える必要があります。たとえば VM で、`ASUKA_LINUX_RUN="orb -m ubuntu"`（OrbStack）や `ASUKA_LINUX_RUN="limactl shell default"`（Lima）のように指定します。Asuka はそのマシンのアーキテクチャー向けに開発用アプリをビルドし（Zig が必要です）、開発用アプリはネットワーク経由で `asuka dev` に接続します。接続先は、このコンピューターの最初のアドレスか、`ASUKA_DEV_HOST` に指定したアドレスです。
 
 ## リロードで保たれるもの
 
@@ -81,10 +81,10 @@ macOS、Windows、Linux では、`asuka dev` は開発用アプリをウィン�
 
 ## リロード
 
-Asuka は、アプリのディレクトリとそのローカルの依存関係（`asuka.toml` の `file:`）のディレクトリを監視し、次の変更を検知します。
+Asuka は、アプリのディレクトリとそのローカルの依存関係（`asuka.toml` の `[dependencies]` に書いたディレクトリ。`"../colors"`）のディレクトリを監視し、次の変更を検知します。
 
 - `.asuka` ファイル：コンパイルして、その場でリロードします。
-- `asuka.toml` と `asuka.lock`、`assets/` 以下のファイル、言語のカタログ、ネイティブパッケージの Swift・Kotlin・JavaScript、`Info.plist` とエンタイトルメント：開発用アプリをビルドし直して起動します（アプリは何もない状態から始まります）。
+- `asuka.toml`、`assets/` 以下のファイル、言語のカタログ、プラットフォームパッケージの Swift・Kotlin・JavaScript、`Info.plist` とエンタイトルメント：開発用アプリをビルドし直して起動します（アプリは何もない状態から始まります）。
 
 `.` で始まるディレクトリと、`testdata`、`build`、`dist`、`node_modules` は監視の対象外です。
 
@@ -94,18 +94,18 @@ Asuka は、アプリのディレクトリとそのローカルの依存関係�
 
 **iOS シミュレーター**は Mac とネットワークを共有するので、特に設定はいりません。
 
-**Android のエミュレーターや実機**：`asuka dev` は、エミュレーターにも USB で接続した実機にも adb 経由で接続します。実機の場合は、開発者向けオプションで USB デバッグを有効にし、ケーブルで接続して確認ダイアログで許可したら、`adb devices` に表示されることを確かめます。`asuka dev --platform android` は、実機かエミュレーターかを問わず、adb が最初に挙げるデバイスを使います。複数ある場合は、`--device` にシリアル番号を指定して選んでください。
+**Android のエミュレーターや実機**：`asuka dev` は、エミュレーターにも USB で接続した実機にも adb 経由で接続します。実機の場合は、開発者向けオプションで USB デバッグを有効にし、ケーブルで接続して確認ダイアログで許可したら、`adb devices` に表示されることを確かめます。`asuka dev --target android` は、実機かエミュレーターかを問わず、adb が最初に挙げるデバイスを使います。複数ある場合は、`--device` にシリアル番号を指定して選んでください。
 
-**iPhone**（または iPad）では Xcode 26 以降が必要です。iPhone をケーブルで接続してロックを解除し、「信頼」をタップします。次に「設定」›「プライバシーとセキュリティ」で「デベロッパモード」をオンにします（iPhone が一度 Xcode に接続されると表示されます。オンにすると iPhone が再起動します）。あとは `asuka dev --platform ios --device iphone` で実行できます。複数台つないでいる場合は、`--device` に名前か UDID を指定します（一覧は `xcrun devicectl list devices` で確認できます）。
+**iPhone**（または iPad）では Xcode 26 以降が必要です。iPhone をケーブルで接続してロックを解除し、「信頼」をタップします。次に「設定」›「プライバシーとセキュリティ」で「デベロッパモード」をオンにします（iPhone が一度 Xcode に接続されると表示されます。オンにすると iPhone が再起動します）。あとは `asuka dev --target ios --device iphone` で実行できます。複数台つないでいる場合は、`--device` に名前か UDID を指定します（一覧は `xcrun devicectl list devices` で確認できます）。
 
 - **署名**：開発用アプリは、あなたのチームの開発用証明書で署名されます。チームは `--team`、`ASUKA_TEAM_ID`、`asuka.toml` の `ios.team` の順に探し、どれもなければキーチェーンにある Apple Development 証明書のチームを使います。初回の実行では、必要な開発用プロビジョニングプロファイルを Xcode に作らせます。このとき iPhone がチームに登録され、アプリが使うケイパビリティ（プッシュ通知、App Groups など）が有効になります。使われるのは Xcode の「設定」›「アカウント」の Apple ID か、`ASUKA_ASC_KEY_ID`（または `ios.appStoreConnect`）で指定した [App Store Connect API キー](shipping.md)です。チームの既存のプロファイルが合うなら（ワイルドカードのものも含め）、そのまま使います。
 - **Mac への接続**：ケーブルでつないでいれば、Xcode と同じように、Mac がケーブル経由で開発用アプリに接続します。iPhone はどのネットワークにもつながっている必要がありません。ケーブルがないときは、開発用アプリがネットワーク経由で `asuka dev` に接続します。Mac のアドレス（または `ASUKA_DEV_HOST` のアドレス）を順に試し、ポートは空いていれば 8791 です。iOS は一度だけ、このアプリがネットワーク上のデバイスを探してよいかを尋ねるので、許可してください（あとから「設定」›「アプリ」›「ローカルネットワーク」でもオンにできます）。どちらの場合も、`asuka dev` が起動し直せば開発用アプリは自動でつなぎ直し、ホーム画面から開き直しても `asuka dev` を見つけられます。開発用アプリが接続できない場合は、何を確かめればよいかを Asuka が表示します。
 
-**テレビ**：`asuka dev --platform tvos` は Apple TV シミュレーターで、`asuka dev --platform android --device <名前>` は Android TV のエミュレーターか adb でつながるテレビでアプリを動かします。[テレビ](tv.md)を参照してください。
+**テレビ**：`asuka dev --target tvos` は Apple TV シミュレーターで、`asuka dev --target android --device <名前>` は Android TV のエミュレーターか adb でつながるテレビでアプリを動かします。[テレビ](tv.md)を参照してください。
 
-**ウォッチ**：`asuka dev --platform watchos` は Apple Watch のシミュレーターで、`asuka dev --platform wearos` は Wear OS のエミュレーターか adb がつながるウォッチでアプリを動かします。[Apple Watch と Wear OS](watch.md) を参照してください。
+**ウォッチ**：`asuka dev --target watchos` は Apple Watch のシミュレーターで、`asuka dev --target wearos` は Wear OS のエミュレーターか adb がつながるウォッチでアプリを動かします。[Apple Watch と Wear OS](watch.md) を参照してください。
 
-**スマートフォンのブラウザー**：`asuka dev --platform web --lan` でアプリをネットワーク上に配信すると、開くべきアドレスが表示されます。最初のアドレスは QR コードでも表示されるので、スマートフォンのカメラで読み取れます。
+**スマートフォンのブラウザー**：`asuka dev --target web --lan` でアプリをネットワーク上に配信すると、開くべきアドレスが表示されます。最初のアドレスは QR コードでも表示されるので、スマートフォンのカメラで読み取れます。
 
 ## アセット
 
@@ -168,13 +168,13 @@ asuka: the debugger (an editor's, by DAP): 127.0.0.1:8791
 
 ポートは 8791 です。ほかの `asuka dev` がすでに使っていれば空いているポートになり、`--debug-port` で指定することもできます。
 
-**VS Code** では、`editors/vscode` の拡張機能（[エディター](#エディター)を参照）が `launch.json` に二つの構成を追加します。**Asuka: Run and Debug** はアプリの `asuka dev` をターミナルで実行し、アプリが動き出したら接続します。`platform`、`device`、`args` でどこでどう動かすかを指定でき、デバッグを止めると `asuka dev` も止まります。**Asuka: Attach to asuka dev** は、自分で起動した `asuka dev` にその `port` で接続します。`launch.json` がなければ、`.asuka` ファイルで F5 を押すと、ワークスペースのアプリをこのコンピューターで実行してデバッグします。
+**VS Code** では、`editors/vscode` の拡張機能（[エディター](#エディター)を参照）が `launch.json` に二つの構成を追加します。**Asuka: Run and Debug** はアプリの `asuka dev` をターミナルで実行し、アプリが動き出したら接続します。`target`、`device`、`args` でどこでどう動かすかを指定でき、デバッグを止めると `asuka dev` も止まります。**Asuka: Attach to asuka dev** は、自分で起動した `asuka dev` にその `port` で接続します。`launch.json` がなければ、`.asuka` ファイルで F5 を押すと、ワークスペースのアプリをこのコンピューターで実行してデバッグします。
 
 ```json
 {
   "version": "0.2.0",
   "configurations": [
-    { "type": "asuka", "request": "launch", "name": "Asuka: Run and Debug", "app": "${workspaceFolder}", "platform": "ios" },
+    { "type": "asuka", "request": "launch", "name": "Asuka: Run and Debug", "app": "${workspaceFolder}", "target": "ios" },
     { "type": "asuka", "request": "attach", "name": "Asuka: Attach to asuka dev", "port": 8791 }
   ]
 }
@@ -198,7 +198,7 @@ dap.configurations.asuka = {
 - **止まった場所**：コールスタックと、各フレームの変数（引数、`let` と `var`、`self`、コンポーネントの `state` の現在の値）が、Asuka での書き方のまま表示されます。構造体のフィールド、列挙型の関連値、配列・マップ・セットの要素は展開して見られます。
 - **式の評価**：一時停止中に、見ているフレームで式を評価できます。名前へのホバー、ウォッチビュー、デバッグコンソールから使えます。式はその行のコードと同じようにコンパイルされてデバイスの上で実行され、結果は変数と同じ形で表示され、中身も展開できます。これはアプリのコードそのものです。呼び出したもの（関数やストアのメソッド）は実際に動き、その結果も残ります（書き込んだ state は変わり、アプリが再開すると画面に反映されます）。評価中はブレークポイントでもエラーでも止まりません。フレームの変数への代入は式ではないので、この方法で値を変えることはできません。式の中で `await` は使えません。
 - **続行、ステップオーバー、ステップイン、ステップアウト、一時停止。** 一時停止すると、アプリが次にコードを実行したとき（タップやタイマー）に止まります。何もしていないアプリはコードを実行しません。
-- **デバイスごとに一つのスレッド**：`asuka dev --platform ios,android` では、iPhone とエミュレーターがそれぞれ別々に止まり、別々に再開します。
+- **デバイスごとに一つのスレッド**：`asuka dev --target ios,android` では、iPhone とエミュレーターがそれぞれ別々に止まり、別々に再開します。
 - アプリの出力はエディターのデバッグコンソールに表示されます。
 - 一時停止中に保存すると、アプリは再開し、読み込んだ新しいコードでもブレークポイントで止まります。ブレークポイントの条件とログポイントも新しいコードに合わせてコンパイルし直されます。
 
@@ -208,7 +208,7 @@ dap.configurations.asuka = {
 
 - エディターから変数の値を変えること。
 - アプリ自身のコードでは一度もそうしていないのに、アプリの型をあるインターフェースの値として使う式（アプリで `Circle` が `Shape` として使われていないのに `let s: Shape = circle` を評価するなど）：デバッガーはその旨を伝えます。
-- Web（`--platform web`）：アプリの一時停止中に、ページはメインスレッドで待機できません。
+- Web（`--target web`）：アプリの一時停止中に、ページはメインスレッドで待機できません。
 - `spawn` がワーカーで実行するコードは止まりません。
 - 一時停止中、デバイスには何も表示されません。表示されるのはエディターだけです。
 - 接続できるエディターは一度に一つです。後から接続したものが引き継ぎます。
@@ -288,13 +288,13 @@ app.asuka:14:9: error[write-in-binding]: can't assign to count here
 
 `asuka explain write-in-binding` を実行すると、そのページがターミナルに、あなたの言語（`LANG`）で、インストールしたバージョンのものが表示されます。ルールがある理由、破ったときの直し方、ルールを破るプログラムと破らないプログラムです。すべてのコードは[エラーコード](errors/README.md)にあります。
 
-`asuka check --json` と `asuka test --json` は、代わりに 1 行に 1 つの JSON オブジェクトを書き出します。ツールやコーディングエージェント向けで、`code`、`severity`、`file`、`range`（行と列は 1 から）、`message`、`help`、`url` を持ち、一部のプラットフォームだけのものには `platforms` も付きます。エディターにもコードが表示され、そのページにリンクされます。
+`asuka check --json` と `asuka test --json` は、代わりに 1 行に 1 つの JSON オブジェクトを書き出します。ツールやコーディングエージェント向けで、`code`、`severity`、`file`、`range`（行と列は 1 から）、`message`、`help`、`url` を持ち、一部のターゲットだけのものには `targets` も付きます。エディターにもコードが表示され、そのページにリンクされます。
 
 `asuka dev`、`asuka run`、`asuka test` で動かしているあいだは、コアも状態の中で見つけた問題をコード付きで報告します。互いを起こし続けるエフェクト（`effect-loop`。エフェクトの行と、最後に書き込んだ状態も示します）、使ってもいない別の load を待った load（`load-waterfall`）、`loading` を読むものがないまま前の答えを 2 秒表示している load（`long-hold`）、1,000 を超えるバインディングを 2 回実行させた書き込み（`wide-fanout`）、同じ更新の中でバインディングをもう一度実行させたエフェクトの書き込み（`effect-in-effect-pass`）です。コードの場所ごとに 1 回だけ、開発用アプリのログと一緒に表示されます。リリースビルドではこれらを検査しませんが、クラッシュレポートにはパニックのコードが記録されます。
 
 ## エディター
 
-`asuka lsp` は Asuka の言語サーバーです。`.asuka` ファイルに対して、入力中の診断、補完、`///` のドキュメントを表示するホバー、定義へのジャンプ、参照の検索、名前の変更、フォーマット（`asuka fmt` と同じもの）、シンボル、シグネチャヘルプ、セマンティックハイライトを提供します。保存していない変更も含めて、編集中のパッケージと、それをインポートするパッケージをチェックします。
+`asuka lsp` は Asuka の言語サーバーです。`.asuka` ファイルに対して、入力中の診断、補完、`///` のドキュメントを表示するホバー（import では、そのパッケージが純粋かプラットフォームパッケージか、とその理由）、定義へのジャンプ、参照の検索、名前の変更、フォーマット（`asuka fmt` と同じもの）、シンボル、シグネチャヘルプ、セマンティックハイライトを提供します。保存していない変更も含めて、編集中のパッケージと、それをインポートするパッケージをチェックします。
 
 VS Code 用の拡張機能は `editors/vscode` にあります。この言語のハイライトを加え、`asuka lsp` を実行し（`PATH` にある `asuka`、または `asuka.server.path` で指定したもの）、プレビューを表示し、`asuka dev` が動かすアプリをデバッグします（[デバッガー](#デバッガー)を参照）。
 
@@ -341,6 +341,7 @@ ASUKA_SCRIPT="tap:Add;tap:Add" ASUKA_SNAPSHOT=shot.png asuka dev    # 先に操�
 
 - `asuka cache stats` は、キャッシュの場所とサイズ、ビルドが必要なものをキャッシュから見つけられた回数を表示します。
 - `asuka cache clean` はキャッシュを空にします。次のビルドでは、すべてがコンパイルし直されます。
+- ビルド時に作られる値（[ファイルの値](language/declarations.md#ファイルの値)）と `asuka test` で通ったテスト（[結果の保持](testing.md#結果の保持)）も保存されるので、変わっていないコードではどちらもやり直しません。ビルド時に値を作るにはコアのランナーが要り、初回は C コンパイラーでそれをビルドします。C コンパイラーがなければ `asuka check` が一度だけそう知らせ、値はアプリの起動時に作られます。
 - キャッシュは 10 GB 以内に保たれ、最も長く使われていないものから削除されます。`ASUKA_CACHE_MAX` で別の上限を（`ASUKA_CACHE_MAX=20G`、`500M`、上限なしなら `0`）、`ASUKA_CACHE` で別の場所を指定できます。
 
 ## よくある問題
@@ -356,7 +357,7 @@ ASUKA_SCRIPT="tap:Add;tap:Add" ASUKA_SNAPSHOT=shot.png asuka dev    # 先に操�
 - **Java**：Gradle にはバージョン 17〜24 の JDK が必要です。`JAVA_HOME` がその範囲ならそれが使われ、そうでなければ Android Studio に同梱の JDK が使われます。Android Studio はインストーラーか JetBrains Toolbox が置いた場所から探します（Windows では Program Files か `%LOCALAPPDATA%\Programs`）。それもなければ、インストール済みの JDK のうち範囲内で最も新しいものが使われます。どれもないときはビルドがそう伝えるので、`JAVA_HOME` をその範囲の JDK に設定してください。
 - **Android の初回ビルドが遅い**：初回だけ、Gradle が自分自身と Android のライブラリをダウンロードするためです。
 - **実機にリリースビルドが入っている**：`asuka build` でインストールしたアプリ（署名鍵が異なります）は、開発用アプリをインストールするために、データごとアンインストールされます。
-- **`asuka dev --platform windows runs the app on this computer`**：`asuka dev` で Windows のアプリを実行できるのは、Windows 上だけです。ほかのシステムでは `asuka build --platform windows` でビルドし、できたフォルダーを PC にコピーしてください。
+- **`asuka dev --target windows runs the app on this computer`**：`asuka dev` で Windows のアプリを実行できるのは、Windows 上だけです。ほかのシステムでは `asuka build --target windows` でビルドし、できたフォルダーを PC にコピーしてください。
 - **Linux での `... isn't installed`**：アプリには GTK 4.14 以降と libadwaita 1.5 以降が必要です。また、パッケージによっては独自のライブラリが必要です。`WebView` には WebKitGTK 6.0、動画とオーディオには GStreamer、セキュアストレージには libsecret が必要です。足りないライブラリはエラーメッセージに示されるので、ディストリビューションのパッケージマネージャーでインストールしてください。
 - **Linux のアプリが開かない**：アプリにはディスプレイが必要です。SSH 経由や CI では Xvfb（`xvfb-run -a`）の下で実行し、D-Bus を使う機能のためにセッションバス（`dbus-run-session`）も用意してください。
 - **最初からやり直す**：Asuka のビルド、キャッシュ、アプリの開発用データは、Asuka のキャッシュディレクトリにあります。場所は Mac では `~/Library/Caches/asuka`、Linux では `~/.cache/asuka`、Windows では `%LocalAppData%\asuka` です。`asuka cache clean` でこのディレクトリを空にすると、データのない状態から、すべてをビルドし直せます。

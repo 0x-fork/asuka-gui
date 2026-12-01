@@ -1,7 +1,7 @@
-// std/os in tests: a fake process (arguments, environment, stdin),
+// platform/os in tests: a fake process (arguments, environment, stdin),
 // what's written kept, main run as the program would run it.
 
-import std/os
+import platform/os
 
 fn greet() {
   let name = os.args().first() ?? "world"

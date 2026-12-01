@@ -43,7 +43,8 @@ app { Counter() }
   another language.
 - **Native controls**: stacks and tabs with the platform's navigation,
   lists, text fields, pickers, sheets, alerts, menus, web views, video,
-  and your own native views.
+  and views of your own in Swift, Kotlin, JavaScript or C (platform
+  packages).
 - **`asuka dev`**: each save compiles the app to bytecode and reloads it
   in the running app in milliseconds, its state kept: on the simulator,
   an emulator or a phone, in a browser, or as a window on your Mac, PC
@@ -71,7 +72,7 @@ curl -fsSL https://asuka.egoist.dev/install.sh | sh
 # Windows, in PowerShell: irm https://asuka.egoist.dev/install.ps1 | iex
 asuka new hello
 cd hello
-asuka dev --platform ios     # or android, web; on a Mac, PC or Linux, asuka dev alone runs it there
+asuka dev --target ios       # or android, web; on a Mac, PC or Linux, asuka dev alone runs it there
 asuka test                   # its test blocks
 ```
 

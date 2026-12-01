@@ -19,9 +19,13 @@ import (
 // optimizer (opt_inline.go), so a pipeline of literals is one loop of
 // their bodies, no closure made, no call, no allocation but its result.
 //
-// An array's map, filter, reduce, count(where:), any, all, find and
-// index(where:) with a closure are loops of their own the same way
-// (eager: each one's loop runs to its end before the next method's).
+// An array's map, filter, reduce, count(where:), any, all, find,
+// index(where:) and compactMap with a closure are loops of their own the
+// same way (eager: each one's loop runs to its end before the next
+// method's). flatMap, grouped(by:) and a map's mapValues and filter
+// stay the runtime's calls: as loops they were no faster, measured
+// (rfcs/0018), the runtime's own loop calling the closure as cheaply as
+// a loop here reaches each element.
 
 // fuseSteps are the steps a fused pipeline lowers, by their builtins.
 var fuseSteps = map[string]bool{

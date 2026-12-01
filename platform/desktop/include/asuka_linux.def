@@ -1479,7 +1479,7 @@ SYM(GLIB, gint, g_file_open_tmp, (const gchar *tmpl, gchar **name_used, GError *
 SYM(GLIB, gboolean, g_file_set_contents, (const gchar *filename, const gchar *contents, gssize length, GError **error))
 SYM(GOBJECT, void, g_object_set_data_full, (GObject *object, const gchar *key, gpointer data, GDestroyNotify destroy))
 
-// ---- Native packages: libsoup's WebSockets (std/websocket) ----
+// ---- Native packages: libsoup's WebSockets (platform/websocket) ----
 SYM(SOUP, void, soup_session_websocket_connect_async, (SoupSession *session, SoupMessage *msg, const char *origin, char **protocols, int io_priority, GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data))
 SYM(SOUP, SoupWebsocketConnection *, soup_session_websocket_connect_finish, (SoupSession *session, GAsyncResult *result, GError **error))
 SYM(SOUP, void, soup_websocket_connection_send_text, (SoupWebsocketConnection *self, const char *text))

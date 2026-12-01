@@ -3,7 +3,7 @@
 // that only moves when nothing else can run (a sleep in a test takes no
 // time), and reports each as "ok name" or "FAIL name: message". A test
 // mounts views on the fake host (test.mount: core/host/fake/uitest.h),
-// and has an empty directory of its own as the app's (std/fs's
+// and has an empty directory of its own as the app's (platform/fs's
 // appDir), removed after it. With -leaks, a test also fails when objects
 // it made outlive it (its owner disposed, everything it started
 // settled): what it made and didn't free, such as a reference cycle.
@@ -162,9 +162,20 @@ static void settle(ak_future *fut) {
 	}
 }
 
+// listed reports whether name is one of the n bytes of NUL-ended names.
+static bool listed(const char *names, size_t n, const char *name) {
+	for (size_t at = 0; at < n;) {
+		const char *nul = memchr(names + at, 0, n - at);
+		size_t len = nul ? (size_t)(nul - (names + at)) : n - at;
+		if (len == strlen(name) && memcmp(names + at, name, len) == 0) return true;
+		at += len + 1;
+	}
+	return false;
+}
+
 int main(int argc, char **argv) {
-	bool test = false, aot = false, app = false, leaks = false, count = false, program = false, diag = true, bench = false;
-	const char *pattern = NULL, *path = NULL, *name = "main", *cover = NULL;
+	bool test = false, aot = false, app = false, leaks = false, count = false, program = false, diag = true, bench = false, consts = false, inputs = false;
+	const char *pattern = NULL, *path = NULL, *name = "main", *cover = NULL, *only = NULL;
 	ak_prop_options prop = {.cases = 100};
 	ak_bench_options bopts = {.time_ns = 1000000000LL, .samples = 10};
 	ak_snap_options snaps = {0};
@@ -219,17 +230,23 @@ int main(int argc, char **argv) {
 			snaps.ci = true;
 		} else if (strcmp(argv[i], "-cover") == 0 && i + 1 < argc) {
 			cover = argv[++i];
-		} else if (strcmp(argv[i], "-platform") == 0 && i + 1 < argc) {
+		} else if (strcmp(argv[i], "-target") == 0 && i + 1 < argc) {
 			static const char *names[] = {"", "ios", "android", "macos", "windows", "web", "linux"};
 			const char *want = argv[++i];
 			uint8_t p = 0;
 			for (uint8_t k = 1; k < sizeof names / sizeof *names; k++)
 				if (strcmp(names[k], want) == 0) p = k;
 			if (!p) {
-				fprintf(stderr, "asuka-run: -platform %s: one of ios, android, macos, windows, web, linux\n", want);
+				fprintf(stderr, "asuka-run: -target %s: one of ios, android, macos, windows, web, linux\n", want);
 				return 2;
 			}
 			ak_uitest_set_platform(p);
+		} else if (strcmp(argv[i], "-only") == 0 && i + 1 < argc) {
+			only = argv[++i];
+		} else if (strcmp(argv[i], "-inputs") == 0) {
+			inputs = true;
+		} else if (strcmp(argv[i], "-consts") == 0) {
+			consts = true;
 		} else if (strcmp(argv[i], "-test") == 0) {
 			test = true;
 			if (i + 2 < argc && argv[i + 1][0] != '-') pattern = argv[++i];
@@ -238,7 +255,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (!path && !aot) {
-		fprintf(stderr, "usage: asuka-run [-leaks] [-count] [-no-diag] [-diag-json] [-test [pattern]] [-app] [-platform name] (module.akb | -aot)\n"
+		fprintf(stderr, "usage: asuka-run [-leaks] [-count] [-no-diag] [-diag-json] [-test [pattern]] [-only file] [-inputs] [-app] [-consts] [-target name] (module.akb | -aot)\n"
 		                "       asuka-run -main [-program name] (module.akb | -aot) [-- args...]\n");
 		return 2;
 	}
@@ -264,6 +281,8 @@ int main(int argc, char **argv) {
 	ak_snap_builtins_init();
 	ak_bench_builtins_init();
 	ak_cover_builtins_init();
+	if (consts) ak_consts_builtins_init();
+	if (inputs) ak_inputs_init();
 	ak_snap_init(&snaps);
 	if (!prop.fuzz_ns && !prop.fuzz_cases) prop.fuzz_ns = 10000000000LL;
 	ak_signal_set_error_handler(on_error, NULL);
@@ -310,11 +329,16 @@ int main(int argc, char **argv) {
 			ak_uitest_set_app(build);
 			ak_release(build);
 		}
+		// -only file: the tests to run, by name, each ended by a NUL (asuka
+		// test's: those whose results it doesn't keep).
+		size_t nonly = 0;
+		uint8_t *onlys = only ? read_file(only, &nonly) : NULL;
 		uint32_t nt = ak_module_ntests(m);
 		for (uint32_t i = 0; i < nt; i++) {
 			uint32_t fi;
 			const char *name = ak_module_test(m, i, &fi);
 			if (pattern && !strstr(name, pattern)) continue;
+			if (only && !listed((const char *)onlys, nonly, name)) continue;
 			bool is_bench = ak_module_test_bench(m, i), is_prop = ak_module_test_nparams(m, i) > 0;
 			// -bench runs the benches; without it, each runs once, one
 			// iteration, as a test: what it checks holds, and it runs.
@@ -348,6 +372,7 @@ int main(int argc, char **argv) {
 			fflush(stdout);
 		}
 		current = NULL;
+		ak_free(onlys);
 	}
 	if (app) {
 		int32_t ai = ak_module_app(m);

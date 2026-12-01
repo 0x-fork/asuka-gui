@@ -49,3 +49,59 @@ Boundary {
   on error(e) { Text("Something went wrong: {e.message}") }
 }
 ```
+
+## 函数会抛出哪些错误
+
+编译器会推断每个函数可能抛出哪些错误：它自己抛出的，加上它用 `try` 调用的函数抛出的，再减去它的 catch 接住的。如果一串 `catch` 把这些错误全部接住，它就接住了一切：外面的函数不需要 `throws`，这样的 catch 表达式也能用在 `try` 用不了的地方，就像带 `catch e` 的那样：
+
+```asuka check
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 503)
+}
+
+fn status(online: bool) -> string {   // 不需要 throws：send 抛出的每种错误都被接住了
+  do {
+    return "sent {try send(online: online)}"
+  } catch MailError.offline {
+    return "offline"
+  } catch MailError.server(code) {
+    return "the server said {code}"
+  }
+}
+
+fn describe(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {                    // 不需要 _：各个分支接住了 send 抛出的错误
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+```
+
+漏掉一种错误的 catch 和以前一样：函数必须标记 throws，编译器会指出漏过去的是什么（`ParseError gets past them`）。用 `Error("…")` 创建的错误、闭包或接口方法抛出的错误、平台包自己的代码抛出的错误，都可能是任何错误：只有接住一切的 catch 才能接住它们。故障（溢出、下标越界）也不属于任何集合：它会穿过没有接住一切的 catch 链，没有 `_` 的 `match` 也会把它继续抛出，直到最近的接住一切的 catch 或 `Boundary`。
+
+`throws(MailError, ParseError)` 写明错误集合，适合调用方需要依赖它的函数（包里 `pub` 的函数）：函数体只能抛出这些错误（编译器会指出它发现的其他错误：[undeclared-error](../errors/undeclared-error.md)），调用方看到的也始终是这些，不管函数体以后会抛出什么。不写括号时，集合就是函数体抛出的那些。无论哪种写法，`asuka doc` 和编辑器的悬停提示都会显示它：`fn readDir(path: string) throws(FsError) -> [Entry]`。
+
+```asuka check
+enum MailError: Error {
+  offline
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+pub fn send(text: string) throws(MailError, ParseError) {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  throw MailError.offline
+}
+```

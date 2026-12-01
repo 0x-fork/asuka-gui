@@ -337,7 +337,7 @@ test "the settings take a name, units and a reset" {
 }
 
 test "the sound tab's slider" {
-  let app = mount(Themed(), platform: .macOS)
+  let app = mount(Themed(), target: .macOS)
   app.tap("Sound")
   app.expect("Volume 60")
   app.tab()

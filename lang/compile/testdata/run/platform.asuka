@@ -1,13 +1,13 @@
-// @platform: the platform the program is compiled for, a constant. The
+// @target: the platform the program is compiled for, a constant. The
 // tests compile for iOS (the default), so only iOS's branches run; the
 // others are checked, and left out of the module (platform_test.go).
 
-let name = if @platform == .iOS { "iOS" } else { "not iOS" }
-let mobile = @platform == .iOS || @platform == .android
-let here: Platform = @platform
+let name = if @target == .iOS { "iOS" } else { "not iOS" }
+let mobile = @target == .iOS || @target == .android
+let here: Target = @target
 
 fn kind() -> string {
-  return match @platform {
+  return match @target {
     .iOS | .android => "phone"
     .macOS | .windows | .linux => "desktop"
     .web => "browser"
@@ -24,48 +24,48 @@ test "a constant" {
   print(mobile)
   print(here == .iOS)
   print(kind())
-  expect(@platform != .linux)
+  expect(@target != .linux)
 }
 
 test "if, else if and else" {
-  if @platform == .linux {
+  if @target == .linux {
     print("linux")
-  } else if @platform == .iOS {
+  } else if @target == .iOS {
     print("ios")
   } else {
     print("other")
   }
-  if !(@platform == .iOS) {
+  if !(@target == .iOS) {
     print("never")
   }
-  if (@platform == .android) {
+  if (@target == .android) {
     print("never")
   }
 }
 
 test "&& and ||" {
-  if @platform == .iOS && calls(1) {
+  if @target == .iOS && calls(1) {
     print("both")
   }
-  if calls(2) && @platform == .linux {
+  if calls(2) && @target == .linux {
     print("never")
   }
-  if @platform == .linux || calls(3) {
+  if @target == .linux || calls(3) {
     print("either")
   }
-  if calls(4) || @platform == .iOS {
+  if calls(4) || @target == .iOS {
     print("always")
   }
 }
 
 test "a match's arms" {
-  match @platform {
+  match @target {
     .linux => print("never")
     .iOS => print("ios arm")
     _ => print("never")
   }
   let n = 3
-  match @platform {
+  match @target {
     .iOS if n > 5 => print("big")
     .iOS => print("small")
     _ => print("never")
@@ -74,10 +74,10 @@ test "a match's arms" {
 
 test "a chain" {
   let x: int? = 4
-  if @platform == .iOS, let v = x {
+  if @target == .iOS, let v = x {
     print("chain {v}")
   }
-  if @platform == .web, let v = x {
+  if @target == .web, let v = x {
     print("never {v}")
   }
 }
@@ -94,13 +94,13 @@ fn no(n: int) -> bool {
 
 test "a folded side still short-circuits" {
   // The whole is false, but yes(2) runs only when no(1) is true.
-  if no(1) && (yes(2) && @platform == .linux) {
+  if no(1) && (yes(2) && @target == .linux) {
     print("never")
   }
-  if yes(3) || (no(4) || @platform == .iOS) {
+  if yes(3) || (no(4) || @target == .iOS) {
     print("always")
   }
-  if yes(5) && (no(6) && @platform == .linux) {
+  if yes(5) && (no(6) && @target == .linux) {
     print("never")
   }
 }

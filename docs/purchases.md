@@ -211,7 +211,7 @@ come from the file. Other builds buy from the App Store's sandbox: sign in
 with a sandbox account, or install a TestFlight build.
 
 **Android.** Upload a build to the internal track (`asuka publish
---platform android --track internal`), add the products in Play
+--target android --track internal`), add the products in Play
 Console, add your Google account to the license testers, and install the
 build from the track's link. License testers are never charged.
 

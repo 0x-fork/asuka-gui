@@ -50,7 +50,7 @@ var readsInPlace = map[string]bool{
 	"str.len": true, "str.bytes_len": true, "str.contains": true, "str.has_prefix": true, "str.has_suffix": true,
 	"str.find": true, "str.find_last": true, "str.is_empty": true, "str.to_int": true, "str.to_float": true,
 	"str.equals": true, "str.compare": true,
-	"os.put": true, // std/os's Writer.write: copied into the stream's buffer
+	"os.put": true, // platform/os's Writer.write: copied into the stream's buffer
 }
 
 // cfg is a function's instructions' successors (falling through,

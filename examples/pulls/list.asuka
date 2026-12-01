@@ -7,9 +7,10 @@
 import platform/device
 import std/i18n
 import std/time
+import platform/clock
 
 /// When something happened, said relative to now: "3 hours ago".
-fn ago(t: time.Time) -> string = i18n.formatRelative(t)
+fn ago(t: time.Time) -> string = i18n.formatRelative(t, now: clock.now())
 
 /// How drafts are shown.
 enum DraftFilter {
@@ -111,7 +112,7 @@ store PullList(involvement: Involvement, pulls: Pulls) {
   /// What the list asks for, loaded unless it was in the last minute.
   pub async fn show() {
     let key = "{filters.state.title()} {search}"
-    if loading || (key == loadedFor && time.now().sub(loadedAt) < 1min) { return }
+    if loading || (key == loadedFor && clock.now().sub(loadedAt) < 1min) { return }
     await refresh()
   }
 
@@ -132,7 +133,7 @@ store PullList(involvement: Involvement, pulls: Pulls) {
       total = page.total
       next = page.next
       problem = ""
-      loadedAt = time.now()
+      loadedAt = clock.now()
       loadedFor = key
     } catch e {
       if !quiet { problem = e.message }

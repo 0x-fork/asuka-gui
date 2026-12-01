@@ -99,7 +99,7 @@ func TestStandardLibrary(t *testing.T) {
 		root = r
 	}
 	os.WriteFile(filepath.Join(root, "asuka.toml"), []byte("name = \"app\"\n"), 0o644)
-	text := "import std/store\nimport std/math\n\nfn units() -> string = store.read(\"units\", \"metric\")\nfn two() -> float = math.sqrt(4)\n"
+	text := "import platform/store\nimport std/math\n\nfn units() -> string = store.read(\"units\", \"metric\")\nfn two() -> float = math.sqrt(4)\n"
 	c := newClient(t, root)
 	uri := c.openText(filepath.Join(root, "a.asuka"), text)
 	c.waitDiags(uri, noDiags)
@@ -114,8 +114,8 @@ func TestStandardLibrary(t *testing.T) {
 	if err := c.call("textDocument/hover", &p, &h); err != nil || h == nil || !strings.Contains(h.Contents.Value, "fn read<T>(key: string, def: T) -> T") {
 		t.Fatalf("hover: %v %+v", err, h)
 	}
-	p = tdp(uri, posAt(t, text, "import std/sto|re"))
-	if err := c.call("textDocument/hover", &p, &h); err != nil || h == nil || !strings.Contains(h.Contents.Value, "keeps small values") {
+	p = tdp(uri, posAt(t, text, "import platform/sto|re"))
+	if err := c.call("textDocument/hover", &p, &h); err != nil || h == nil || !strings.Contains(h.Contents.Value, "keeps small values") || !strings.Contains(h.Contents.Value, "A platform package: declares platform") {
 		t.Fatalf("package hover: %v %+v", err, h)
 	}
 	p = tdp(uri, posAt(t, text, "math.sq|rt"))
@@ -141,9 +141,9 @@ func TestCompletionImportNames(t *testing.T) {
 		text      string
 		want, not []string
 	}{
-		{"import std/time.{|}\n", []string{"Time", "now", "Zone"}, []string{"fn", "component"}},
-		{"import std/time.{now, |}\n", []string{"Time"}, []string{"now"}},
-		{"import std/time.{Ti|, now}\n", []string{"Time"}, []string{"now"}},
+		{"import std/time.{|}\n", []string{"Time", "date", "Zone"}, []string{"fn", "component"}},
+		{"import std/time.{date, |}\n", []string{"Time"}, []string{"date"}},
+		{"import std/time.{Ti|, date}\n", []string{"Time"}, []string{"date"}},
 	} {
 		i := strings.Index(tc.text, "|")
 		text := tc.text[:i] + tc.text[i+1:]

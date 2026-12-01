@@ -10,7 +10,7 @@ A program starts at `fn main()`: it takes no parameters (the arguments are `os.a
 
 ## How to fix
 
-Declare `fn main() { … }`, and read the arguments with std/os.
+Declare `fn main() { … }`, and read the arguments with platform/os.
 
 ## Wrong
 
@@ -23,7 +23,7 @@ fn main(args: [string]) {
 ## Right
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   print(os.args())

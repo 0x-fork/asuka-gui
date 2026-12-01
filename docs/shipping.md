@@ -11,7 +11,7 @@ App Review, or a Google Play track (see [Publishing](#publishing)); and
 the desktop builds' signed updates, which installed apps update to, to
 GitHub's releases or an S3 bucket (see [Updates](#updates)).
 
-| `--platform` | What it makes, in `dist` | Builds on | Given to users |
+| `--target` | What it makes, in `dist` | Builds on | Given to users |
 |---|---|---|---|
 | `ios` | `<Name>.ipa`, signed for the App Store | a Mac with Xcode | TestFlight, the App Store (`asuka publish`) |
 | `android` | `<Name>.aab`, signed with your upload key | any system with a JDK, the Android SDK and the NDK | Google Play (`asuka publish`) |
@@ -20,7 +20,7 @@ GitHub's releases or an S3 bucket (see [Updates](#updates)).
 | `linux` | `linux-<arch>/`: an install prefix, a `.tar.gz`, a `.deb`, an `.rpm` (signed with your OpenPGP key), an AppImage, a Flatpak (its manifest, and its `.flatpak` bundle where flatpak-builder is installed) | Linux with a C compiler, or any system with Zig | the `.deb`, the `.rpm`, the AppImage, the `.tar.gz`, a Flatpak; an apt and a dnf repository (`asuka publish --repo`) |
 | `web` | `web/`, a static site | any system with Zig | any web server or CDN |
 
-Without `--platform`, on a Mac, a Windows PC or a Linux machine, it
+Without `--target`, on a Mac, a Windows PC or a Linux machine, it
 builds for that computer. It builds with the platform's compiler
 (Xcode's for Apple's platforms, the NDK's for Android, the system's on
 Windows and Linux); [Zig](https://ziglang.org/download) builds for the
@@ -182,8 +182,8 @@ capability on the App ID too (Push Notifications for `platform/push`, Sign
 in with Apple for `platform/appleauth`, App Attest for `platform/integrity`,
 Declared Age Range for `platform/agerange`, iCloud with its containers for
 `platform/icloud`): turn it on at
-developer.apple.com, then make the profile again. `asuka build --platform ios` (and
-`--platform mac`) says which a profile lacks.
+developer.apple.com, then make the profile again. `asuka build --target ios` (and
+`--target mac`) says which a profile lacks.
 
 ## Variants and build constants
 
@@ -214,9 +214,9 @@ profile = "Notes Staging App Store"
 ```
 
 ```sh
-asuka build --platform ios --variant staging      # dist/staging/Notes Staging.ipa
-asuka publish --platform android --variant staging --track internal
-asuka build --platform ios                        # the release, the file's own keys
+asuka build --target ios --variant staging        # dist/staging/Notes Staging.ipa
+asuka publish --target android --variant staging --track internal
+asuka build --target ios                          # the release, the file's own keys
 ```
 
 A variant with its own ID (`idSuffix`, or an `id`) is an app of its own:
@@ -238,7 +238,7 @@ The program reads its build's constants with
 `--define KEY=VALUE` over those, for one build:
 
 ```sh
-asuka build --platform android --define API_URL=https://pr-42.example.com
+asuka build --target android --define API_URL=https://pr-42.example.com
 ```
 
 They're compiled into the app, which anyone can take apart: a server's
@@ -250,7 +250,7 @@ stays on your server, which it asks.
 ## iOS
 
 ```sh
-asuka build --platform ios
+asuka build --target ios
 ```
 
 makes a `.ipa` signed for the App Store: the app, linking only the
@@ -262,7 +262,7 @@ match installed. `--distribution ad-hoc` or `development` signs it for the
 devices of its profile instead, and `--simulator` makes an unsigned `.app`
 for the simulator.
 
-An app that uses `std/sqlite` has SQLite compiled into it, as the rest
+An app that uses `platform/sqlite` has SQLite compiled into it, as the rest
 of the app is: there's no library of its own beside it to embed or
 sign.
 
@@ -281,7 +281,7 @@ stops, saying so, if a profile lacks the group. The simulator needs
 none of this. An app with its own share sheet (`platform/sharesheet`) needs
 the group too, for its data, whatever it takes.
 
-`asuka publish --platform ios` makes it and uploads it to App Store Connect (see
+`asuka publish --target ios` makes it and uploads it to App Store Connect (see
 [Publishing](#publishing)); Apple's Transporter uploads one too.
 
 **Privacy manifest.** The App Store requires one, giving a reason for
@@ -321,7 +321,7 @@ Name it in `asuka.toml` (`android.keystore`, `android.keyAlias`), and give
 its password in the environment:
 
 ```sh
-ASUKA_KEYSTORE_PASSWORD=... asuka build --platform android
+ASUKA_KEYSTORE_PASSWORD=... asuka build --target android
 ```
 
 (`ASUKA_KEY_PASSWORD` too if the key's differs; `ASUKA_KEYSTORE` and
@@ -329,8 +329,8 @@ ASUKA_KEYSTORE_PASSWORD=... asuka build --platform android
 64-bit and 32-bit ARM phones and x86_64 (emulators, Chromebooks),
 Android 7 and later: the app compiled for each architecture. Play makes
 each phone's APK from it, with only that phone's architecture. An app
-that uses `std/sqlite` has SQLite compiled into it for each
-architecture. `asuka publish --platform android` makes it and uploads it to Google Play (see
+that uses `platform/sqlite` has SQLite compiled into it for each
+architecture. `asuka publish --target android` makes it and uploads it to Google Play (see
 [Publishing](#publishing)).
 
 `--apk` makes a signed release `.apk` with every architecture instead,
@@ -339,22 +339,22 @@ release build, or for an app given out other than through a store.
 
 **TVs**: with `asuka.toml`'s `[tv]` `android = true` the Android build is
 an Android TV app too, the same `.aab` for phones and TVs. `asuka build
---platform tvos` makes the Apple TV app, an `.ipa` signed with a tvOS
-profile, in `dist/tvos`, and `asuka publish --platform tvos` uploads it
+--target tvos` makes the Apple TV app, an `.ipa` signed with a tvOS
+profile, in `dist/tvos`, and `asuka publish --target tvos` uploads it
 (see [Publishing](#publishing)). See [TVs](tv.md).
 
-**Apple Watch**: `asuka build --platform watchos` makes a watch-only
+**Apple Watch**: `asuka build --target watchos` makes a watch-only
 app, an `.ipa` in `dist/watchos` signed with a watchOS profile (and an
 iOS one for the small iPhone app that carries it), and `asuka publish
---platform watchos` uploads it (see [Publishing](#publishing)). With
+--target watchos` uploads it (see [Publishing](#publishing)). With
 `asuka.toml`'s `[watch]` `companion = true`, the iPhone app carries its
-watch app instead: `asuka build --platform ios` builds both into one
+watch app instead: `asuka build --target ios` builds both into one
 `.ipa`. See [Apple Watch and Wear OS](watch.md).
 
-**Wear OS**: `asuka build --platform wearos` makes a standalone Wear OS
+**Wear OS**: `asuka build --target wearos` makes a standalone Wear OS
 app, an `.aab` in `dist/wearos` signed with the upload key as Android's
 is (`--apk`: an `.apk`), for Wear OS 3 and later, and `asuka publish
---platform wearos` uploads it to Google Play's Wear OS track, in the
+--target wearos` uploads it to Google Play's Wear OS track, in the
 listing of the app's ID (see [Wear OS](watch.md#wear-os)).
 
 ## Publishing
@@ -384,9 +384,9 @@ issuerId = "57246542-96fe-1a63-e053-0824d011072a"
 ```
 
 ```sh
-asuka publish --platform ios                                  # to TestFlight: the team's testers
-asuka publish --platform ios --groups "Friends, QA" --notes "Try the new sync."
-asuka publish --platform ios --review --notes @release-notes/ios --release manual
+asuka publish --target ios                                    # to TestFlight: the team's testers
+asuka publish --target ios --groups "Friends, QA" --notes "Try the new sync."
+asuka publish --target ios --review --notes @release-notes/ios --release manual
 ```
 
 It uploads the `.ipa`, waits for Apple to process it (minutes, usually;
@@ -409,11 +409,11 @@ then:
   you.
 - `--no-wait` stops once Apple has the upload.
 
-`asuka publish --platform mac --appstore` does the same for the Mac
+`asuka publish --target mac --appstore` does the same for the Mac
 App Store, with the same key: the `.pkg` (`--appstore` builds), the
 app's macOS builds and version, TestFlight for Mac, and review.
 
-`asuka publish --platform tvos` does it for the Apple TV app, with the
+`asuka publish --target tvos` does it for the Apple TV app, with the
 same key and options: the tvOS `.ipa`, signed with a tvOS App Store
 profile for the app's ID (`--profile` picks one; the iPhone app's
 profile doesn't sign it), the app's tvOS builds and version, TestFlight's
@@ -432,9 +432,9 @@ first `.aab` only in the Play Console: create the app there and upload
 its first build by hand; `asuka publish` uploads the ones after.
 
 ```sh
-asuka publish --platform android                              # the internal test track
-asuka publish --platform android --track beta --notes @release-notes/android
-asuka publish --platform android --track production --rollout 0.1
+asuka publish --target android                                # the internal test track
+asuka publish --target android --track beta --notes @release-notes/android
+asuka publish --target android --track production --rollout 0.1
 ```
 
 - `--track` is `internal` (default), `alpha` (closed testing), `beta`
@@ -456,7 +456,7 @@ instead of making one.
 ## macOS
 
 ```sh
-asuka build --platform mac
+asuka build --target mac
 ```
 
 makes `dist/darwin-arm64/<Name>.app` on a Mac: an app for Macs with
@@ -475,9 +475,9 @@ is `NSLocationUsageDescription` on the Mac, taken from
 entitlements for them (`com.apple.security.device.camera`,
 `...audio-input`, `...personal-information.location`...), without which
 an app signed with a Developer ID is refused the camera, the microphone
-or the user's data. An app's native packages' Swift is
+or the user's data. An app's platform packages' Swift is
 compiled into its executable, for the build's architecture (see
-[Native code](native.md)). An app that uses `std/sqlite` has SQLite
+[Platform packages](native.md)). An app that uses `platform/sqlite` has SQLite
 compiled into its executable too
 ([The library](data.md#the-library)).
 
@@ -501,7 +501,7 @@ Developer ID and have Apple notarize it, so Gatekeeper opens it:
 
 ```sh
 xcrun notarytool store-credentials asuka   # once: your Apple ID, team and an app-specific password
-asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize asuka
+asuka build --target mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize asuka
 ```
 
 `--notarize` sends the signed app to Apple's notary service, waits for
@@ -519,7 +519,7 @@ Make a macOS Developer ID profile for the app's ID at developer.apple.com
 (Profiles), with those capabilities on for the ID, and download it:
 
 ```sh
-asuka build --platform mac --profile Notes.provisionprofile --notarize asuka
+asuka build --target mac --profile Notes.provisionprofile --notarize asuka
 ```
 
 The profile goes in the app as `Contents/embedded.provisionprofile`, and
@@ -541,7 +541,7 @@ App Sandbox (with the network and the files the user picks), signed
 with a Mac App Store profile's certificate (Apple Distribution;
 asuka.toml's `mac.appStoreProfile`, else `--profile`, else the best match),
 and the package with the team's Mac Installer Distribution certificate.
-`asuka publish --platform mac --appstore` builds it and uploads it to
+`asuka publish --target mac --appstore` builds it and uploads it to
 App Store Connect as the iOS app goes: TestFlight's `--groups`,
 `--review` for the Mac App Store, `--notes`, and `--file` for a `.pkg`
 built before (see [Publishing](#publishing)). An app that needs a later
@@ -552,15 +552,15 @@ with `--appstore` is an error.
 ## Windows
 
 ```sh
-asuka build --platform windows               # x64, which Windows on Arm runs emulated
-asuka build --platform windows --arch arm64  # native on Arm PCs
+asuka build --target windows                 # x64, which Windows on Arm runs emulated
+asuka build --target windows --arch arm64    # native on Arm PCs
 ```
 
 makes a folder, `dist/windows-amd64/<Name>` (`windows-arm64` for Arm):
 `<Name>.exe`, the app (built for the
 architecture by clang on Windows or by Zig on any system); beside it
 `asuka-app.json`, its settings; and the app's assets. An app that uses
-`std/sqlite` has SQLite compiled into the `.exe`. The `.exe` is a GUI
+`platform/sqlite` has SQLite compiled into the `.exe`. The `.exe` is a GUI
 program (no console window) with its resources linked in: the icon at Windows's sizes, its version
 information (`version` and `build`), and a manifest that asks for the
 common controls 6, per-monitor DPI awareness and UTF-8, for Windows 10
@@ -668,7 +668,7 @@ certificate exported as a `.pfx`: the build signs the `.exe`, the
 installer and its uninstaller, the MSI and the MSIX.
 
 ```sh
-ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --platform windows
+ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --target windows
 ```
 
 The build signs it with SHA-256 and has the signature timestamped, so
@@ -687,7 +687,7 @@ and the build runs it for each file to sign instead:
 
 ```sh
 ASUKA_WINDOWS_SIGN_COMMAND='AzureSignTool sign -kvu https://vault.vault.azure.net -kvc cert -kvm -tr http://timestamp.digicert.com -td sha256 %1' \
-  asuka build --platform windows
+  asuka build --target windows
 ```
 
 An app that shows notifications (`platform/notify`) is given a shortcut in the
@@ -697,8 +697,8 @@ toasts: its AppUserModelID is asuka.toml's `id` (else one of its name).
 ## Linux
 
 ```sh
-asuka build --platform linux                # this machine's architecture, else amd64
-asuka build --platform linux --arch arm64   # amd64 or arm64
+asuka build --target linux                  # this machine's architecture, else amd64
+asuka build --target linux --arch arm64     # amd64 or arm64
 ```
 
 It builds from any system, with no GTK installed to build against
@@ -866,7 +866,7 @@ url = "https://packages.example.com/notes"   # where it's served
 s3 = { bucket = "packages", prefix = "notes", endpoint = "https://<account>.r2.cloudflarestorage.com" }
 ```
 
-With the key, `asuka build` signs the `.rpm` and the AppImage. `asuka publish --platform
+With the key, `asuka build` signs the `.rpm` and the AppImage. `asuka publish --target
 linux` then writes the `.deb` and the `.rpm` into the repository that
 `linux.repository` names (its `s3` bucket, or a directory, `dir`), or
 `--repo` (a directory, or `s3://bucket/prefix`), signed, keeping the
@@ -874,8 +874,8 @@ versions it has; the update goes where `updates` says, as before, when
 there are `updates`:
 
 ```sh
-asuka publish --platform linux --repo ../packages
-asuka publish --platform linux --arch arm64 --repo s3://packages/notes
+asuka publish --target linux --repo ../packages
+asuka publish --target linux --arch arm64 --repo s3://packages/notes
 ```
 
 In it, all written by `asuka publish` itself, in Go:
@@ -932,7 +932,7 @@ checks a downloaded `.rpm` against the keys rpm trusts (`sudo rpm
 ## The web
 
 ```sh
-asuka build --platform web
+asuka build --target web
 ```
 
 makes a static site in `dist/web`: `index.html`, the app as
@@ -1030,7 +1030,7 @@ button): the window also says when the app is up to date or can't
 update itself. `automaticChecks()`, `setAutomaticChecks(on)`,
 `automaticDownloads()`, `setAutomaticDownloads(on)`, `lastCheck()` and
 `skippedVersion()` are the user's choices, kept on the device
-(std/storage), for a settings page; `UpdateWindow { automaticChecks:
+(platform/storage), for a settings page; `UpdateWindow { automaticChecks:
 false }` doesn't check in the background until the user turns it on.
 The window's words are Asuka's, in the app's language.
 
@@ -1105,7 +1105,7 @@ file:))`); `host.log()` says what it downloaded and installed.
 
 ### Build and publish
 
-With `updates` and the secret key, `asuka build --platform mac`,
+With `updates` and the secret key, `asuka build --target mac`,
 `windows` or `linux` writes in `dist/updates`, beside the build:
 
 - `notes-1.2.0-<target>.tar.gz`, the app as installed, signed (Ed25519
@@ -1154,10 +1154,10 @@ update's archive), the manifests last,
 so no app reads a manifest whose files aren't there yet:
 
 ```sh
-asuka publish --platform mac --sign "Developer ID Application: …" --notarize asuka
-asuka publish --platform mac --arch amd64 --sign "Developer ID Application: …" --notarize asuka
-asuka publish --platform windows --arch arm64
-asuka publish --platform linux --draft
+asuka publish --target mac --sign "Developer ID Application: …" --notarize asuka
+asuka publish --target mac --arch amd64 --sign "Developer ID Application: …" --notarize asuka
+asuka publish --target windows --arch arm64
+asuka publish --target linux --draft
 ```
 
 - With `github`, to the release of the version's tag (`v1.2.0`), with the
@@ -1250,14 +1250,14 @@ place of the code compiled into the build, signed with the same key as
 desktop updates. A build made with asuka.toml's `[updates]` takes them:
 
 ```sh
-asuka build --platform ios --update      # in dist/updates: the update, signed, and its manifest
-asuka publish --platform ios --update    # built, and uploaded where [updates] says
+asuka build --target ios --update        # in dist/updates: the update, signed, and its manifest
+asuka publish --target ios --update      # built, and uploaded where [updates] says
 ```
 
-`--platform android` makes Android's, which Android TV takes too (it's
-the same build), `--platform tvos` Apple TV's, in `dist/tvos/updates`,
-`--platform watchos` Apple Watch's, in `dist/watchos/updates`, and
-`--platform wearos` a Wear OS watch's, in `dist/wearos/updates`.
+`--target android` makes Android's, which Android TV takes too (it's
+the same build), `--target tvos` Apple TV's, in `dist/tvos/updates`,
+`--target watchos` Apple Watch's, in `dist/watchos/updates`, and
+`--target wearos` a Wear OS watch's, in `dist/wearos/updates`.
 Each platform's updates are its own: an update is made for one
 platform's builds, its manifest is named for it
 (`update-tvos-<fingerprint>.json`), and an iPhone never takes an Apple
@@ -1267,11 +1267,11 @@ platform the change is for.
 An update fits only the builds whose native side it was made against:
 their *fingerprint*, of the CLI's version, the platform, the parts of
 the host the build has (a `Video`'s player, a `WebView`'s WebKit: those
-the app shows), the native code of the packages the app imports and its
+the app shows), the platform code of the packages the app imports and its
 own, the builtins the build links, its assets and asuka.toml (but for
 its version and build). An Apple TV build's differs from the iPhone
 build's: its host has fewer parts, and only the packages that list tvOS
-are built into it; a watch build's likewise, its host the watch's own. An update that needs more (a new native package or
+are built into it; a watch build's likewise, its host the watch's own. An update that needs more (a new platform package or
 asset, a permission, an element the build doesn't show) is for the next
 store build: its manifest names a fingerprint no installed build has,
 and it reaches none.
@@ -1302,7 +1302,7 @@ feature written once in Asuka, shown from a native app. (On the web, the
 build's app runs in an element of a page of yours: see
 [the web](web.md).)
 
-**iOS.** `asuka build --platform ios --xcframework` makes `dist/AsukaApp.xcframework`:
+**iOS.** `asuka build --target ios --xcframework` makes `dist/AsukaApp.xcframework`:
 the app, for devices and the simulator, with
 a Swift module interface and the app's assets. Add it to your target
 (Embed & Sign), then show the Asuka app as any view controller:
@@ -1314,14 +1314,14 @@ present(AsukaViewController(), animated: true)
 // or push it, or make it a tab, or a window's root
 ```
 
-An app that uses `std/sqlite` has SQLite in the framework, its names
+An app that uses `platform/sqlite` has SQLite in the framework, its names
 its own: a SQLite of your app's doesn't mind it.
 
-**Android.** `asuka build --platform android --aar` makes a Maven repository in
+**Android.** `asuka build --target android --aar` makes a Maven repository in
 `dist/maven`: the app's library for each ABI, its
 assets, and `AsukaActivity` declared, with its dependencies (Material,
 AndroidX) in its POM, and the optional modules the app uses (`platform/push`,
-`platform/maps`) beside it; SQLite, when the app uses `std/sqlite`, is in
+`platform/maps`) beside it; SQLite, when the app uses `platform/sqlite`, is in
 the app's library. Add the repository and the dependency the command
 prints, then start the activity:
 
@@ -1347,7 +1347,7 @@ functions and lines with the build's symbols. An error the app
 doesn't catch is reported by Asuka with its message, whatever the
 symbols.
 
-**iOS.** `asuka build --platform ios` builds the app with debug information
+**iOS.** `asuka build --target ios` builds the app with debug information
 and makes a dSYM of each binary (the app, its
 framework when it has a share sheet, its extensions), as Xcode's archive
 does, then strips the binaries. They're in `dist/<Name>.dSYMs`, beside
@@ -1361,7 +1361,7 @@ sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes.dSYMs
 upload-symbols -gsp GoogleService-Info.plist -p ios dist/Notes.dSYMs
 ```
 
-**Android.** `asuka build --platform android` keeps the app's symbol tables
+**Android.** `asuka build --target android` keeps the app's symbol tables
 for Gradle, which strips the libraries it packages and puts their
 symbols in the `.aab`, with R8's map of the Kotlin it renamed: Google
 Play symbolicates native crashes and ANRs, and deobfuscates stack
@@ -1395,7 +1395,7 @@ anyone can check that a release is what its sources make: build them
 again and compare.
 
 A release names its files as the project has them (`app.asuka`,
-`std/http/http.asuka`), not where they were on the computer that built
+`platform/http/http.asuka`), not where they were on the computer that built
 it: that's what its errors' traces say. And what a build dates (the
 files in its `.tar.gz`, `.deb`, `.rpm`, AppImage and `.zip`, a Linux
 app's release in its metainfo, the web's `version.json`, the time a
@@ -1408,7 +1408,7 @@ app's files; never the time it ran. Set it when you build from sources
 without their repository (an archive of a tag):
 
 ```sh
-SOURCE_DATE_EPOCH=1767225600 asuka build --platform linux
+SOURCE_DATE_EPOCH=1767225600 asuka build --target linux
 sha256sum dist/linux-amd64/*.deb    # the same wherever this version is built
 ```
 
@@ -1434,7 +1434,7 @@ Run the release build where your users will, before you release it:
 
 - On a phone: an iOS build with `--distribution development`, and the
   Android build from Play's internal test track (`asuka publish
-  --platform android --track internal`), which installs the APK Play makes
+  --target android --track internal`), which installs the APK Play makes
   from the `.aab`. TestFlight and a Play internal test also check what a
   simulator can't.
 - On the Mac: the signed, notarized `.dmg`, downloaded on another Mac
@@ -1515,7 +1515,7 @@ jobs:
           ASUKA_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASUKA_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASUKA_ASC_KEY: ${{ secrets.ASC_KEY }}
-        run: asuka publish --platform ios --profile $RUNNER_TEMP/app.mobileprovision --no-wait
+        run: asuka publish --target ios --profile $RUNNER_TEMP/app.mobileprovision --no-wait
       - uses: actions/upload-artifact@v4
         with: { name: ios, path: dist/*.ipa }
       - name: attach to the tag's release
@@ -1546,7 +1546,7 @@ jobs:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: echo "$KEYSTORE" | base64 --decode > $RUNNER_TEMP/upload.jks
       - name: build, and upload to Play's internal test track
-        run: asuka publish --platform android --track internal
+        run: asuka publish --target android --track internal
         env:
           ASUKA_KEYSTORE: ${{ runner.temp }}/upload.jks
           ASUKA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -1629,8 +1629,8 @@ are named after `asuka.toml`'s `name`.)
           ASUKA_APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASUKA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
-          asuka build --platform mac --arch amd64 --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+          asuka build --target mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+          asuka build --target mac --arch amd64 --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
       - name: attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1658,12 +1658,12 @@ are named after `asuka.toml`'s `name`.)
           ASUKA_WINDOWS_CERT: ${{ runner.temp }}/cert.pfx
           ASUKA_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          asuka build --platform windows
-          asuka build --platform windows --arch arm64
+          asuka build --target windows
+          asuka build --target windows --arch arm64
       - name: Linux, amd64 and arm64
         run: |
-          asuka build --platform linux
-          asuka build --platform linux --arch arm64
+          asuka build --target linux
+          asuka build --target linux --arch arm64
       - name: attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1697,7 +1697,7 @@ asuka-update.key`), give the jobs `ASUKA_UPDATE_PRIVATE_KEY` and
           ASUKA_APPLE_ID: ${{ secrets.APPLE_ID }}
           ASUKA_APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASUKA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: asuka publish --platform mac --draft --version "${GITHUB_REF_NAME#v}" --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+        run: asuka publish --target mac --draft --version "${GITHUB_REF_NAME#v}" --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
 ```
 
 and in the Windows and Linux job:
@@ -1705,7 +1705,7 @@ and in the Windows and Linux job:
 ```yaml
         run: |
           for p in "windows" "windows --arch arm64" "linux" "linux --arch arm64"; do
-            asuka publish --platform $p --draft --version "${GITHUB_REF_NAME#v}"
+            asuka publish --target $p --draft --version "${GITHUB_REF_NAME#v}"
           done
 ```
 
@@ -1728,7 +1728,7 @@ bucket's credentials:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           for a in amd64 arm64; do
-            asuka publish --platform linux --arch $a --draft --version "${GITHUB_REF_NAME#v}"
+            asuka publish --target linux --arch $a --draft --version "${GITHUB_REF_NAME#v}"
           done
 ```
 

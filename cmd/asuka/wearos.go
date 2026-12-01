@@ -10,7 +10,7 @@ import (
 )
 
 // Wear OS (docs/watch.md, "Wear OS"): the Android host, built for a watch.
-// The app's code is Android's (@platform is .android; environment().watch
+// The app's code is Android's (@target is .android; environment().watch
 // tells a watch), its host the same Kotlin with its Wear module
 // (platform/android/asuka-wear: the watch's lists, navigation, time,
 // rotary input, ambient mode, complications and tiles), its manifest a

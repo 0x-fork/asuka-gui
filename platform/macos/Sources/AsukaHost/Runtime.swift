@@ -119,7 +119,7 @@ import AsukaOps
            let image = NSImage(contentsOf: url) {
             NSApp.applicationIconImage = image
         }
-        // The app's own files (std/fs's appDir): ASUKA_DATA (asuka dev's
+        // The app's own files (platform/fs's appDir): ASUKA_DATA (asuka dev's
         // work directory), else Application Support/<its ID>.
         appDir.path.withCString { asuka_set_app_dir($0) }
         AsukaNative.done = { call, b in b.withUnsafeBufferPointer { asuka_native_done(call, $0.baseAddress, $0.count) } }
@@ -177,7 +177,7 @@ import AsukaOps
         startApp()
     }
 
-    /// The app's directory (std/fs's appDir).
+    /// The app's directory (platform/fs's appDir).
     lazy var appDir: URL = {
         if let d = ProcessInfo.processInfo.environment["ASUKA_DATA"], !d.isEmpty { return URL(fileURLWithPath: d, isDirectory: true) }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first

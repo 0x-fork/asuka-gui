@@ -258,14 +258,19 @@ TEST(passwords) {
 
 TEST(written) {
 	// PKCS#8 encrypted (PBES2, PBKDF2-HMAC-SHA256, AES-256-CBC), read back;
-	// the same key twice encrypts differently (its salt and IV).
+	// the same key with other random bytes encrypts differently (its salt
+	// and IV), with the same alike; random not 32 bytes: none.
 	const char *keys[] = {"rsa.pem", "p256.pem", "ed25519.pem"};
 	for (size_t i = 0; i < AK_LEN(keys); i++) {
 		ak_bytes *k = pkcs8(keys[i], NULL);
 		REQUIRE(k);
-		ak_bytes *e1 = keep(fn("crypto_keyenc.encryptKey")((ak_val[]){{.p = k}, {.p = keep(ak_bytes_new("s3cret", 6))}, {.i = 1000}}, 3).p);
-		ak_bytes *e2 = keep(fn("crypto_keyenc.encryptKey")((ak_val[]){{.p = k}, {.p = keep(ak_bytes_new("s3cret", 6))}, {.i = 1000}}, 3).p);
+		ak_bytes *r1 = keep(ak_bytes_new("thirty-two random bytes, salt+iv", 32)), *r2 = keep(ak_bytes_new("thirty-two other bytes: salt, iv", 32));
+		ak_bytes *e1 = keep(fn("crypto_keyenc.encryptKey")((ak_val[]){{.p = k}, {.p = keep(ak_bytes_new("s3cret", 6))}, {.i = 1000}, {.p = r1}}, 4).p);
+		ak_bytes *e2 = keep(fn("crypto_keyenc.encryptKey")((ak_val[]){{.p = k}, {.p = keep(ak_bytes_new("s3cret", 6))}, {.i = 1000}, {.p = r2}}, 4).p);
+		ak_bytes *e3 = keep(fn("crypto_keyenc.encryptKey")((ak_val[]){{.p = k}, {.p = keep(ak_bytes_new("s3cret", 6))}, {.i = 1000}, {.p = r1}}, 4).p);
 		CHECK(!same(e1, e2));
+		CHECK(same(e1, e3));
+		CHECK(!fn("crypto_keyenc.encryptKey")((ak_val[]){{.p = k}, {.p = keep(ak_bytes_new("s3cret", 6))}, {.i = 1000}, {.p = keep(ak_bytes_new("short", 5))}}, 4).p);
 		// As OpenSSL 3 writes it: the same header as its own (testdata's),
 		// to the salt.
 		static const uint8_t head[] = {0x30, 0x0b, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x05, 0x0d};

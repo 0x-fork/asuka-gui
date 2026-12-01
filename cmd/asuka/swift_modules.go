@@ -36,7 +36,7 @@ import (
 // of its own then compiles no Swift: it links. Its own packages compile
 // against the modules' interfaces. A package swiftc can't build alone
 // (one with SwiftPM dependencies of its own, resources, settings:
-// std/lottie) is built with the others by xcodebuild (swiftBuild.build),
+// platform/lottie) is built with the others by xcodebuild (swiftBuild.build),
 // as before.
 
 // swiftLib is a module ready to link: its directory (what -I names, for

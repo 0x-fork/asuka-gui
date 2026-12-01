@@ -1,4 +1,4 @@
-// fs.c: std/fs's builtins: paths, the directories files go in, and the
+// fs.c: platform/fs's builtins: paths, the directories files go in, and the
 // file system's calls (POSIX, Win32 in UTF-16, WASI's where the web gives
 // it a directory). The calls block, so apps make them in spawn { }; each
 // is safe on any thread.
@@ -6,7 +6,7 @@
 // A call that fails returns its failure value (none, false) and leaves
 // why in this thread's last error, which fs.failureKind() gives (a
 // FAIL_*) and fs.failureReason() says; the Asuka side throws an FsError
-// of it (std/fs/fs.asuka).
+// of it (platform/fs/fs.asuka).
 //
 //	fs.appDir() / configDir() / cacheDir() / logDir() / home() / tempDir() -> string
 //	fs.join(parts) / clean(p) / dir(p) / base(p) / ext(p) -> string
@@ -1325,10 +1325,10 @@ bool ak_fs_remove_tree(const char *path) {
 
 // ---- Open files ----
 //
-// A file std/fs's open gives is a number into this table: what crosses to
+// A file platform/fs's open gives is a number into this table: what crosses to
 // spawn's threads is a value, and each call on a file takes its lock, so
 // the calls on one file happen one at a time, in the order they're made
-// (std/fs awaits each). Reading and writing go through a buffer: a call
+// (platform/fs awaits each). Reading and writing go through a buffer: a call
 // that the buffer answers (a line already read) touches nothing, and the
 // file is read 64 KB at a time.
 //

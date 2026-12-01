@@ -19,7 +19,7 @@ import (
 // command-line tool with no UI. asuka build makes one an executable for
 // this computer, or with --target for another desktop (Zig).
 
-// programTargets are --target's values.
+// programTargets are the os-arch values --target takes for a program.
 var programTargets = []string{"darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64", "windows-amd64", "windows-arm64"}
 
 // parseTarget reads --target (os-arch); "": this computer.
@@ -85,7 +85,7 @@ func programExe(p *appbuild.Project, t cbuild.Target, dir, version string, verbo
 		return "", err
 	}
 	if m.Main < 0 {
-		return "", fmt.Errorf("%s isn't a program: it has no fn main (asuka build --platform builds an app)", cwdOr(p.Dir))
+		return "", fmt.Errorf("%s isn't a program: it has no fn main (asuka build --target builds an app)", cwdOr(p.Dir))
 	}
 	if p.Root != "" && hasAppBlock(p.Root) {
 		// An app's program: its data is the app's (a CLI over the app's
@@ -105,7 +105,7 @@ func programExe(p *appbuild.Project, t cbuild.Target, dir, version string, verbo
 		}
 		if len(natives) > 0 {
 			if runtime.GOOS != "darwin" {
-				return "", errors.New("a program whose packages have Swift (std/http's URLSession) is built for macOS on a Mac")
+				return "", errors.New("a program whose packages have Swift (platform/http's URLSession) is built for macOS on a Mac")
 			}
 			if err := macProgram(app, m, natives, t.Arch, exe, verbose); err != nil {
 				return "", err
@@ -125,12 +125,23 @@ func programExe(p *appbuild.Project, t cbuild.Target, dir, version string, verbo
 // cmdBuildProgram is asuka build for a program: dist/<name> for this
 // computer, dist/<os>-<arch>/<name> for --target's.
 func cmdBuildProgram(p *appbuild.Project, o *buildOptions) error {
+	if o.platform != "" && o.target == "" {
+		// A desktop named alone: its os, --arch's or this computer's arch.
+		goos, ok := desktopOS[o.platform]
+		if !ok {
+			return fmt.Errorf("--target %s builds an app: a program is built for a desktop, mac, windows or linux, or an os-arch (%s)", o.platform, strings.Join(programTargets, ", "))
+		}
+		arch := o.arch
+		if arch == "" {
+			arch = cbuild.Host().Arch
+		}
+		if goos != cbuild.Host().OS || arch != cbuild.Host().Arch {
+			o.target = goos + "-" + arch
+		}
+	}
 	t, err := parseTarget(o.target)
 	if err != nil {
 		return err
-	}
-	if o.platform != "" && o.platform != thisComputer() {
-		return fmt.Errorf("--platform %s builds an app: a program takes --target (%s)", o.platform, strings.Join(programTargets, ", "))
 	}
 	root := projectRoot(p)
 	dir := o.out

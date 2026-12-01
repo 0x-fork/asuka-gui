@@ -1,16 +1,16 @@
 // Files shows a folder and keeps it up to date as files appear, change,
-// are renamed and go (std/watch): the app's own folder at first, which
+// are renamed and go (platform/watch): the app's own folder at first, which
 // New File and swiping a file away change, or, on a desktop, a folder
 // chosen with Choose Folder…, which any app may change. What changed
 // since the folder opened is listed below it.
 //
 //   asuka dev examples/files
-//   asuka dev --platform ios examples/files
+//   asuka dev --target ios examples/files
 
 import platform/dialog
-import std/fs
-import std/time
-import std/watch
+import platform/fs
+import platform/watch
+import platform/clock
 
 struct Entry {
   name: string
@@ -103,7 +103,7 @@ screen Files {
   async fn newFile() {
     count += 1
     let path = fs.join([folder, "Note {count}.txt"])
-    let text = "{time.now()}\n"
+    let text = "{clock.now()}\n"
     do {
       try await spawn { try fs.write(path, text.bytes()) }
     } catch e {

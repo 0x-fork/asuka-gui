@@ -1,5 +1,5 @@
-// sock.h: what the core's sockets share (std/http's server,
-// httpserver.c, and std/net, net.c): BSD sockets and Winsock behind one
+// sock.h: what the core's sockets share (platform/http's server,
+// httpserver.c, and platform/net, net.c): BSD sockets and Winsock behind one
 // set of names, a way to wake a thread that waits in poll(), and a map
 // of ids to pointers. Not for the web, which has no sockets: a file
 // includes it only outside __wasm__.

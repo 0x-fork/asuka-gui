@@ -1,0 +1,120 @@
+// The errors a function throws, inferred (rfcs/0018): a catch chain that
+// takes every error its body can throw takes everything.
+
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 500)
+}
+
+fn parse(text: string) throws -> int {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  return try send(online: true)
+}
+
+fn recursive(n: int) throws -> int {
+  if n == 0 { throw ParseError(line: 0) }
+  return try recursive(n: n - 1)
+}
+
+fn covered() -> int {
+  do {
+    return try send(online: false)
+  } catch MailError.offline {
+    return 0
+  } catch MailError.server(code) {
+    return code
+  }
+}
+
+fn byType() -> int = try parse(text: "") catch e: ParseError { e.line } catch e: MailError { 0 }
+
+fn throughRecursion() -> int = try recursive(n: 3) catch ParseError { -1 }
+
+fn leaky() -> int {
+  do {
+    return try parse(text: "") // ERROR "ParseError gets past them"
+  } catch MailError.offline {
+    return 0
+  } catch MailError.server(code) {
+    return code
+  }
+}
+
+fn partOfACase() -> int {
+  do {
+    return try send(online: true) // ERROR "MailError.server gets past them"
+  } catch MailError.offline {
+    return 0
+  } catch MailError.server(500) {
+    return 1
+  }
+}
+
+fn anyError() -> int {
+  do {
+    return try untyped() // ERROR "any error gets past them"
+  } catch MailError.offline {
+    return 0
+  }
+}
+
+fn untyped() throws -> int {
+  throw Error("no")
+}
+
+fn matched(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+
+fn matchedLeaky() -> string {
+  do {
+    return "{try parse(text: "")}"
+  } catch e {
+    return match e { // ERROR "ParseError can reach it"
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+
+fn declared(online: bool) throws(MailError) -> int { // ERROR "declared throws ParseError, which its throws\(MailError\) doesn't say"
+  return try parse(text: "x")
+}
+
+fn declaredOK(online: bool) throws(MailError, ParseError) -> int {
+  return try parse(text: "x")
+}
+
+fn usesDeclared() -> int {
+  do {
+    return try declaredOK(online: true)
+  } catch e: MailError {
+    return 0
+  } catch e: ParseError {
+    return e.line
+  }
+}
+
+fn notAnError() throws(string) { // ERROR "string isn't an error type"
+}
+
+component Status {
+  let code = try send(online: false) catch MailError.offline { 0 } catch MailError.server(c) { c }
+  Text("{code}")
+}

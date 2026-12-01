@@ -1,5 +1,5 @@
 // Typed native modules (//asuka:native) and views (//asuka:view): what
-// the Swift that asuka native generates for a package calls, and what the
+// the Swift that asuka platform generate writes for a package calls, and what the
 // host's transport calls (the core's calls, from any thread). The same file
 // is in the iOS host, the Mac's runtime (platform/macos) and the watch's
 // (platform/watchos), which tests keep equal.
@@ -394,7 +394,7 @@ public protocol AsukaDestroying {
     @MainActor func destroy()
 }
 
-/// A Go package's native code, as asuka native generates it: the host
+/// A Go package's native code, as asuka platform generate writes it: the host
 /// finds it by its Objective-C name (the module's Swift, in Go).
 public protocol AsukaModuleProvider: AnyObject {
     static func make(_ iface: UInt32) throws -> AnyObject

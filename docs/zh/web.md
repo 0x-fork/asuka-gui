@@ -3,17 +3,17 @@
 同一个应用也能以 WebAssembly 的形式在浏览器里运行，视图就是页面的 DOM。Web 和 iOS、Android、Mac、Windows、Linux 一样，是 Asuka 支持的平台之一，用的是同一份代码。每个视图都对应一个元素，摆放在 Asuka 的布局（flexbox 和 grid）算出的位置上，在每个平台上都一致；文本和控件则由真实的元素来测量，和其他平台一样。控件直接用浏览器自带的（`<button>`、`<input>`、`<select>`、`<progress>`、`<dialog>`），所以键盘操作、焦点、自动填充、拼写检查和屏幕阅读器支持都是现成的。
 
 ```sh
-asuka dev --platform web examples/counter       # 启动服务并在浏览器中打开；保存即重载
-asuka build --platform web examples/counter     # 生成静态网站，位于 examples/counter/dist/web
+asuka dev --target web examples/counter         # 启动服务并在浏览器中打开；保存即重载
+asuka build --target web examples/counter       # 生成静态网站，位于 examples/counter/dist/web
 ```
 
 两者都需要先安装 [Zig](https://ziglang.org/download)，用来构建 WebAssembly。
 
 下面介绍 Web 上的各项行为；遇到浏览器做不到、而手机能做到的事情时，也会说明实际会怎样处理。
 
-## asuka dev --platform web
+## asuka dev --target web
 
-`asuka dev --platform web` 会构建一次开发 App，在 `http://localhost:8790/`（端口被占用时换一个空闲端口）上提供页面并自动打开。每次保存都会在几毫秒内重新编译应用，页面原地加载新版本并保留应用的状态，和其他平台的开发 App 一样；终端会报告每次重载（`asuka: reloaded in 1.1 ms, 3 states kept`）。应用的输出以及页面上的错误都会打印到终端；如果保存的代码无法编译，或者应用有没被捕获的错误，它会显示在页面上方（见[应用上方的错误](development.md#应用上方的错误)）。修改 `asuka.toml`、资源或原生包的 JavaScript 会让页面重新加载（应用从头开始）。
+`asuka dev --target web` 会构建一次开发 App，在 `http://localhost:8790/`（端口被占用时换一个空闲端口）上提供页面并自动打开。每次保存都会在几毫秒内重新编译应用，页面原地加载新版本并保留应用的状态，和其他平台的开发 App 一样；终端会报告每次重载（`asuka: reloaded in 1.1 ms, 3 states kept`）。应用的输出以及页面上的错误都会打印到终端；如果保存的代码无法编译，或者应用有没被捕获的错误，它会显示在页面上方（见[应用上方的错误](development.md#应用上方的错误)）。修改 `asuka.toml`、资源或平台包的 JavaScript 会让页面重新加载（应用从头开始）。
 
 除了 `asuka dev` 本身的参数（`--lang`、`--dir`、`-v`），还有这些参数：
 
@@ -22,13 +22,13 @@ asuka build --platform web examples/counter     # 生成静态网站，位于 ex
 - `--no-open`：不自动打开浏览器。
 - `--once`：只提供服务，不监听文件变化。
 
-## asuka build --platform web
+## asuka build --target web
 
-`asuka build --platform web` 会把应用构建成 WebAssembly，然后在 `dist/web` 中生成一个静态网站，包含：
+`asuka build --target web` 会把应用构建成 WebAssembly，然后在 `dist/web` 中生成一个静态网站，包含：
 
 - `index.html` 和 `manifest.webmanifest`（Web 应用清单，有了它浏览器才会提示安装应用；图标取自 `asuka.toml` 的 `icon`，同时生成 favicon 和 iOS 主屏幕图标）；
 - 应用本身 `asuka.<digest>.wasm`，经过优化并去掉了符号表；
-- Asuka 自己的文件，放在 `asuka/<digest>/` 中（应用导入了 `std/sqlite` 时，还包括 SQLite 的 WebAssembly 模块），以及原生包的脚本；
+- Asuka 自己的文件，放在 `asuka/<digest>/` 中（应用导入了 `platform/sqlite` 时，还包括 SQLite 的 WebAssembly 模块），以及平台包的脚本；
 - 应用的 service worker `sw.js`，与 `index.html` 放在一起（作用域是网站所在的文件夹）：它会保存网站的文件，让应用没有网络也能启动（见[离线](#离线)）；即使没有打开应用的任何页面，它也能显示应用的通知和推送（见 [通知与 Web Push](#通知与-web-push)）；
 - 应用的 `assets/`；
 - 每个脚本和 wasm 文件的 gzip 压缩副本（`.gz`），供支持预压缩文件的服务器使用；
@@ -43,7 +43,7 @@ asuka build --platform web examples/counter     # 生成静态网站，位于 ex
 
 ## 离线
 
-构建出来的网站可以离线使用，就像安装好的应用一样。页面第一次加载时，它的 service worker 会把网站的文件保存到浏览器的存储里：页面、WebAssembly、Asuka 和原生包的脚本、清单、图标，以及应用的 `assets/`。此后，无论从应用的哪个地址打开（包括[路由器](#地址与历史记录)的地址），页面和它的文件都会先从这里加载，而不是先走网络。因此没有网络时应用也能启动，有网络时也启动得更快。应用运行时向网络请求的内容不会被保存：`std/http` 的请求、从 URL 加载的 `Image` 以及 `version.json`，都和没有 worker 时一样直接走网络。
+构建出来的网站可以离线使用，就像安装好的应用一样。页面第一次加载时，它的 service worker 会把网站的文件保存到浏览器的存储里：页面、WebAssembly、Asuka 和平台包的脚本、清单、图标，以及应用的 `assets/`。此后，无论从应用的哪个地址打开（包括[路由器](#地址与历史记录)的地址），页面和它的文件都会先从这里加载，而不是先走网络。因此没有网络时应用也能启动，有网络时也启动得更快。应用运行时向网络请求的内容不会被保存：`platform/http` 的请求、从 URL 加载的 `Image` 以及 `version.json`，都和没有 worker 时一样直接走网络。
 
 每次构建都会在 worker 里列出自己的文件及其内容摘要，所以新的构建就是一个新的 worker。浏览器会在应用的页面加载时检查有没有新的 worker；一直开着的页面重新回到前台时，Asuka 也会再检查一次（最多每小时一次）。新版本只在后台下载有变化的文件，并且要等所有文件都下载完才能接管：不会出现只有一半文件的版本。之后：
 
@@ -60,7 +60,7 @@ asuka build --platform web examples/counter     # 生成静态网站，位于 ex
 offline = false
 ```
 
-这样 worker 什么都不保存，还会删除之前的构建保存过的文件：浏览器每次都从服务器加载网站的文件，按 HTTP 缓存允许的方式缓存。每个打开过一次应用的浏览器都会下载整个 `assets/`，所以不要把大文件（视频、压缩包）放进去，或者关闭离线功能。`asuka dev --platform web` 同样什么都不保存：每次保存都会就地重新加载。
+这样 worker 什么都不保存，还会删除之前的构建保存过的文件：浏览器每次都从服务器加载网站的文件，按 HTTP 缓存允许的方式缓存。每个打开过一次应用的浏览器都会下载整个 `assets/`，所以不要把大文件（视频、压缩包）放进去，或者关闭离线功能。`asuka dev --target web` 同样什么都不保存：每次保存都会就地重新加载。
 
 ## 地址与历史记录
 
@@ -76,7 +76,7 @@ offline = false
 
 ### 让每个地址都能打开
 
-刷新页面或粘贴链接时，浏览器会向服务器请求这个地址本身（`/app/chat/7`），而它并没有对应的文件：服务器必须返回应用的 `index.html`。`asuka dev --platform web` 已经这样做了。静态网站则需要：
+刷新页面或粘贴链接时，浏览器会向服务器请求这个地址本身（`/app/chat/7`），而它并没有对应的文件：服务器必须返回应用的 `index.html`。`asuka dev --target web` 已经这样做了。静态网站则需要：
 
 | | |
 |---|---|
@@ -93,7 +93,7 @@ offline = false
 
 Web 应用看到的环境（`environment()`）来自浏览器：
 
-- `platform` 是 `.web`。
+- `target` 是 `.web`。
 - 尺寸是页面的尺寸（如果应用嵌在某个元素里，就是那个元素的尺寸），会随窗口变化；尺寸类别按宽度取 Material 的定义。
 - 安全区域就是页面的安全区域（`env(safe-area-inset-*)`，即手机的刘海和主屏幕指示条，前提是页面设置了 `viewport-fit=cover`）；键盘高度是手机键盘遮住页面的那部分。
 - `dark`（深色模式）取自 `prefers-color-scheme`（或应用调用的 `appearance.setColorScheme`），`reduceMotion`（减弱动态效果）取自 `prefers-reduced-motion`，`fontScale`（文字大小）取自浏览器的默认字号，文字会随之缩放，`scale`（缩放比例）取自显示器的像素比。
@@ -114,30 +114,30 @@ Web 应用看到的环境（`environment()`）来自浏览器：
 
 ## 应用的文件
 
-应用自己的目录（`fs.appDir()`）会持久保存，包括 `std/fs` 写在里面的文件和崩溃记录。应用启动前，这个目录的文件会从浏览器存储（IndexedDB）里加载进来；文件变化后稍等片刻再写回去，页面被隐藏或关闭时也会写回。同一应用的多个标签页共享这些文件：一个标签页写入后，其他标签页会重新读取（如果某个标签页改了一个文件但还没写回，在写回之前它保留自己的版本；最后写入的标签页胜出）。应用的缓存（`fs.cacheDir()`）也以同样的方式保存，但放在单独的数据库里，这样浏览器可以只清除缓存而不动应用的文件。用户拖入、粘贴或选择的文件会被复制到页面的临时目录（`/tmp`，页面打开期间一直保留），然后以路径的形式交给应用。
+应用自己的目录（`fs.appDir()`）会持久保存，包括 `platform/fs` 写在里面的文件和崩溃记录。应用启动前，这个目录的文件会从浏览器存储（IndexedDB）里加载进来；文件变化后稍等片刻再写回去，页面被隐藏或关闭时也会写回。同一应用的多个标签页共享这些文件：一个标签页写入后，其他标签页会重新读取（如果某个标签页改了一个文件但还没写回，在写回之前它保留自己的版本；最后写入的标签页胜出）。应用的缓存（`fs.cacheDir()`）也以同样的方式保存，但放在单独的数据库里，这样浏览器可以只清除缓存而不动应用的文件。用户拖入、粘贴或选择的文件会被复制到页面的临时目录（`/tmp`，页面打开期间一直保留），然后以路径的形式交给应用。
 
-`spawn { … }` 在页面的一个 Web Worker 里运行（最多四个，`spawn` 第一次需要时才启动）。每个 worker 都会把应用的代码再运行一遍，在没有界面的情况下创建顶层的 `let`：它们创建的值（比如在顶层打开的数据库）属于这个 worker 自己。worker 持有应用文件的一份副本：页面改过的文件会随下一个代码块一起发过去，代码块改过的文件会随结果一起带回来，相当于多了一个写入者（最后写入一个文件的一方胜出）。`std/sqlite` 的数据库属于页面，代码块里用不了。
+`spawn { … }` 在页面的一个 Web Worker 里运行（最多四个，`spawn` 第一次需要时才启动）。每个 worker 都会把应用的代码再运行一遍，在没有界面的情况下创建顶层的 `let`：它们创建的值（比如在顶层打开的数据库）属于这个 worker 自己。worker 持有应用文件的一份副本：页面改过的文件会随下一个代码块一起发过去，代码块改过的文件会随结果一起带回来，相当于多了一个写入者（最后写入一个文件的一方胜出）。`platform/sqlite` 的数据库属于页面，代码块里用不了。
 
 浏览器会一直保留一个源（origin）的存储，直到用户清除它；或者设备空间不足时，浏览器会把它清理掉（对于没有添加到主屏幕的网站，Safari 在七天没有访问后也会清理）。
 
 ## SQLite
 
-`std/sqlite` 的用法和其他平台一样，实时查询也支持。它就是同一个 SQLite 和同一个 Asuka 库，只是编译成了 WebAssembly（`asqlite.wasm`；凡是导入了 `std/sqlite` 的应用，`asuka dev --platform web` 和 `asuka build --platform web` 都会为它构建这个模块）。它运行在页面的一个 worker 里，worker 把应用数据目录中的数据库保存在浏览器的源私有文件系统（origin private file system）中：数据库不会被整个加载到内存，提交返回时数据就已经落盘。
+`platform/sqlite` 的用法和其他平台一样，实时查询也支持。它就是同一个 SQLite 和同一个 Asuka 库，只是编译成了 WebAssembly（`asqlite.wasm`；凡是导入了 `platform/sqlite` 的应用，`asuka dev --target web` 和 `asuka build --target web` 都会为它构建这个模块）。它运行在页面的一个 worker 里，worker 把应用数据目录中的数据库保存在浏览器的源私有文件系统（origin private file system）中：数据库不会被整个加载到内存，提交返回时数据就已经落盘。
 
 与其他平台的区别：
 
 - `sqlite.open` 和 `db.migrate` 在其他平台上运行在主线程上，而 Web 上的主线程不能等待 worker：所以它们发给 worker 后不等回复，并在之后的语句之前运行。没能打开的数据库，之后的每条语句都会失败并说明原因；迁移失败（并已回滚）时，这个数据库的下一条语句会以这个错误失败，控制台也会给出提示。
 - 日志模式是回滚日志（rollback journal），而不是预写日志（WAL 需要在连接之间共享内存）；而且每个数据库只有一个连接，所以读操作会等正在进行的写操作完成，而不是与之并行。
 - 同一应用的多个标签页可以使用同一个数据库。标签页使用数据库时会持有它，其他标签页请求时再释放（在事务之间释放，绝不会在事务中间释放）；如果一条语句发现数据库被别的标签页持有，就会反复重试，直到对方释放为止，最多等待忙等超时的 5 秒，就像 SQLite 等待其他进程的锁一样。一个标签页的实时查询感知不到其他标签页的写入（就像原生平台上感知不到其他进程的写入一样：可以调用 `db.changed()` 让它们重新运行）。
-- 数据库是 worker 的文件，不在页面的文件系统里，所以 `std/fs` 看不到它。不在数据目录里的数据库（比如 `/tmp` 下的）只在页面存续期间有效。
+- 数据库是 worker 的文件，不在页面的文件系统里，所以 `platform/fs` 看不到它。不在数据目录里的数据库（比如 `/tmp` 下的）只在页面存续期间有效。
 - 没有源私有文件系统时（页面不是通过 `https` 或 `localhost` 提供的，比如 `asuka dev --lan` 的地址；某些浏览器的隐私窗口），worker 会把数据库存放在 IndexedDB 中，使用期间放在内存里：提交返回后要稍等片刻才会持久保存。不是安全上下文的页面也没有 Web Locks：两个标签页同时写一个数据库时，可能会丢失对方的写入（控制台会给出提示）。
 - 旧版本的 Asuka 把数据库和应用的其他文件一起存放（在 IndexedDB 中），应用第一次打开它时，它会被迁移到 worker 中。
 
 如果你用自己的页面嵌入应用（见下文），需要向 `start` 传入 `sqlite`，也就是 SQLite 模块的 URL：构建产物中的 `"asuka/<digest>/lib/asqlite.wasm"`。worker 的脚本由 Asuka 提供（`sqlite-worker.js`，与 `asuka.js` 放在一起）。
 
-## 原生模块
+## 浏览器里的平台 SDK
 
-标准库和平台 SDK 的包在浏览器中的表现：
+平台 SDK 的包在浏览器中的表现：
 
 - `platform/secure`：值用 AES-GCM 加密后存放在 IndexedDB 中，密钥由浏览器保管且无法导出（一个不可提取的 WebCrypto 密钥）。它并不是钥匙串：在应用源中运行的脚本读不到密钥，但可以请求用它解密。它需要 `https`（或 `localhost`）。
 - `platform/device`：`info()` 的信息来自 user agent（Chromium 的 client hints 能提供系统版本和 Android 手机型号）；剪贴板、剪贴板里的图片（PNG，保存到缓存目录）以及 `clipboardChanges()`（应用自己的复制操作都能收到；其他应用的复制，只有在用户允许页面读取剪贴板时才能收到）；`keepAwake`（使用 Screen Wake Lock，页面重新显示时会再次获取）；`browse`（打开新标签页）；`pickPhotos`、`pickMedia` 和 `pickFiles`（浏览器的文件选择器；选中的文件复制到缓存目录；`pickMedia` 在 canvas 中缩放图片，它的 `ordered` 不起作用）。
@@ -309,12 +309,12 @@ app({ text: "Hello from the page" }); // on message
 
 `platform/js` 在一个隐藏的沙箱 frame 中运行脚本，这个 frame 有自己独立的源，因此脚本访问不到应用的页面和存储。
 
-## 原生代码
+## 平台包
 
-[原生包](native.md) 用 Asuka 声明它的模块和视图（`native interface`、`native component`）；在 Web 上，每一个都由它 `web/` 目录里的 JavaScript 实现。`asuka native generate` 会生成 `<package>.asuka.js`（以及存放枚举和错误的 `<package>.decl.asuka.js`），它导入包自己的 `<package>.js`：这是一个 ES 模块，为每个模块和视图导出一个 `make<Name>` 函数。以 `examples/media/segmented` 的视图为例：
+[平台包](native.md) 用 Asuka 声明它的模块和视图（`platform interface`、`platform component`）；在 Web 上，每一个都由它 `web/` 目录里的 JavaScript 实现。`asuka platform generate` 会生成 `<package>.asuka.js`（以及存放枚举和错误的 `<package>.decl.asuka.js`），它导入包自己的 `<package>.js`：这是一个 ES 模块，为每个模块和视图导出一个 `make<Name>` 函数。以 `examples/media/segmented` 的视图为例：
 
 ```asuka
-pub native component Segmented(items: [string]) {
+pub platform component Segmented(items: [string]) {
   prop selected: int = 0
   event changed(index: int)
 }
@@ -341,7 +341,7 @@ export function makeSegmented(events) {
 
 ## 嵌入
 
-`asuka build --platform web` 生成的页面会让应用占满整个页面。如果要把应用放到你自己页面的某个元素里，加载 Asuka 的加载器，然后在这个元素中启动应用；之后应用会跟随元素的尺寸变化：
+`asuka build --target web` 生成的页面会让应用占满整个页面。如果要把应用放到你自己页面的某个元素里，加载 Asuka 的加载器，然后在这个元素中启动应用；之后应用会跟随元素的尺寸变化：
 
 ```html
 <link rel="stylesheet" href="asuka/<digest>/style.css">

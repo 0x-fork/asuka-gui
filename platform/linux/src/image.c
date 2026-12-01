@@ -262,7 +262,7 @@ static GBytes *read_source(const char *src, const ak_buf *headers, bool disk, ch
 			return NULL;
 		}
 		SoupSession *s = soup_session_new();
-		// A User-Agent, as std/http's (desktop fetch.c): some servers
+		// A User-Agent, as platform/http's (desktop fetch.c): some servers
 		// (Wikimedia's) refuse a request with none.
 		if (soup_session_set_user_agent) soup_session_set_user_agent(s, "Asuka");
 		SoupMessage *m = soup_message_new("GET", src);

@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/egoist/asuka/lang/target"
@@ -32,6 +33,9 @@ func (p *Package) Markdown() string {
 		b.WriteString(Text(packageLead(p.Doc, p.Path)) + "\n")
 	case p.Description != "":
 		b.WriteString(Text(p.Description) + "\n")
+	}
+	if line := classLine(p.Class); line != "" {
+		b.WriteString("\n" + line + "\n")
 	}
 	b.WriteString("```asuka\nimport " + p.Path + "\n```\n")
 	for _, s := range sections {
@@ -170,3 +174,20 @@ func escape(l string) string {
 	}
 	return b.String()
 }
+
+// classLine says what a package is, for its page: pure, or a platform
+// package and what makes it one (its reason without the file:line, which
+// is the package's business).
+func classLine(class string) string {
+	switch {
+	case class == "":
+		return ""
+	case class == "pure":
+		return "A pure package: it runs the same on every target."
+	}
+	reason := strings.TrimPrefix(class, "a platform package: ")
+	reason = fileLine.ReplaceAllString(reason, "")
+	return "A platform package: it " + reason + "."
+}
+
+var fileLine = regexp.MustCompile(` \([^()]*\.asuka:\d+\)`)

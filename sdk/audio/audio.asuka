@@ -26,7 +26,7 @@ pub struct Status {
 
 /// A sound the platform plays.
 /// @mainThread
-native interface Sound {
+platform interface Sound {
   /// Opens source (a URL, a file's path, an asset's), ready to play.
   fn open(source: string)
   /// Plays it from where it is.

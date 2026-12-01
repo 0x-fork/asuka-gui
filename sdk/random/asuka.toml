@@ -1,0 +1,3 @@
+name = "platform/random"
+version = "0.1.0"
+description = "The system's randomness, for keys and tokens; random numbers, choices and shuffles"

@@ -1,4 +1,4 @@
-// log.c: std/log's builtins: leveled lines with fields (std/log/
+// log.c: platform/log's builtins: leveled lines with fields (platform/log/
 // log.asuka), formatted here and written where the platform shows them.
 //
 //	log.write(level, message, bound, fields)   a line, when level is on:
@@ -25,7 +25,7 @@
 //
 // On stderr a line is text, as people read it (the time, the level, the
 // message, then key=value fields, quoted when they need it, colored when
-// std/term says colors show on stderr), or JSON, one object a line, as
+// platform/term says colors show on stderr), or JSON, one object a line, as
 // Go's log/slog writes it: {"time":…,"level":"INFO","msg":…,"key":"value"}.
 // The system's logs keep their own time and level: they get the message
 // and the fields.

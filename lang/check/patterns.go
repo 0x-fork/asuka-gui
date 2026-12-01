@@ -543,7 +543,7 @@ func (c *Checker) exhaustive(subject syntax.Expr, t Type, arms []*syntax.MatchAr
 	}
 	var rows [][]*space
 	if IsPlatformConst(subject) {
-		// @platform is never .unknown: a match of it needn't say.
+		// @target is never .unknown: a match of it needn't say.
 		rows = append(rows, []*space{{ctor: ".unknown"}})
 	}
 	for _, a := range arms {

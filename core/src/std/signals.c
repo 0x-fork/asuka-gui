@@ -1,4 +1,4 @@
-// signals.c: std/os's signals: Ctrl-C, a terminate, a hangup, as the
+// signals.c: platform/os's signals: Ctrl-C, a terminate, a hangup, as the
 // program sees them.
 //
 // A signal arrives on a thread of its own (the C handler writes a byte to
@@ -50,7 +50,7 @@
 #include <unistd.h>
 #endif
 
-// The kinds, as std/os's Signal: interrupt, terminate, hangup.
+// The kinds, as platform/os's Signal: interrupt, terminate, hangup.
 enum { K_INTERRUPT, K_TERMINATE, K_HANGUP, NKINDS };
 
 // Their numbers on POSIX, for the exit code (128 and it) on every system.

@@ -27,7 +27,7 @@ pub enum Status {
 }
 
 /// The platform's answer.
-native interface Tracker {
+platform interface Tracker {
   /// The answer now, without asking.
   fn current() -> Status
   /// Shows the prompt the first time; the answer.

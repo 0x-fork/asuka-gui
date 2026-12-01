@@ -199,21 +199,21 @@ calls together. [Data that loads](language/async.md#data-that-loads)
 ## Packages
 
 ```asuka check
-import std/time
+import platform/clock
 
-let today = time.now().format("EEE d MMM")
+let today = clock.now().format("EEE d MMM")
 ```
 
 `pub` makes a declaration visible to other packages. The standard
 library (`std/…`) and the platform SDK (`platform/…`) come with the
 CLI: import a package and use it. A file named `tray_linux.asuka` is
-part of its package only on Linux, and `@platform == .linux` is a
-constant, so what's for one platform isn't in the others' builds;
+part of its package only on Linux, and `@target == .linux` is a
+constant, so what's for one target isn't in the others' builds;
 `@debug`, true under `asuka dev`, leaves what's for development out of a
 release.
 [Files, packages and imports](language/packages.md), [the standard
 library and the platform SDK](stdlib.md), [code for one
-platform](language/control-flow.md#code-for-one-platform), [code for
+target](language/control-flow.md#code-for-one-target), [code for
 development builds](language/control-flow.md#code-for-development-builds)
 
 ## Tests
@@ -238,6 +238,6 @@ shows a view, and the test taps, types and checks what it shows.
 ## Next
 
 - [The language reference](language/README.md): each part in full,
-  from types and their methods to styles, navigation and native code.
+  from types and their methods to styles, navigation and platform code.
 - [Components](components.md): the elements apps are made of.
 - [Concepts](concepts.md): what updates, owners, the main thread.

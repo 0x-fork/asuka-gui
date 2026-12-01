@@ -1,7 +1,7 @@
 // The async workloads BenchmarkAsync times (async_bench_test.go): which
 // one is the first argument, its size the second.
 
-import std/os
+import platform/os
 
 async fn step(x: int) -> int {
   return (x * 31 + 7) % 1000003

@@ -34,7 +34,7 @@ var wasm32Skip = map[string]string{
 	"tls":                                 "a web page has no sockets",
 	"net":                                 "a web page has no sockets",
 	"httpserve":                           "a web page can't listen",
-	"sqlite":                              "std/sqlite on the web is the page's SQLite worker (core's TestWebSQLite)",
+	"sqlite":                              "platform/sqlite on the web is the page's SQLite worker (core's TestWebSQLite)",
 	"keysessions/sessions resumed":        "a web page has no sockets",
 	"ffi/kept callbacks":                  "a thread of the C's: WASI's C library has none",
 	"os/stdin":                            "os.lines reads on a thread: the web has none",

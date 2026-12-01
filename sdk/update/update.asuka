@@ -48,9 +48,10 @@
 
 import platform/host
 import std/json
-import std/fs
+import platform/fs
 import std/time
-import std/storage
+import platform/storage
+import platform/clock
 
 /// Why the app can't update itself, or an update failed.
 pub enum UpdateError: Error {
@@ -129,7 +130,7 @@ pub struct Release {
 
 // ---- The web: version.json beside the page ----
 
-/// version.json's (asuka build --platform web writes it): the version
+/// version.json's (asuka build --target web writes it): the version
 /// built, its release notes and when.
 struct PageRelease {
   version: string = ""
@@ -139,7 +140,7 @@ struct PageRelease {
 
 /// The page's side (web/update.js): the version it runs, the newest the
 /// site has, and loading the page again.
-native interface Page {
+platform interface Page {
   /// The page's version: asuka.toml's; "" in a development build, which
   /// reloads itself.
   fn current() -> string
@@ -264,7 +265,7 @@ pub fn onInstalled(f: fn(Release)) -> fn() {
   return () => { installedFns.remove(id) }
 }
 
-// ---- Preferences (std/storage) ----
+// ---- Preferences (platform/storage) ----
 
 /// The user's choices about updates, kept on the device.
 struct Prefs {
@@ -450,7 +451,7 @@ async fn runCheck(user: bool) {
   do {
     found = try await check()
   } catch e {
-    failedAt = time.now().unixNano()
+    failedAt = clock.now().unixNano()
     if user {
       updater.set(.failed, e: e, u: true)
     } else {
@@ -460,7 +461,7 @@ async fn runCheck(user: bool) {
     return
   }
   failedAt = 0
-  prefs.value.lastCheck = time.now().unixNano()
+  prefs.value.lastCheck = clock.now().unixNano()
   if let r = found {
     if !user && r.version == prefs.value.skippedVersion {
       updater.set(.idle)
@@ -491,7 +492,7 @@ async fn runInstall(r: Release, user: bool) {
       if done >= total { updater.phase = .installing }
     })
   } catch e {
-    failedAt = time.now().unixNano()
+    failedAt = clock.now().unixNano()
     let shown = updater.user || windowOpen
     updater.set(.failed, r: r, e: e, u: updater.user, inst: true)
     if shown { windowOpen = true }
@@ -563,7 +564,7 @@ async fn scheduled(interval: Duration) {
   if windows == 0 || !automaticChecks() { return }
   if updater.phase != .idle && updater.phase != .upToDate && updater.phase != .failed { return }
   if (await unsupported()).isSome() { return }
-  let now = time.now().unixNano()
+  let now = clock.now().unixNano()
   let every = interval.nanoseconds()
   var due = now + firstCheck.nanoseconds()
   if checkedOnce {
@@ -575,8 +576,8 @@ async fn scheduled(interval: Duration) {
     }
     if due < now + firstCheck.nanoseconds() { due = now + firstCheck.nanoseconds() }
   }
-  while time.now().unixNano() < due {
-    let left = due - time.now().unixNano()
+  while clock.now().unixNano() < due {
+    let left = due - clock.now().unixNano()
     await sleep(1ns * min(left, wakeEvery.nanoseconds()))
   }
   begin(false)

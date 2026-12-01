@@ -50,7 +50,7 @@ func TestWatchOSToolchain(t *testing.T) {
 	if swiftPlatform("watchos") != `.watchOS("`+watchosMin+`")` {
 		t.Errorf("Package.swift: %s", swiftPlatform("watchos"))
 	}
-	// A watch build compiles the app as iOS's: @platform is .iOS.
+	// A watch build compiles the app as iOS's: @target is .iOS.
 	if langPlatform(platformWatchOS) != target.IOS {
 		t.Errorf("watchos compiles for %s", langPlatform(platformWatchOS))
 	}

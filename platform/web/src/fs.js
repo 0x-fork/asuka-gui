@@ -1,5 +1,5 @@
 // The app's files: a file system in memory, answered at once. The core
-// reaches it through WASI (wasi.js: std/fs, crash records, what the C
+// reaches it through WASI (wasi.js: platform/fs, crash records, what the C
 // library opens), the host's modules directly (a camera's photo, a
 // dropped file, a Save's file). What's under the app's data directory
 // (/data/<the app's name>, the core's app directory) is kept in

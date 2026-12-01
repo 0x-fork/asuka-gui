@@ -51,7 +51,7 @@ func importStd(t *testing.T, c *appConfig, platform string, names ...string) {
 }
 
 // stdPackage is the import path and directory of the standard library's
-// or the platform SDK's package named name (sqlite: std/sqlite; location:
+// or the platform SDK's package named name (sqlite: platform/sqlite; location:
 // platform/location).
 func stdPackage(t *testing.T, name string) (string, string) {
 	t.Helper()
@@ -148,16 +148,16 @@ func TestStdManifests(t *testing.T) {
 		"camera":        {android: []string{"android.permission.CAMERA", "RECORD_AUDIO"}, usage: []string{"NSCameraUsageDescription", "NSMicrophoneUsageDescription"}},
 		"record":        {android: []string{"RECORD_AUDIO"}, module: []string{`android:name="platform.record.RecordService"`, "FOREGROUND_SERVICE_MICROPHONE"}, usage: []string{"NSMicrophoneUsageDescription"}},
 		"network":       {android: []string{"ACCESS_NETWORK_STATE"}},
-		// std/net's local network purpose string, for an app that makes
+		// platform/net's local network purpose string, for an app that makes
 		// sockets or looks names up, not one that names its types only
-		// (std/http, which imports it for its TLS configuration).
+		// (platform/http, which imports it for its TLS configuration).
 		"net":            {no: []string{"NSLocalNetworkUsageDescription"}},
 		"net.connect":    {usage: []string{"NSLocalNetworkUsageDescription"}},
 		"net.connectTLS": {usage: []string{"NSLocalNetworkUsageDescription"}},
 		"net.udp":        {usage: []string{"NSLocalNetworkUsageDescription"}},
 		"library":        {android: []string{`android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"`}, usage: []string{"NSPhotoLibraryAddUsageDescription"}, plist: []string{"UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace"}},
 		"background":     {android: []string{"FOREGROUND_SERVICE_DATA_SYNC", "WAKE_LOCK", `<service android:name="dev.asuka.AsukaWorkService" android:exported="false" android:foregroundServiceType="dataSync" />`}},
-		// std/http's background uploads: WorkManager's foreground service,
+		// platform/http's background uploads: WorkManager's foreground service,
 		// a data sync one, only for the apps that use them.
 		"http": {no: []string{"FOREGROUND_SERVICE", "POST_NOTIFICATIONS", "SystemForegroundService"}},
 		"http.Background": {android: []string{"android.permission.FOREGROUND_SERVICE\"", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS",

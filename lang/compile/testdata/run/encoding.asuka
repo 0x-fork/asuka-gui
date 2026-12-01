@@ -3,6 +3,7 @@
 import std/encoding
 import std/crypto
 import std/html
+import platform/random
 
 test "base64 and hex" {
   for s in ["", "f", "fo", "foo", "foob", "fooba", "foobar"] {
@@ -51,15 +52,15 @@ test "hashes" {
 }
 
 test "randomness" {
-  let a = crypto.randomBytes(32)
+  let a = random.bytes(32)
   print(a.count())
-  print(crypto.equal(a, crypto.randomBytes(32)))
-  print(crypto.randomBytes(0).count())
-  let id = crypto.uuid()
+  print(crypto.equal(a, random.bytes(32)))
+  print(random.bytes(0).count())
+  let id = random.uuid()
   print(id.count())
   print(id.slice(14, 15))
   print("89ab".contains(id.slice(19, 20)))
-  print(id != crypto.uuid())
+  print(id != random.uuid())
 }
 
 test "SHA-512 and Ed25519" {
@@ -73,7 +74,7 @@ test "SHA-512 and Ed25519" {
   print(encoding.hexEncode(sig).slice(0, 32))
   print(crypto.ed25519Verify(public, message, sig))
   print(crypto.ed25519Verify(public, "73".bytes(), sig))
-  let key = crypto.ed25519NewKey()
+  let key = crypto.ed25519Key(seed: random.bytes(32))
   print(key.count())
   print(crypto.ed25519Verify(key.slice(32, 64), message, crypto.ed25519Sign(key, message)))
 }

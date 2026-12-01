@@ -117,21 +117,28 @@ TEST(argon2_phc) {
 		CHECK_EQ_INT(verify(go[i][0], strlen(go[i][0]), go[i][1]), 1);
 		CHECK_EQ_INT(verify("Password", 8, go[i][1]), 0);
 	}
-	// What hashArgon2 makes, verifyHash reads; each salt its own.
+	// What hashArgon2 makes, verifyHash reads; the salt given is the one
+	// written (another, another hash); a salt not 16 bytes: none.
 	ak_str *pw = ak_str_c("correct horse battery staple");
-	ak_str *a = fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 2}, {.i = 2}}, 4).p;
-	ak_str *b = fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 2}, {.i = 2}}, 4).p;
-	REQUIRE(a && b);
-	CHECK(strncmp(a->data, "$argon2id$v=19$m=64,t=2,p=2$", 28) == 0);
+	ak_bytes *s1 = ak_bytes_new("sixteen salt b.1", 16), *s2 = ak_bytes_new("sixteen salt b.2", 16), *s15 = ak_bytes_new("fifteen salt b.", 15);
+	ak_str *a = fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 2}, {.i = 2}, {.p = s1}}, 5).p;
+	ak_str *b = fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 2}, {.i = 2}, {.p = s2}}, 5).p;
+	ak_str *a2 = fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 2}, {.i = 2}, {.p = s1}}, 5).p;
+	REQUIRE(a && b && a2);
+	CHECK(strncmp(a->data, "$argon2id$v=19$m=64,t=2,p=2$c2l4dGVlbiBzYWx0IGIuMQ$", 50) == 0);
 	CHECK(strcmp(a->data, b->data) != 0);
+	CHECK(strcmp(a->data, a2->data) == 0);
+	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 2}, {.i = 2}, {.p = s15}}, 5).p);
+	CHECK(strstr(failure(), "16") != NULL);
+	ak_release(a2);
 	CHECK_EQ_INT(verify(pw->data, pw->len, a->data), 1);
 	CHECK_EQ_INT(verify(pw->data, pw->len - 1, a->data), 0);
 	// Parameters out of range: none, saying why.
-	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 8}, {.i = 1}, {.i = 2}}, 4).p);
+	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 8}, {.i = 1}, {.i = 2}, {.p = s1}}, 5).p);
 	CHECK(strstr(failure(), "memory") != NULL);
-	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 0}, {.i = 1}}, 4).p);
-	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 1}, {.i = 0}}, 4).p);
-	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = (int64_t)1 << 23}, {.i = 1}, {.i = 1}}, 4).p);
+	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 0}, {.i = 1}, {.p = s1}}, 5).p);
+	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = 64}, {.i = 1}, {.i = 0}, {.p = s1}}, 5).p);
+	CHECK(!fn("crypto_password.hashArgon2")((ak_val[]){{.p = pw}, {.i = (int64_t)1 << 23}, {.i = 1}, {.i = 1}, {.p = s1}}, 5).p);
 	// What isn't a PHC string this reads: -1, saying why.
 	const char *bad[] = {
 		"", "$argon2id$", "$argon2id$v=19$m=256,t=2$c29tZXNhbHQ$aGFzaGhhc2g", "$argon2id$v=16$m=256,t=2,p=1$c29tZXNhbHRzb21l$aGFzaGhhc2g",
@@ -156,7 +163,7 @@ TEST(argon2_phc) {
 	CHECK(!fn("crypto_password.argon2")((ak_val[]){{.i = CRYPTO_ARGON2_ID}, {.p = p}, {.p = s4}, {.i = 32}, {.i = 256}, {.i = 2}, {.i = 1}}, 7).p);
 	CHECK(!fn("crypto_password.argon2")((ak_val[]){{.i = 7}, {.p = p}, {.p = salt}, {.i = 32}, {.i = 256}, {.i = 2}, {.i = 1}}, 7).p);
 	ak_release(k), ak_release(p), ak_release(salt), ak_release(s4);
-	ak_release(pw), ak_release(a), ak_release(b);
+	ak_release(pw), ak_release(a), ak_release(b), ak_release(s1), ak_release(s2), ak_release(s15);
 }
 
 TEST(bcrypt) {
@@ -192,7 +199,8 @@ TEST(bcrypt) {
 	CHECK_EQ_INT(verify("U*U\0x", 5, cases[0].hash), 0);
 	// What hashBcrypt makes ($2b$, the cost asked for) verifies.
 	ak_str *pw = ak_str_c("correct horse battery staple");
-	ak_str *h = fn("crypto_password.hashBcrypt")((ak_val[]){{.p = pw}, {.i = 4}}, 2).p;
+	ak_bytes *salt = ak_bytes_new("sixteen salt b.1", 16);
+	ak_str *h = fn("crypto_password.hashBcrypt")((ak_val[]){{.p = pw}, {.i = 4}, {.p = salt}}, 3).p;
 	REQUIRE(h && h->len == 60);
 	CHECK(strncmp(h->data, "$2b$04$", 7) == 0);
 	CHECK_EQ_INT(verify(pw->data, pw->len, h->data), 1);
@@ -201,17 +209,17 @@ TEST(bcrypt) {
 	char long_[80];
 	memset(long_, 'a', sizeof long_);
 	ak_str *l73 = ak_str_new(long_, 73), *l72 = ak_str_new(long_, 72), *nul = ak_str_new("a\0b", 3);
-	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = l73}, {.i = 4}}, 2).p);
+	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = l73}, {.i = 4}, {.p = salt}}, 3).p);
 	CHECK(strstr(failure(), "72") != NULL);
-	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = nul}, {.i = 4}}, 2).p);
-	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = pw}, {.i = 3}}, 2).p);
-	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = pw}, {.i = 32}}, 2).p);
+	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = nul}, {.i = 4}, {.p = salt}}, 3).p);
+	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = pw}, {.i = 3}, {.p = salt}}, 3).p);
+	CHECK(!fn("crypto_password.hashBcrypt")((ak_val[]){{.p = pw}, {.i = 32}, {.p = salt}}, 3).p);
 	// A stored hash of 72 bytes verifies a longer password as every bcrypt
 	// did: by its first 72.
-	ak_str *h72 = fn("crypto_password.hashBcrypt")((ak_val[]){{.p = l72}, {.i = 4}}, 2).p;
+	ak_str *h72 = fn("crypto_password.hashBcrypt")((ak_val[]){{.p = l72}, {.i = 4}, {.p = salt}}, 3).p;
 	REQUIRE(h72);
 	CHECK_EQ_INT(verify(long_, 80, h72->data), 1);
-	ak_release(pw), ak_release(h), ak_release(l73), ak_release(l72), ak_release(nul), ak_release(h72);
+	ak_release(pw), ak_release(h), ak_release(l73), ak_release(l72), ak_release(nul), ak_release(h72), ak_release(salt);
 }
 
 T_MAIN()

@@ -1,0 +1,63 @@
+import std/compress
+
+// The file forms of std/compress.
+
+fn sample() -> bytes {
+  // Text that compresses, and bytes that don't.
+  var b: [int] = []
+  var x = 12345
+  for i in 0..<20000 {
+    x = (x * 1103515245 + 12345) & 0x7fffffff
+    b.push(if i < 10000 { i % 7 + 97 } else { x >> 16 & 255 })
+  }
+  return bytes(b)
+}
+
+test "compressed files: a piece at a time" {
+  let dir = join([tempDir(), "compress-test"])
+  try removeAll(dir)
+  try mkdirAll(dir)
+  let plain = join([dir, "data.bin"])
+  let packed = join([dir, "data.bin.gz"])
+  let back = join([dir, "back.bin"])
+  let data = sample()
+  try write(plain, data: data)
+  try compressFile(from: plain, to: packed)
+  expect(try compress.decode(try read(packed)) == data)
+  try decompressFile(from: packed, to: back)
+  expect(try read(back) == data)
+  // Off the main thread, in another format.
+  try await spawn { try compressFile(from: plain, to: packed, format: .zlib, level: 9) }
+  try await spawn { try decompressFile(from: packed, to: back, format: .zlib) }
+  expect(try read(back) == data)
+  // What fails: a file that isn't there, data that isn't gzip, a limit;
+  // what it made of to is removed.
+  do {
+    try decompressFile(from: join([dir, "nope.gz"]), to: back)
+    expect(false)
+  } catch FsError.notFound(p) {
+    expect(base(p) == "nope.gz")
+  }
+  do {
+    try decompressFile(from: plain, to: back)
+    expect(false)
+  } catch compress.CompressError.corrupt(_) {
+    expect(!exists(back))
+  }
+  try compressFile(from: plain, to: packed)
+  do {
+    try decompressFile(from: packed, to: back, limit: 1000)
+    expect(false)
+  } catch compress.CompressError.tooLarge(l) {
+    expect(l == 1000 && !exists(back))
+  }
+  // To may not be from: the file stays as it was.
+  do {
+    try compressFile(from: plain, to: plain)
+    expect(false)
+  } catch e {
+    expect(e.message.hasSuffix("it's the file being read"))
+  }
+  expect(try read(plain) == data)
+  try removeAll(dir)
+}

@@ -4,13 +4,13 @@
 // Manager; the user's keyring on Linux (libsecret: GNOME Keyring,
 // KWallet); on the web, IndexedDB under a WebCrypto key the page can use
 // but not read (a web app's best, not a keychain). For secrets, not data:
-// std/store keeps the rest.
+// platform/store keeps the rest.
 //
 //   try await secure.write("token", token)
 //   let token = try await secure.read("token") ?? ""
 //   try await secure.remove("token")
 //
-// The names are std/store's (read, write, remove). A secret written
+// The names are platform/store's (read, write, remove). A secret written
 // protected is read only once the user proves it's them (Face ID, a
 // fingerprint, Windows Hello, the device's passcode), as Expo's
 // requireAuthentication:
@@ -19,7 +19,7 @@
 //   let key = try await secure.read("vault", prompt: "Unlock your vault")
 
 /// The platform's keychain.
-native interface Keychain {
+platform interface Keychain {
   /// key's value; none if there's none. A protected one asks the user
   /// first, saying prompt.
   async fn get(key: string, prompt: string) -> string?

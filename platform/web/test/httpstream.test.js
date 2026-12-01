@@ -1,4 +1,4 @@
-// std/http's web client (std/http/web/http.js), a body read as it comes:
+// platform/http's web client (platform/http/web/http.js), a body read as it comes:
 // Transport.open answers with the head, Body.read with each piece the
 // network delivers; a timeout, a cancel and close stop it. Against
 // internal/testserver: node --test platform/web.
@@ -8,8 +8,8 @@ import * as native from "../src/native.js";
 import { startServer } from "../testing/testserver.js";
 
 globalThis.asuka = { native };
-await import("../../../std/http/web/http.asuka.js");
-const { makeTransport } = await import("../../../std/http/web/http.js");
+await import("../../../sdk/http/web/http.asuka.js");
+const { makeTransport } = await import("../../../sdk/http/web/http.js");
 
 let server;
 before(async () => { server = await startServer(); });
@@ -104,7 +104,7 @@ function ok(b) {
 }
 
 test("on the wire: open's Body, its head and its pieces, as the core reads them", async () => {
-  const t = Number(ok(native.makeObject("std/http", 0, {})).uint64());
+  const t = Number(ok(native.makeObject("platform/http", 0, {})).uint64());
   const req = new native.NativeWriter().string("GET").string(server.url + "/stream").len(0).data(new Uint8Array(0)).duration(5000).bytes();
   const body = Number(ok(await startCall(t, 3, req)).uint64());
   assert.ok(body > 0);
@@ -121,5 +121,5 @@ test("on the wire: open's Body, its head and its pieces, as the core reads them"
   native.release(body);
   native.release(t);
   // A Body is only ever open's.
-  assert.equal(new native.NativeReader(native.makeObject("std/http", 1, {})).uint8(), 3);
+  assert.equal(new native.NativeReader(native.makeObject("platform/http", 1, {})).uint8(), 3);
 });

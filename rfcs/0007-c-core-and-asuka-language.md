@@ -416,7 +416,7 @@ CLI is the client, and it needs no Node.
 
 ### Native code
 
-`native interface Haptics { fn impact(style: Impact) }` and `native
+`platform interface Haptics { fn impact(style: Impact) }` and `native
 component MapView(region: Region) { prop pins: [Pin] = []; event
 regionChanged(region: Region) }` declare what each platform implements
 in its own project (docs/native.md): Swift, Kotlin, JavaScript, and C

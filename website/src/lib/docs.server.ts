@@ -197,7 +197,7 @@ export async function loadDoc(locale: Locale, slug: string): Promise<Doc | undef
 
 /**
  * The packages of the API reference a guide's examples import (import
- * std/http, import platform/purchase), in the order they first do: what
+ * platform/http, import platform/purchase), in the order they first do: what
  * its page links to at the top.
  */
 async function importedPackages(file: string): Promise<string[]> {

@@ -6,8 +6,8 @@
 // accepts any token but "declined". Its money is std/decimal's Decimals:
 // exact, rounded where the tax is.
 //
-//   asuka dev --platform ios examples/checkout      # the simulator's Apple Pay, with its test cards
-//   asuka dev --platform android examples/checkout  # Google Pay's TEST environment
+//   asuka dev --target ios examples/checkout      # the simulator's Apple Pay, with its test cards
+//   asuka dev --target android examples/checkout  # Google Pay's TEST environment
 
 import platform/pay
 import std/decimal.{Decimal}
@@ -204,7 +204,7 @@ async fn answered(app: TestApp, w: pay.FakeWallet) {
 // payment that goes through thanks the user.
 test "Apple Pay" {
   let w = pay.fake(wallet: .applePay)
-  let app = mount(Checkout(), platform: .iOS)
+  let app = mount(Checkout(), target: .iOS)
   await app.waitFor("Buy with Apple Pay")
   app.tap("+")
   app.tap("Buy with Apple Pay")
@@ -235,7 +235,7 @@ test "Apple Pay" {
 // On Google Pay: the same order, through Google's callbacks.
 test "Google Pay" {
   let w = pay.fake(wallet: .googlePay)
-  let app = mount(Checkout(), platform: .android)
+  let app = mount(Checkout(), target: .android)
   await app.waitFor("Buy with Google Pay")
   app.tap("Buy with Google Pay")
   await app.until("the sheet", () => w.sheet != none)
@@ -254,7 +254,7 @@ test "Google Pay" {
 // browser with neither), no button.
 test "cancelled, and no wallet" {
   let w = pay.fake(wallet: .applePay)
-  let a = mount(Checkout(), platform: .iOS)
+  let a = mount(Checkout(), target: .iOS)
   await a.waitFor("Buy with Apple Pay")
   a.tap("Buy with Apple Pay")
   await a.until("the sheet", () => w.sheet != none)
@@ -264,7 +264,7 @@ test "cancelled, and no wallet" {
 
   let nowallet = pay.fake(wallet: .none)
   nowallet.canPay = false
-  let b = mount(Checkout(), platform: .windows)
+  let b = mount(Checkout(), target: .windows)
   await b.waitFor("This device has no wallet to pay with.")
   b.expectNo("Buy with Apple Pay", "Buy with Google Pay")
 }
@@ -273,7 +273,7 @@ test "cancelled, and no wallet" {
 test "set up Apple Pay" {
   let w = pay.fake(wallet: .applePay)
   w.hasCard = false
-  let app = mount(Checkout(), platform: .iOS)
+  let app = mount(Checkout(), target: .iOS)
   await app.waitFor("Set up Apple Pay")
   app.tap("Set up Apple Pay")
   await app.until("setUp", () => w.setUps == 1)

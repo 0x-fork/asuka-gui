@@ -10,17 +10,17 @@
 // app rather than run it in the player. On the simulator, sign in to an
 // Apple Account, with iCloud Drive on, in its Settings:
 //
-//   asuka dev --platform ios examples/journal
+//   asuka dev --target ios examples/journal
 //
 // On a Mac, iCloud needs the app signed with a provisioning profile that
 // has iCloud (asuka build --profile; docs/icloud.md).
 
-import std/fs
+import platform/fs
 import platform/icloud
-import std/time
+import platform/clock
 
 /// The day's entry's name.
-fn today() -> string = time.now().format("yyyy-MM-dd")
+fn today() -> string = clock.now().format("yyyy-MM-dd")
 
 /// Where an entry is, if not simply on the device.
 fn statusOf(f: icloud.File) -> string {

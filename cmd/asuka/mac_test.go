@@ -73,7 +73,7 @@ func TestSignMacFrameworks(t *testing.T) {
 
 // A Mac build is an .app for one architecture (Apple silicon's, unless
 // --arch amd64: Intel's): its executable the Swift host linked with the
-// core with the app compiled in and, as it imports std/sqlite, SQLite,
+// core with the app compiled in and, as it imports platform/sqlite, SQLite,
 // signed, the app's settings in its Resources. It runs: the window shows
 // the Counter, which counts a press.
 func TestBuildMac(t *testing.T) {

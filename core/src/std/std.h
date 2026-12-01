@@ -1,5 +1,5 @@
 // std.h: the standard library's packages written in C: the builtins
-// their `native fn`s are (lang/LOWERING.md, "The standard library's
+// their `platform fn`s are (lang/LOWERING.md, "The standard library's
 // native fns"), named <package>.<fn>. Each package's .asuka (std/<name>)
 // declares them and writes the rest of its API on top of them in Asuka.
 //
@@ -15,6 +15,7 @@
 #include <stdio.h>
 
 extern const ak_lib_entry ak_std_time[];
+extern const ak_lib_entry ak_std_clock[];  // time.c: platform/clock's
 extern const ak_lib_entry ak_std_url[];
 extern const ak_lib_entry ak_std_regex[];
 extern const ak_lib_entry ak_std_encoding[];
@@ -35,17 +36,18 @@ extern const ak_lib_entry ak_std_os[];
 extern const ak_lib_entry ak_std_flag[];
 extern const ak_lib_entry ak_std_command[];
 extern const ak_lib_entry ak_std_term[];
+extern const ak_lib_entry ak_std_text[];  // term.c: std/text's
 extern const ak_lib_entry ak_std_signals[];
 extern const ak_lib_entry ak_std_toml[];
 extern const ak_lib_entry ak_std_csv[];
 extern const ak_lib_entry ak_std_compress[];
 extern const ak_lib_entry ak_std_compress_checksum[];  // checksum.c
 extern const ak_lib_entry ak_std_archive[];
-extern const ak_lib_entry ak_std_http[];  // httpserver.c: std/http's server
+extern const ak_lib_entry ak_std_http[];  // httpserver.c: platform/http's server
 extern const ak_lib_entry ak_std_log[];
 extern const ak_lib_entry ak_std_bigint[];
 extern const ak_lib_entry ak_std_net[];
-extern const ak_lib_entry ak_std_tls[];  // tls.c: std/net's TLS
+extern const ak_lib_entry ak_std_tls[];  // tls.c: platform/net's TLS
 extern const ak_lib_entry ak_std_collections[];
 
 // Every package's table, NULL-terminated.
@@ -172,7 +174,7 @@ bool ak_update_valid_path(const char *p, size_t n);
 // reads its reports (lang/cgen sets it).
 void ak_crash_lifecycle(int state);
 extern bool ak_app_crash;
-// std/os (os.c): the program's arguments (argv[0] the program), which
+// platform/os (os.c): the program's arguments (argv[0] the program), which
 // a host that doesn't set them reads from the system (a desktop app's);
 // a test's process (the runner's tests: exit ends the test, not the
 // process; args and stdin are empty unless os.fake gives them), cleared
@@ -190,7 +192,7 @@ char *ak_os_getenv(const char *name, bool real);
 // ak_os_test_process reports whether the process is a test's (the
 // runner's tests, os.fake): its streams are never terminals.
 bool ak_os_test_process(void);
-// std/term (term.c): the color choices setColors made, forgotten after
+// platform/term (term.c): the color choices setColors made, forgotten after
 // each test (ak_os_reset calls it).
 void ak_term_reset(void);
 // ak_term_colors reports whether styled text shows on fd (1 stdout, 2
@@ -201,7 +203,7 @@ bool ak_term_colors(int fd);
 void ak_os_write(int fd, const void *p, size_t n);
 // The user's home directory, as fs.home says it (os.user's too).
 ak_str *ak_fs_home(void);
-// std/log (log.c): its level, format and where lines go, forgotten after
+// platform/log (log.c): its level, format and where lines go, forgotten after
 // each test (ak_os_reset calls it).
 void ak_log_reset(void);
 // Signals (signals.c). ak_os_signals_program makes the process's

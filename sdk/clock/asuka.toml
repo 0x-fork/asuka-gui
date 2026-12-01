@@ -1,0 +1,3 @@
+name = "platform/clock"
+version = "0.1.0"
+description = "The device's clock and its zone: now, a monotonic clock, tickers"

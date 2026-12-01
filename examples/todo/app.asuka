@@ -1,7 +1,7 @@
 // Todo shows for (keyed rows), TextField, Toggle and SafeArea moving
 // content above the keyboard.
 //
-//   asuka dev --platform ios examples/todo
+//   asuka dev --target ios examples/todo
 
 struct Todo {
   id: int

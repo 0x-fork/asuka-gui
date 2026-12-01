@@ -1,7 +1,7 @@
 // Rich text: styled spans, highlights drawn per line, links, and a reply
 // that streams in word by word, as a chat assistant's does.
 //
-//   asuka dev --platform ios examples/richtext
+//   asuka dev --target ios examples/richtext
 
 import platform/device
 

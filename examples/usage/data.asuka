@@ -1,8 +1,9 @@
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 import std/json
-import std/random
+import platform/random
 import std/time
+import platform/clock
 
 /// A quota that resets: Claude's 5-hour window, its week, its week for
 /// one model.
@@ -120,7 +121,7 @@ let services = ["claude": Service(name: "Claude", manage: "https://claude.ai/set
 /// same, or refreshed tokens.
 async fn refreshClaude(a: Account, secret: string) throws -> (Account, string) {
   var t = parseTokens(secret)
-  if t.stale(time.now()) {
+  if t.stale(clock.now()) {
     t = try await refreshedOrSignedOut(t)
   }
   do {
@@ -154,7 +155,7 @@ async fn readClaude(a: Account, token: string) throws -> Account {
   let usage: UsageReply = try json.decode(text)
   let (fresh, extra) = try parseUsage(usage)
   var out = a
-  out.windows = merge(a.windows, fresh, time.now())
+  out.windows = merge(a.windows, fresh, clock.now())
   if let x = extra { out.extra = x }
   // The profile is extra: without it the numbers still show.
   let profile: ProfileReply? = try? json.decode(try await getText("https://api.anthropic.com/api/oauth/profile", token))
@@ -469,7 +470,7 @@ test "the usage reply" {
 }
 
 test "merge keeps a window's history" {
-  let now = time.now()
+  let now = clock.now()
   let resets = now + 1h
   let old = [Window(key: "five_hour", used: 10, resets: resets, history: [Sample(at: now - 1h, used: 10)])]
   let ws = merge(old, [Window(key: "five_hour", used: 12, resets: resets)], now)

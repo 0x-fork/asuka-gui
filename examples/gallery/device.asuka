@@ -11,6 +11,7 @@ import platform/record
 import platform/scan
 import platform/secure
 import std/time
+import platform/clock
 
 component Services {
   state copied = false
@@ -165,7 +166,7 @@ component PlatformSection {
         variant: .gray
         on press {
           do {
-            try await secure.write("token", "s3cr3t-{time.now().format("HHmmss")}")
+            try await secure.write("token", "s3cr3t-{clock.now().format("HHmmss")}")
             secret = "Kept: {(try await secure.read("token")) ?? ""}"
           } catch e {
             secret = "Couldn't keep it: {e.message}"
@@ -277,7 +278,7 @@ component Crashes {
         variant: .gray
         on press {
           crash.breadcrumb("gallery: crashing off the main thread")
-          let at = time.now().format("HH:mm:ss")
+          let at = clock.now().format("HH:mm:ss")
           spawn {
             let synced: string? = none
             let said = "sync failed at {at}: {synced!}" // none: a crash

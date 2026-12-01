@@ -250,7 +250,7 @@ struct Event {
 }
 
 /// The platform's location.
-native interface Locator {
+platform interface Locator {
   /// What the user allowed, without asking.
   fn authorization() -> Authorization
   /// Calls changed with what the user allowed now, then as it changes.

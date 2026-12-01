@@ -1,4 +1,4 @@
-// dns.c: std/net's DNS records (net.lookupMX, TXT, SRV, NS): what
+// dns.c: platform/net's DNS records (net.lookupMX, TXT, SRV, NS): what
 // getaddrinfo doesn't answer. The system's resolver asks on every
 // platform that has one for records: Apple's DNSService (mDNSResponder,
 // so a VPN's and a scoped resolver's settings count), Android's

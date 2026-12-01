@@ -75,7 +75,7 @@ web need nothing declared (see each one's section below).
 
 An entitlement needs its capability on the app's App ID
 (developer.apple.com, Identifiers) for a release build: the provisioning
-profile has it then. `asuka build --platform ios` stops with what's missing if the
+profile has it then. `asuka build --target ios` stops with what's missing if the
 profile lacks one; simulator builds have them all.
 
 The purpose strings Asuka writes are generic ("To take a photo."). iOS
@@ -148,7 +148,7 @@ UserNotifications, AuthenticationServices), except where a Mac differs:
 
 ## On Windows
 
-A Windows app declares nothing: `asuka build --platform windows` writes no
+A Windows app declares nothing: `asuka build --target windows` writes no
 capabilities, and Windows asks a desktop app for no permission. The
 privacy switches in Settings (Privacy & security) still hold for the
 camera, the microphone and location: with one off, the camera and
@@ -206,7 +206,7 @@ A Linux app declares nothing either. Where Asuka goes through an XDG
 desktop portal (files, the camera, location, notifications, mail,
 printing, opening files and links, keeping the system awake), the
 portal asks the user as it does, and it works in a Flatpak sandbox as
-out of one. The Flatpak manifest `asuka build --platform linux` writes
+out of one. The Flatpak manifest `asuka build --target linux` writes
 lets the app reach only the display, the GPU, the network and the
 portals, and the sound server for an app that plays or records sound (a
 `Video`, `platform/audio`, `platform/record`, `platform/transcribe`); it
@@ -264,7 +264,7 @@ names what's missing.
 A page declares nothing: the browser asks the user the first time a
 package needs the camera, the microphone, location or notifications.
 Most of these APIs need a secure page, served over `https` or from
-`localhost` (`asuka dev --platform web`'s, but not `--lan`'s addresses).
+`localhost` (`asuka dev --target web`'s, but not `--lan`'s addresses).
 The packages call the web's APIs; [the web](web.md) has the details,
 and its service worker for notifications and Web Push.
 
@@ -542,7 +542,7 @@ component Reader {
 
 Frames are images, not the camera's pixel buffers: what an app does
 with a few a second (reading a page, a label, a face), not per-frame
-work at the camera's own rate, which belongs in a native package's
+work at the camera's own rate, which belongs in a platform package's
 code.
 
 ## Recording video: platform/record
@@ -2345,7 +2345,7 @@ Under `asuka dev`, the player takes shares of anything, whatever the
 app's `shareTarget`.
 
 What a link leads to (a page, an image, a video) is the app's to find
-out, with `std/http`: expo-sharing's "resolved" payloads, in Asuka.
+out, with `platform/http`: expo-sharing's "resolved" payloads, in Asuka.
 
 ### The app's own share sheet: platform/sharesheet
 
@@ -2428,8 +2428,8 @@ a Material bottom sheet over the other app (dragging it down, tapping
 outside and back cancel it). The process ends with the sheet. A file's
 `path` is the sheet's until it closes: copy what the app keeps.
 
-What the app keeps is the same in its sheet: its files (`std/fs`'s
-app directory, SQLite databases there), `std/storage`'s values,
+What the app keeps is the same in its sheet: its files (`platform/fs`'s
+app directory, SQLite databases there), `platform/storage`'s values,
 `platform/secure`. Android's two processes share the app's files. On iOS
 the app's files and values move to the App Group (`group.<app ID>`),
 once, the first time it runs with a sheet, and its keychain group is
@@ -2663,7 +2663,7 @@ extension's root one that only calls it (`push.inExtension()` is true
 there: `if push.inExtension() { Rewrites() } else { Root() }`). iOS
 gives it about 30 seconds and 24 MB, and shows the push as it came when
 time runs out. What the app keeps is the same there: its files and
-`std/storage`'s values are in the App Group the two share, its
+`platform/storage`'s values are in the App Group the two share, its
 keychain items (`platform/secure`) in the app's group. A release build
 needs a provisioning profile for the extension's bundle ID, the app's
 plus `.notification` (`asuka.toml`'s `ios.notificationProfile` names
@@ -3029,7 +3029,7 @@ component Checkout {
 }
 ```
 
-In a test, a native component shows as its name, and a tap
+In a test, a platform component shows as its name, and a tap
 on it is its `press`. [examples/checkout](../examples/checkout) sells a
 tea set this way.
 
@@ -3088,7 +3088,7 @@ comes back, so a server that offers passkeys to its site offers them to
 the app with the same code.
 
 ```asuka check
-import std/http
+import platform/http
 import platform/passkey
 
 let server = "https://example.com"
@@ -3232,7 +3232,7 @@ an app talks to web clients as easily as to its own.
 ```asuka check
 import platform/webrtc
 import std/json
-import std/websocket
+import platform/websocket
 
 screen Call(room: string) {
   let peer = webrtc.Peer(webrtc.Config(iceServers: [
@@ -4085,7 +4085,7 @@ component Level {
 - `sensors.pressure(every:)` is the barometer (hectopascals, and the
   change in altitude), `sensors.light(every:)` the ambient light in lux
   (Android, Linux), and `sensors.stepUpdates()` the steps since watching
-  began. `sensors.steps(from:, to:)` (times as `time.now()` gives them) is
+  began. `sensors.steps(from:, to:)` (times as `clock.now()` gives them) is
   iOS's history (a week); elsewhere it throws `SensorError.notAvailable`.
 - `sensors.available(sensor)` says whether the device has one
   (`Sensor.all` lists them); the simulator and emulators have few. A Mac
@@ -4134,7 +4134,7 @@ watch both recorded), and `health.write` saves one.
 
 ```asuka check
 import platform/health
-import std/time
+import platform/clock
 
 component Steps {
   state steps = 0.0
@@ -4153,7 +4153,7 @@ component Steps {
     }
     do {
       if try await health.request(read: [.steps]) {
-        steps = try await health.total(.steps, from: time.now().startOfDay(), to: time.now())
+        steps = try await health.total(.steps, from: clock.now().startOfDay(), to: clock.now())
       }
     } catch e {
       note = e.message
@@ -4674,9 +4674,10 @@ screen from what the app last set, not by the app running. `sizes`
 gives a size a layout of its own.
 
 ```asuka check
-import std/fs
+import platform/fs
 import std/time
 import platform/widget
+import platform/clock
 
 fn energy(now: time.Time) -> widget.Layout = widget.row([
   widget.image("cover").frame(width: 56, height: 56).background(.clear, radius: 12),
@@ -4690,7 +4691,7 @@ fn energy(now: time.Time) -> widget.Layout = widget.row([
 
 async fn showEnergy() throws {
   widget.setImage("cover", try await fs.readAsset("cover.png"))
-  let now = time.now()
+  let now = clock.now()
   widget.set("energy", widget.Entry(url: "myapp://energy", layout: energy(now), sizes: [
     .small: widget.column([
       widget.text("Energy", font: .caption.bold()),
@@ -4726,7 +4727,7 @@ handled:
 
 ```asuka check
 import platform/widget
-import std/store
+import platform/store
 
 fn showLights() {
   let on: bool = store.read("lights", false)
@@ -5206,8 +5207,8 @@ a `Thread`'s), each with `function`, `filename` and `lineno`, or
 Android), so the dSYMs or symbols you upload with `sentry-cli` apply.
 The `context` goes in `contexts`, `tags` and `breadcrumbs`. Crashlytics
 has no public endpoint to send to: send the reports to your server, or
-record them in Crashlytics' SDK as non-fatal errors from your own native
-package ([Native code](native.md)). Either way, App Store review asks
+record them in Crashlytics' SDK as non-fatal errors from your own platform
+package ([Platform packages](native.md)). Either way, App Store review asks
 about crash data: if you send it, say so (`ios.collected` in
 `asuka.toml`, `{type = "CrashData", purposes = ["AppFunctionality"]}`).
 

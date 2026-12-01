@@ -7,8 +7,8 @@
 // keys (an iPad's, a Chromebook's, a computer's), which a view takes
 // from a field inside it.
 //
-//   asuka dev --platform ios examples/interaction
-//   asuka dev --platform mac examples/interaction
+//   asuka dev --target ios examples/interaction
+//   asuka dev --target mac examples/interaction
 
 app {
   Stack { Home() }

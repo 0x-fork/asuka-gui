@@ -89,7 +89,7 @@ func TestOTAFingerprintWatchOS(t *testing.T) {
 	}
 }
 
-// asuka build --platform watchos --update writes the watch's update, in
+// asuka build --target watchos --update writes the watch's update, in
 // dist/watchos/updates, for the watch's builds.
 func TestBuildOTAUpdateWatchOS(t *testing.T) {
 	pub, priv := testKeys(t)
@@ -101,7 +101,7 @@ func TestBuildOTAUpdateWatchOS(t *testing.T) {
 		"asuka.toml": "name = \"Watch\"\nid = \"dev.asuka.watch\"\nversion = \"1.0.0\"\n\n[updates]\npublicKey = \"" + pub + "\"\nurl = \"https://example.com/ota\"\n",
 		"app.asuka":  "app { Text(\"A\") }\n",
 	})
-	if err := cmdBuild([]string{"--platform", platformWatchOS, "--update", dir}); err != nil {
+	if err := cmdBuild([]string{"--target", platformWatchOS, "--update", dir}); err != nil {
 		t.Fatal(err)
 	}
 	fp, _ := otaFingerprintOf(t, dir, platformWatchOS)
@@ -115,7 +115,7 @@ func TestBuildOTAUpdateWatchOS(t *testing.T) {
 	}
 }
 
-// asuka publish --platform watchos --update signs the watch's update and
+// asuka publish --target watchos --update signs the watch's update and
 // uploads it as iOS's is: the module, then its manifest,
 // update-watchos-<fp>.json, to the version's release.
 func TestPublishOTAUpdateWatchOS(t *testing.T) {
@@ -139,7 +139,7 @@ func TestPublishOTAUpdateWatchOS(t *testing.T) {
 	}
 	defer func(c string) { ghCommand = c }(ghCommand)
 	ghCommand = filepath.Join(bin, "gh")
-	if err := cmdPublish([]string{"--platform", platformWatchOS, "--update", dir}); err != nil {
+	if err := cmdPublish([]string{"--target", platformWatchOS, "--update", dir}); err != nil {
 		t.Fatal(err)
 	}
 	fp, feed := otaFingerprintOf(t, dir, platformWatchOS)

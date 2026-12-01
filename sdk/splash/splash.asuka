@@ -23,7 +23,7 @@
 
 /// The host's splash.
 /// @mainThread
-native interface Launch {
+platform interface Launch {
   /// Keeps it up after the first frame, until hide.
   fn hold()
   /// Takes it away (a short fade).

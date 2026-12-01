@@ -19,7 +19,7 @@
 
 /// A PDF's pages, one under the other, fitted to the view's width; the
 /// user scrolls through them and pinches to zoom. Give it a size, or grow.
-pub native component View {
+pub platform component View {
   /// The PDF: a file's path, an asset's path (as Image takes it), or an
   /// http(s) URL, which is downloaded first.
   prop source: string = ""

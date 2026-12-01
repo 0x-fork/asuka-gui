@@ -8,7 +8,7 @@
 // loop that's running, whatever reloads, and its breakpoints are the
 // adapter's, kept across saves and the players that come and go. Each
 // player is a thread (an iPhone's and an emulator's at once, under
-// asuka dev --platform ios,android), which stops, steps and goes on by
+// asuka dev --target ios,android), which stops, steps and goes on by
 // itself.
 //
 // Breakpoints are by file and line, as the editor gives them; the

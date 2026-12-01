@@ -54,7 +54,7 @@ func TestPantry(t *testing.T) {
 	if p == nil {
 		t.Fatal("no native declarations")
 	}
-	if p.Path != "@asuka/pantry" || len(p.Interfaces) != 2 || len(p.Views) != 1 || len(p.Errors) != 2 || len(p.Structs) != 1 || len(p.Enums) != 1 {
+	if p.Path != "pantry" || len(p.Interfaces) != 2 || len(p.Views) != 1 || len(p.Errors) != 2 || len(p.Structs) != 1 || len(p.Enums) != 1 {
 		t.Fatalf("model: path %s, %d interfaces, %d views, %d errors, %d structs, %d enums", p.Path, len(p.Interfaces), len(p.Views), len(p.Errors), len(p.Structs), len(p.Enums))
 	}
 	cook := p.Interfaces[0].Methods[3]
@@ -108,15 +108,15 @@ func TestPantry(t *testing.T) {
 // What can't cross says where and why.
 func TestAsukaLoadErrors(t *testing.T) {
 	for _, c := range []struct{ src, want string }{
-		{"native interface X { fn m(c: [X]) }", "isn't in an array"},
-		{"native interface X { fn m(m: [int: string]) }", "keys are strings"},
-		{"native interface X { fn m() -> fn() }", "as a parameter only"},
-		{"native interface X { fn m(t: http.Request) }", "own types"},
-		{"enum E { a(int) }\nnative interface X { fn m(e: E) }", "without payloads"},
-		{"native interface X { fn m(u: Unknown) }", "Unknown can't cross"},
-		{"native interface X { fn m(f: fn(Ref)) }", "a Ref crosses as a parameter only"},
-		{"native interface X { fn m() -> Ref }", "a Ref crosses as a parameter only"},
-		{"struct S { v: Ref }\nnative interface X { fn m(s: S) }", "a Ref crosses as a parameter only"},
+		{"platform interface X { fn m(c: [X]) }", "isn't in an array"},
+		{"platform interface X { fn m(m: [int: string]) }", "keys are strings"},
+		{"platform interface X { fn m() -> fn() }", "as a parameter only"},
+		{"platform interface X { fn m(t: http.Request) }", "own types"},
+		{"enum E { a(int) }\nplatform interface X { fn m(e: E) }", "without payloads"},
+		{"platform interface X { fn m(u: Unknown) }", "Unknown can't cross"},
+		{"platform interface X { fn m(f: fn(Ref)) }", "a Ref crosses as a parameter only"},
+		{"platform interface X { fn m() -> Ref }", "a Ref crosses as a parameter only"},
+		{"struct S { v: Ref }\nplatform interface X { fn m(s: S) }", "a Ref crosses as a parameter only"},
 	} {
 		dir := t.TempDir()
 		os.WriteFile(filepath.Join(dir, "x.asuka"), []byte(c.src), 0o644)
@@ -152,7 +152,7 @@ func TestDocsCExample(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "battery")
 		os.MkdirAll(filepath.Join(dir, "desktop"), 0o755)
 		os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte("name = \"battery\"\nversion = \"0.1.0\"\n"), 0o644)
-		os.WriteFile(filepath.Join(dir, "battery.asuka"), []byte(block("asuka", "native interface Battery")), 0o644)
+		os.WriteFile(filepath.Join(dir, "battery.asuka"), []byte(block("asuka", "platform interface Battery")), 0o644)
 		os.WriteFile(filepath.Join(dir, "desktop", "battery.c"), []byte(block("c", "battery_make_Battery")), 0o644)
 		p, err := LoadAsuka(dir)
 		if err != nil {

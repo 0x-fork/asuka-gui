@@ -164,7 +164,7 @@ func packageLibs(dir, goos string) ([]string, error) {
 
 // DesktopExe builds a Windows or Linux app's executable for t at out:
 // host's C, the core, the native C and m compiled to C (a release's), with
-// the C m calls (its externs', the std packages': std/sqlite's SQLite),
+// the C m calls (its externs', the std packages': platform/sqlite's SQLite),
 // or with m nil a dev player's, which loads the bytecode asuka dev sends.
 func DesktopExe(t cbuild.Target, m *bytecode.Module, host, natives *DesktopC, out string) error {
 	var c *bytecode.C

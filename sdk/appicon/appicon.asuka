@@ -37,7 +37,7 @@ pub enum AppIconError: Error {
 }
 
 /// The platform's icons.
-native interface Icons {
+platform interface Icons {
   /// The alternate icons this build has, by name.
   /// @mainThread
   fn names() -> [string]

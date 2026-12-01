@@ -41,7 +41,7 @@ pub enum RecordError: Error {
 
 /// The platform's recorder of sound.
 /// @mainThread
-native interface Recorder {
+platform interface Recorder {
   /// Records into path ("": a new file in the app's caches) until stop
   /// (or maxDuration, if not 0): its file. background keeps it going out
   /// of sight (Android's foreground service, whose notification says

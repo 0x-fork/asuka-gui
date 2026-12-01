@@ -108,7 +108,7 @@ screen Detail(id: string) {
         Field("Email", acc.email)
         Field("Organization", acc.org)
         Field("Extra usage", if acc.extra { "On" } else { "Off" })
-        Field("Last updated", if let t = acc.updated { ago(t, clock) } else { "Never" })
+        Field("Last updated", if let t = acc.updated { ago(t, tick) } else { "Never" })
       }
 
       Heading("Actions")
@@ -170,7 +170,7 @@ screen Detail(id: string) {
 /// A window's forecast: its pace, what the reset will leave, and the
 /// chart.
 component ForecastCard(w: Window) {
-  let f = w.forecast(clock)
+  let f = w.forecast(tick)
   let color = paceColor(f.pace)
 
   Card {
@@ -202,13 +202,13 @@ component ForecastCard(w: Window) {
           }
         }
       }
-      Text(upper(outlook(f, clock))) {
+      Text(upper(outlook(f, tick))) {
         font: .title.bold()
         color: color
         margin: Edges(top: 8)
       }
       if let r = w.resets {
-        Text("Resets {when(r, clock)}") { color: .secondaryLabel }
+        Text("Resets {when(r, tick)}") { color: .secondaryLabel }
       }
       View {
         margin: Edges(top: 20)

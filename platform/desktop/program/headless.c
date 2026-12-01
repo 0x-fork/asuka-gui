@@ -1,5 +1,5 @@
 // headless.c: the host a program runs on (docs/programs.md) on Windows and
-// Linux when its packages have platform code (std/http's WinHTTP and
+// Linux when its packages have platform code (platform/http's WinHTTP and
 // libsoup): no window, the main thread's loop, and asuka_desktop.h's host
 // half for the packages' C, which the native registry (src/native.c)
 // serves. Its main replaces the program's own (lang/cgen's, weak).

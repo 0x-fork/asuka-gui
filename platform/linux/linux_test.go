@@ -640,7 +640,7 @@ func TestTranscribe(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "speech.wav"), wav, 0o644)
 	exe := filepath.Join(dir, "app")
 	src := `
-import std/fs
+import platform/fs
 import platform/transcribe
 
 component Root {

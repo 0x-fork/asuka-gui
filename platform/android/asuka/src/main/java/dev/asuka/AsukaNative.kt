@@ -85,12 +85,12 @@ object AsukaNative {
         } else {
             System.loadLibrary("asuka")
         }
-        // The app's directory (std/fs's appDir, where the crash record is
+        // The app's directory (platform/fs's appDir, where the crash record is
         // kept too): the core reads ASUKA_DATA. A library from before
         // asuka_setenv hasn't it: nothing to set then.
         runCatching {
             setenv("ASUKA_DATA", context.filesDir.absolutePath)
-            // Its other directories (std/fs's configDir, cacheDir, logDir):
+            // Its other directories (platform/fs's configDir, cacheDir, logDir):
             // settings with its files, caches in Context.getCacheDir, which
             // the system empties when it needs the room.
             setenv("ASUKA_CONFIG", context.filesDir.absolutePath)

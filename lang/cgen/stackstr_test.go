@@ -58,12 +58,12 @@ fn main() { print("{concat(30)} {lookup(["ka-to": 1], 0)}") }
 
 // A loop's line, made into the same register each turn (nothing clears
 // it after its last read: the next turn's write drops it), is made in
-// the frame too, printed or written into std/os's Writer (its write,
+// the frame too, printed or written into platform/os's Writer (its write,
 // inlined, a copy into the stream's buffer: ak_stdio_put); one built
 // from the last (s = "{s}.") isn't.
 func TestStackStringsLoop(t *testing.T) {
 	src := `
-import std/os
+import platform/os
 
 fn printing(n: int) {
   for i in 0..<n {

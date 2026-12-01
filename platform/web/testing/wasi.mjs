@@ -6,7 +6,7 @@
 //
 // The imports the page gives the core (module "asuka", core.js's) that a
 // test can reach have their page's behavior: the engine's stack
-// (stack.js), the time zone (UTC), std/log's lines (to stdout, warnings
+// (stack.js), the time zone (UTC), platform/log's lines (to stdout, warnings
 // and errors to stderr). The rest (views, timers, workers, native
 // modules: the runner's own fake host and clock run those) do nothing.
 //

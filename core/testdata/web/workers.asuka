@@ -3,7 +3,7 @@
 // app; its state made there, its calls in order with values there and
 // back, errors, files on both sides, and its owner's going stopping it
 // with calls queued.
-import std/fs
+import platform/fs
 
 struct Entry {
   id: int

@@ -57,7 +57,7 @@ func TestProgramCLI(t *testing.T) {
 	}
 
 	// An exit code, and an error main throws.
-	main := `import std/os
+	main := `import platform/os
 
 enum E: Error { bad }
 
@@ -122,7 +122,7 @@ fn main() throws {
 		}
 	}
 	// Only the std packages' C it calls is in it: the tables of
-	// std/toml, std/archive, std/compress, std/http's server, std/net's TLS
+	// std/toml, std/archive, std/compress, platform/http's server, platform/net's TLS
 	// (Mbed TLS) aren't.
 	if data, err := os.ReadFile(exe); err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ fn main() throws {
 			}
 		}
 		if !bytes.Contains(data, []byte("os.args")) {
-			t.Error("the executable lacks std/os's os.args")
+			t.Error("the executable lacks platform/os's os.args")
 		}
 	}
 	check("a b", exec.Command(exe, "a", "b"), 0, `args: ["a", "b"]`, "")
@@ -207,7 +207,7 @@ func TestBinTargets(t *testing.T) {
 	write("asuka.toml", "name = \"Proj\"\nid = \"com.example.proj\"\nversion = \"1.0.0\"\n\n[bin.tool]\npath = \"tool\"\n\n[bin.other]\npath = \"other\"\n")
 	write("model/model.asuka", "pub fn shout(s: string) -> string = s.upper()\n")
 	write("app.asuka", "import ./model\n\napp { Text(model.shout(\"hi\")) }\n\ntest \"app\" { expect(model.shout(\"a\") == \"A\") }\n")
-	write("tool/main.asuka", "import ../model\nimport std/fs\nimport std/os\n\nfn main() {\n  print(model.shout(os.args().first() ?? \"none\"))\n  print(fs.appDir())\n}\n\ntest \"tool\" {\n  let o = os.fake(args: [\"x\"])\n  expect(await o.run(main) == 0)\n  expect(o.stdout().hasPrefix(\"X\\n\"))\n}\n")
+	write("tool/main.asuka", "import ../model\nimport platform/fs\nimport platform/os\n\nfn main() {\n  print(model.shout(os.args().first() ?? \"none\"))\n  print(fs.appDir())\n}\n\ntest \"tool\" {\n  let o = os.fake(args: [\"x\"])\n  expect(await o.run(main) == 0)\n  expect(o.stdout().hasPrefix(\"X\\n\"))\n}\n")
 	write("other/main.asuka", "fn main() { print(\"other\") }\n")
 	p, err := appbuild.Load(dir)
 	if err != nil {

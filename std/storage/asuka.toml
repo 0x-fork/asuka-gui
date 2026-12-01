@@ -1,3 +1,0 @@
-name = "std/storage"
-version = "0.1.0"
-description = "Values kept on the device, as stores: settings, a last choice, a small list"

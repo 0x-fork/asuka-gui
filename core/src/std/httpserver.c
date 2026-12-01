@@ -1,4 +1,4 @@
-// httpserver.c: std/http's server, HTTP/1.1 (RFC 9110, 9112) over
+// httpserver.c: platform/http's server, HTTP/1.1 (RFC 9110, 9112) over
 // TCP, the same C on every system that can listen (macOS, iOS, Linux,
 // Android, Windows); the web can't, and says so.
 //
@@ -7,7 +7,7 @@
 // in one poll() loop (WSAPoll on Windows). The main thread never touches
 // a socket: a request read whole (its head, then its body, to the
 // limits) is posted to it, where it runs the server's dispatch closure
-// (std/http's, which calls the app's handler) as a task of its own,
+// (platform/http's, which calls the app's handler) as a task of its own,
 // owned by the server; the reply goes back as bytes the thread writes.
 // One request is answered at a time on a connection: the next one
 // (pipelined, or after a keep-alive) is read once the last reply is
@@ -27,7 +27,7 @@
 //	http.srvEnd(id)
 //
 // limits: header bytes, body bytes, connections, and the header, read
-// and idle timeouts in milliseconds. tls: a TLS configuration (std/net's
+// and idle timeouts in milliseconds. tls: a TLS configuration (platform/net's
 // net.serverTLS, tls.c's), 0 for none.
 //
 // TLS (HTTPS) is a layer between the socket and the buffers (conn's in
@@ -468,7 +468,7 @@ static ak_future *done_future(ak_kind k, ak_val v) {
 
 #if defined(__wasm__)
 
-// A page can't listen: srvOpen's 0 is std/http's ServerError.unsupported.
+// A page can't listen: srvOpen's 0 is platform/http's ServerError.unsupported.
 static ak_val open_fn(ak_val *args, uint32_t n) {
 	AK_UNUSED(args), AK_UNUSED(n);
 	return (ak_val){.i = 0};

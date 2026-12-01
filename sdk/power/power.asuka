@@ -74,7 +74,7 @@ pub enum PowerError: Error {
 }
 
 /// The platform's power.
-native interface Monitor {
+platform interface Monitor {
   /// The power now.
   fn current() -> Status
   /// Calls changed with the power now, then each time it changes, until

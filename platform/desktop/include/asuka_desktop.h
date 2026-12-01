@@ -115,7 +115,7 @@ bool asuka_desktop_set_app_icon(const char *name);
 // with the registry's, which find each call's provider by its class.
 void asuka_native_callbacks(asuka_host_callbacks *cb);
 
-// asuka_native_view makes the widget of a native component of kind
+// asuka_native_view makes the widget of a platform component of kind
 // ("<path>#<Name>", the Native view's Type prop) for view in parent (the
 // host's widget the view goes in: an HWND, a GtkWidget *); NULL when no
 // provider shows it (the host shows nothing and logs it). The widget is
@@ -134,7 +134,7 @@ void asuka_native_view_prop(void *widget, const uint8_t *op, size_t len);
 bool asuka_native_view_measure(void *widget, float width, float height, float *out_width, float *out_height);
 // asuka_native_view_destroy tells the widget's package the view goes.
 void asuka_native_view_destroy(const char *kind, void *widget);
-// asuka_native_emit raises a native component's event (its name, its
+// asuka_native_emit raises a platform component's event (its name, its
 // values encoded) on view: the registry hands it to the core. Any thread
 // (from another, it's posted to the main thread).
 void asuka_native_emit(uint32_t view, const char *event, const uint8_t *values, size_t len);
@@ -154,7 +154,7 @@ bool asuka_desktop_spawn(void (*fn)(void *ctx), void *ctx);
 //   constants; a struct of the package a struct; [T] a <pkg>_list_T, a
 //   data pointer and a length; [string: T] a <pkg>_map_T, keys, values
 //   and a length; T? a pointer to T (NULL: none), a string? a char *, an
-//   object? an object's pointer; a native interface its object's pointer;
+//   object? an object's pointer; a platform interface its object's pointer;
 //   fn(...) a <pkg>_fn_... (a callback's id), called with its _call.
 //
 // Who owns what (all of it malloc's):
@@ -347,7 +347,7 @@ typedef struct {
 	asuka_bytes body;
 } asuka_response;
 
-// A client's TLS settings (std/http's and std/websocket's tls, src/tls.c):
+// A client's TLS settings (platform/http's and platform/websocket's tls, src/tls.c):
 // the authorities to trust instead of the system's (or besides, with
 // trust_system), the client's certificate and key for a server that asks
 // for one, or no check at all (insecure). asuka_tls_get reads them once
@@ -440,7 +440,7 @@ void asuka_json_quote(asuka_writer *w, const char *s);
 // ---- The providers' half: native packages' C ----
 //
 // nativegen's C target writes each package's desktop/<pkg>.asuka.h and
-// .c: its types, a vtable per native interface, the codec, and a provider
+// .c: its types, a vtable per platform interface, the codec, and a provider
 // registered under the package's path (what the core sends as the class)
 // as the program starts. The package writes its <pkg>_make_<Interface>
 // functions (and <pkg>_make_<View> for its views). The hosts never see a
@@ -449,7 +449,7 @@ void asuka_json_quote(asuka_writer *w, const char *s);
 // asuka_native_provider is a package's, as its generated code makes it.
 typedef struct asuka_native_provider asuka_native_provider;
 
-// A native component's views, by name.
+// A platform component's views, by name.
 typedef struct {
 	// make makes view's object (and *widget, its platform widget, made
 	// in parent): NULL if the package has no such view here. *index is

@@ -53,7 +53,7 @@ pub enum AgeRangeError: Error {
 }
 
 /// The platform's age signals.
-native interface Signals {
+platform interface Signals {
   async fn request(gates: [int]) -> Range
 }
 

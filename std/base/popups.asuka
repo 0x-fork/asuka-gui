@@ -643,7 +643,7 @@ component PopupsDemo {
 }
 
 test "a popover opens next to its trigger, and closes" {
-  let app = mount(PopupsDemo(), platform: .macOS)
+  let app = mount(PopupsDemo(), target: .macOS)
   app.expectNo("Filter by")
   app.tap("Filters")
   app.expect("Filter by", "Done")
@@ -659,7 +659,7 @@ test "a popover opens next to its trigger, and closes" {
 }
 
 test "a tooltip shows after its delay, and goes with the pointer" {
-  let app = mount(PopupsDemo(), platform: .macOS)
+  let app = mount(PopupsDemo(), target: .macOS)
   app.hover("Info")
   app.expectNo("More about this")
   await app.waitFor("More about this")
@@ -668,7 +668,7 @@ test "a tooltip shows after its delay, and goes with the pointer" {
 }
 
 test "a dialog keeps the focus in it, and its backdrop closes it" {
-  let app = mount(PopupsDemo(), platform: .macOS)
+  let app = mount(PopupsDemo(), target: .macOS)
   app.tap("Edit")
   app.expect("Edit profile", "Change your name")
   expect(app.focused() == "Save", "its first focusable: {app.focused()}")
@@ -679,7 +679,7 @@ test "a dialog keeps the focus in it, and its backdrop closes it" {
 }
 
 test "an alert dialog doesn't close from outside" {
-  let app = mount(PopupsDemo(), platform: .macOS)
+  let app = mount(PopupsDemo(), target: .macOS)
   app.tap("Delete")
   app.expect("Delete it?")
   app.dismiss()

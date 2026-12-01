@@ -63,11 +63,11 @@ component Card(title: string) {
 Card("Plan") { padding: 8; width: 240 }   // padding は 8、radius は 12
 ```
 
-本体が `@platform`（または `@debug`）による `else` 付きの `if` で、どの分岐も要素ひとつのコンポーネントも同じです。ビルドごとにどれかひとつの分岐だけがコンパイルされ、呼び出し側のスタイルはそれに付きます。
+本体が `@target`（または `@debug`）による `else` 付きの `if` で、どの分岐も要素ひとつのコンポーネントも同じです。ビルドごとにどれかひとつの分岐だけがコンパイルされ、呼び出し側のスタイルはそれに付きます。
 
 ```asuka
 component Player(source: string) {
-  if @platform == .windows || @platform == .linux {
+  if @target == .windows || @target == .linux {
     CanvasPlayer(source)
   } else {
     NativePlayer(source)

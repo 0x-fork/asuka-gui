@@ -2,7 +2,7 @@
 // (hacker-news.firebaseio.com), and Algolia's (hn.algolia.com), which
 // answers a story's whole thread in one request, and searches.
 
-import std/http
+import platform/http
 import std/json
 import std/url
 

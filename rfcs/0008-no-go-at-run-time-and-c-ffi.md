@@ -117,7 +117,7 @@ A package's Windows and Linux code is C:
 - `asuka native generate` writes `<pkg>.asuka.h` and `<pkg>.asuka.c`
   beside them, holding:
   - the package's types as C structs and enums;
-  - a vtable per `native interface`;
+  - a vtable per `platform interface`;
   - the codec, over the core's (core/src/native);
   - a provider the host finds by the package's path, as Swift's
     `AsukaModule_<path>` and Kotlin's `AsukaModule` are found.
@@ -125,7 +125,7 @@ A package's Windows and Linux code is C:
 The package writes `make<Interface>` functions, as on the other
 platforms. An `async` method gets a completion it calls once on the
 main thread; a function parameter is a callback the host posts to the
-main thread. `native component`s are views the host asks the provider
+main thread. `platform component`s are views the host asks the provider
 for by name.
 
 What a package's C may use of the host is one header, `asuka_desktop.h`,

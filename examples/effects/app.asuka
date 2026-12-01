@@ -1,7 +1,7 @@
 // Effects shows shaders on views' content (a view's effect: recolored,
 // waved, cut into cells) and materials, which blur what's behind them.
 //
-//   asuka dev --platform ios examples/effects
+//   asuka dev --target ios examples/effects
 
 /// Its content in gray, as much as amount says (a color effect: the
 /// pixel's color in, its color out).

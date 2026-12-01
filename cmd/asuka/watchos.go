@@ -23,7 +23,7 @@ import (
 // Apple Watch (docs/watch.md): the watch's own host, SwiftUI's
 // (platform/watchos: watchOS has no UIKit views), driven by the same core,
 // built with watchOS's SDK. The app's code is iOS's, as an Apple TV's is
-// (@platform is .iOS there; environment().watch tells a watch). asuka dev
+// (@target is .iOS there; environment().watch tells a watch). asuka dev
 // runs it on a watch simulator; asuka build makes a watch-only app (watchOS
 // 10's independent apps): a universal executable (arm64_32 for Series 4
 // to 8, SE and Ultra 1; arm64 for Series 9 and later), in an .ipa whose
@@ -290,7 +290,7 @@ func buildWatch(app *asukaApp, o *buildOptions) error {
 	start := time.Now()
 	cfg := app.cfg
 	if cfg.Watch.Companion && !o.simulator {
-		return errors.New("asuka.toml's [watch] companion: the watch app ships in the iPhone app (asuka build --platform ios makes its .ipa, with the watch app in it; asuka publish --platform ios uploads it)")
+		return errors.New("asuka.toml's [watch] companion: the watch app ships in the iPhone app (asuka build --target ios makes its .ipa, with the watch app in it; asuka publish --target ios uploads it)")
 	}
 	var prof, stubProf *profile
 	if !o.simulator {
@@ -343,7 +343,7 @@ func buildWatch(app *asukaApp, o *buildOptions) error {
 	}
 	fmt.Printf("asuka: %s in %.0fs\n", ipa, time.Since(start).Seconds())
 	if prof.kind == "app-store" {
-		fmt.Printf("asuka: asuka publish --platform watchos builds and uploads it to App Store Connect (or upload this one: asuka publish --platform watchos --file %s)\n", ipa)
+		fmt.Printf("asuka: asuka publish --target watchos builds and uploads it to App Store Connect (or upload this one: asuka publish --target watchos --file %s)\n", ipa)
 	}
 	return nil
 }
@@ -673,9 +673,9 @@ func (t *iosToolchain) watchStub(app *asukaApp, work, watchApp string) (string, 
 //	profile = "Counter Watch"   # the watch app's provisioning profile (default: the best match)
 type watchConfig struct {
 	// Companion makes the watch app the iPhone app's: asuka build
-	// --platform ios puts it in the iPhone app's Watch folder, the two
+	// --target ios puts it in the iPhone app's Watch folder, the two
 	// share the App Store record and talk with platform/companion.
-	// Without it, asuka build --platform watchos makes a watch-only app.
+	// Without it, asuka build --target watchos makes a watch-only app.
 	Companion bool `json:"companion"`
 	// Profile is the watch app's provisioning profile (its name, UUID or
 	// path) for <id>.watchkitapp; --profile overrides it for a watch-only

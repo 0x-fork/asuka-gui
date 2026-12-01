@@ -1,0 +1,39 @@
+// Package platform/locale is what the device says of the user's language
+// and formats: the languages they read, their regional formats, and
+// choosing the app's language (kept where the system keeps it). The
+// language the app shows, and numbers and dates written its way, are
+// std/i18n's.
+//
+//   Picker {
+//     bind value: chosen
+//     for tag in i18n.languages() { Text(i18n.autonym(tag)) { tag: tag } }
+//     on change(tag) { locale.set(tag) }
+//   }
+//   let firstDay = locale.region().firstWeekday
+
+/// The user's regional formats: the locale of the formats (which may be
+/// another language's than the app's), the first day of the week (1
+/// Sunday ... 7 Saturday) and the hour cycle (12 or 24).
+pub struct Region {
+  locale: string
+  firstWeekday: int
+  hourCycle: int
+}
+
+/// Shows another language at once (of the app's: the best match), and
+/// keeps it for the next launches where the system keeps an app's
+/// language (iOS's and macOS's Settings, Android 13's per-app language);
+/// "" follows the user's languages again. It throws on a tag that names
+/// no language.
+pub platform fn set(tag: string)
+
+/// Says which languages the app is written in, its own first, for an
+/// app that translates its text itself, without catalogs (an app with
+/// catalogs has theirs).
+pub platform fn setLanguages(tags: [string])
+
+/// The languages the user reads, most preferred first.
+pub platform fn preferred() -> [string]
+
+/// The user's regional formats.
+pub platform fn region() -> Region

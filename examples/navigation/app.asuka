@@ -9,9 +9,9 @@
 // (a floating button on Android), a Sheet with detents opened from code,
 // Alerts (one with text fields), menus and haptics.
 //
-//   asuka dev --platform ios examples/navigation
-//   asuka dev --platform android examples/navigation
-//   asuka dev --platform web examples/navigation
+//   asuka dev --target ios examples/navigation
+//   asuka dev --target android examples/navigation
+//   asuka dev --target web examples/navigation
 
 import std/url
 import platform/device

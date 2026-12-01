@@ -1,5 +1,5 @@
 // Package std is Asuka's standard library: the packages apps import as
-// std/<name> (std/http, std/store), each a directory here with its
+// std/<name> (platform/http, platform/store), each a directory here with its
 // .asuka files and, for a native package, its platforms' code. The CLI
 // carries them, so an installed CLI needs no checkout. It resolves the
 // platform SDK's packages too (platform/<name>, package sdk's
@@ -60,7 +60,7 @@ func Reserved(path string) bool {
 	return strings.HasPrefix(path, Prefix) || strings.HasPrefix(path, PlatformPrefix)
 }
 
-// Package is the directory of the package imported as path (std/http,
+// Package is the directory of the package imported as path (platform/http,
 // platform/camera), and whether the standard library or the platform SDK
 // has it.
 func Package(path string) (string, bool) {

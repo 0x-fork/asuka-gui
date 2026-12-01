@@ -1,9 +1,9 @@
 SourceFile 1:1-52:3
   Imports: [2]
-    ImportDecl 1:1-1:16
+    ImportDecl 1:1-1:21
       Path: [2]
-        Ident "std" 1:8-1:11
-        Ident "http" 1:12-1:16
+        Ident "platform" 1:8-1:16
+        Ident "http" 1:17-1:21
     ImportDecl 2:1-2:50 relative
       Path: [1]
         Ident "components" 2:10-2:20

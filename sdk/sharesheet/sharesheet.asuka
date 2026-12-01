@@ -61,7 +61,7 @@ fn close(how: Close) {
 
 // The ShareClose command to the root, which the sheet's host takes (a
 // host with no sheet ignores it).
-native fn coreClose(how: int)
+platform fn coreClose(how: int)
 
 /// A sheet for a test: active() is true, and a close is kept rather than
 /// sent to the host. What's shared comes with the mounted app's share.

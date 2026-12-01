@@ -10,13 +10,13 @@ import (
 	"testing"
 )
 
-// std/watch on the Mac (its Swift: FSEvents): a directory's creates,
+// platform/watch on the Mac (its Swift: FSEvents): a directory's creates,
 // writes, renames and removes, a batch at a time, what its patterns
 // ignore left out; the directory gone ends the watch with a remove of ".".
 func TestWatch(t *testing.T) {
 	dir := t.TempDir()
 	src := fmt.Sprintf(`
-		import std/watch
+		import platform/watch
 
 		component Main {
 		  state log = ""

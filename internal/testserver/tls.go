@@ -20,7 +20,7 @@ import (
 )
 
 // PKI is a test authority's certificates, made fresh each run, for the
-// clients' TLS settings (std/http's and std/websocket's tls): a root
+// clients' TLS settings (platform/http's and platform/websocket's tls): a root
 // (CA), an intermediate it signs, and the leaves that signs, their
 // chains the leaf then the intermediate.
 type PKI struct {

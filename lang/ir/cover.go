@@ -118,7 +118,7 @@ func (b *fb) cover(n syntax.Node) {
 
 // branches finds the instrumented files' ifs and matches, and says each
 // arm's count by the counters (once everything is lowered: what wasn't,
-// a branch @platform folded, has none and isn't reported).
+// a branch @target folded, has none and isn't reported).
 func (c *coverer) branches(l *Lowerer) {
 	c.dead(l)
 	for _, p := range l.prog.Packages {

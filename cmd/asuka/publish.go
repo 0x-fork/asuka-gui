@@ -44,15 +44,15 @@ type publishOptions struct {
 func publishFlags(o *publishOptions) *flagSet {
 	fs := newFlagSet("publish", "[dir]")
 	fs.about = "Makes a release build of the app and uploads it to App Store Connect or Google Play; a desktop app's, with its update, to asuka.toml's updates (GitHub's releases, an S3 bucket)."
-	platformFlag(fs, &o.platform, []string{platformIOS, platformTVOS, platformWatchOS, platformAndroid, platformWearOS, platformMac, platformWindows, platformLinux},
-		"the `platform` whose store to upload to: ios, App Store Connect (TestFlight and the App Store); tvos, likewise, as the app's Apple TV platform; watchos, likewise, a watch-only app (its record's iOS platform); android, Google Play; wearos, Google Play's Wear OS tracks (the app's listing, its watch app); mac, windows or linux, the update files where asuka.toml's updates say (installed apps update to it), with the packages to hand out (the Mac's .zip and .dmg; Windows' .zip, installer, .msi and .msix; Linux's .tar.gz, .deb, .rpm, AppImage and Flatpak bundle)")
+	targetFlag(fs, &o.platform, []string{platformIOS, platformTVOS, platformWatchOS, platformAndroid, platformWearOS, platformMac, platformWindows, platformLinux},
+		"the `target` whose store to upload to: ios, App Store Connect (TestFlight and the App Store); tvos, likewise, as the app's Apple TV platform; watchos, likewise, a watch-only app (its record's iOS platform); android, Google Play; wearos, Google Play's Wear OS tracks (the app's listing, its watch app); mac, windows or linux, the update files where asuka.toml's updates say (installed apps update to it), with the packages to hand out (the Mac's .zip and .dmg; Windows' .zip, installer, .msi and .msix; Linux's .tar.gz, .deb, .rpm, AppImage and Flatpak bundle)")
 	fs.String(&o.sign, "sign", 0, "", "macOS: a signing `identity`, e.g. \"Developer ID Application: ...\" (default: ad hoc)")
 	fs.String(&o.notarize, "notarize", 0, "", "macOS: notarize the app and staple the ticket: a notarytool keychain `profile`, or \"env\"")
 	fs.Bool(&o.appStore, "appstore", 0, "macOS: upload to App Store Connect for the Mac App Store and TestFlight, as iOS does (--groups, --review, --notes), a .pkg asuka build --appstore makes, in place of the update files")
 	fs.String(&o.arch, "arch", 0, "", "the Mac: arm64 or amd64 (Intel); Linux and Windows: amd64 or arm64")
 	packageFlag(fs, &o.packages)
 	fs.String(&o.version, "version", 0, "", "the `version` to build, in place of asuka.toml's (as CI takes it from the tag)")
-	fs.String(&o.file, "file", 0, "", "upload this .ipa (tvOS's for --platform tvos, the watch-only app's for watchos), .aab (the watch app's for wearos) or (macOS, --appstore) .pkg from asuka build instead of building one")
+	fs.String(&o.file, "file", 0, "", "upload this .ipa (tvOS's for --target tvos, the watch-only app's for watchos), .aab (the watch app's for wearos) or (macOS, --appstore) .pkg from asuka build instead of building one")
 	fs.Int(&o.build, "build", 0, 0, "the build `number` (default: one more than the store's highest, at least asuka.toml's build)")
 	fs.String(&o.notes, "notes", 0, "", "what's new: text in the store's default language, @file likewise, or @dir with a file per language as the store names it (en-US.txt); TestFlight's What to Test and, with --review, the App Store's What's New; Play's release notes")
 	fs.String(&o.groups, "groups", 0, "", "iOS, tvOS, watchOS, Mac App Store: the TestFlight groups to give the build to, by name, comma separated (with an external group, the build goes to beta review)")
@@ -130,13 +130,13 @@ func cmdPublish(args []string) error {
 	return publishAndroid(newPlay(sa, o.verbose), app, &o, notes, buildForStore)
 }
 
-// appStorePlatform reports whether --platform publishes to App Store
+// appStorePlatform reports whether --target publishes to App Store
 // Connect (the Mac's with --appstore).
 func appStorePlatform(platform string) bool {
 	return platform == platformIOS || platform == platformTVOS || platform == platformWatchOS || platform == platformMac
 }
 
-// ascPlatform is App Store Connect's platform of a --platform: its builds,
+// ascPlatform is App Store Connect's platform of a --target: its builds,
 // versions and reviews are each platform's own. A watch-only app is an
 // iOS app's record (its .ipa the iPhone's stub that carries the watch
 // app, as Xcode exports one), so its platform is IOS.
@@ -153,7 +153,7 @@ func ascPlatform(platform string) string {
 // check refuses flags that don't go together, before anything is built.
 func (o *publishOptions) check(set map[string]bool) error {
 	if o.platform == "" {
-		return errors.New("usage: asuka publish --platform ios|tvos|watchos|android|wearos|mac|windows|linux [flags] [dir]")
+		return errors.New("usage: asuka publish --target ios|tvos|watchos|android|wearos|mac|windows|linux [flags] [dir]")
 	}
 	// tvOS's, watchOS's and the Mac App Store's: App Store Connect's, as
 	// iOS's.
@@ -161,7 +161,7 @@ func (o *publishOptions) check(set map[string]bool) error {
 	only := func(platform string, names ...string) error {
 		for _, n := range names {
 			if set[n] {
-				return fmt.Errorf("--%s is for --platform %s", n, platform)
+				return fmt.Errorf("--%s is for --target %s", n, platform)
 			}
 		}
 		return nil
@@ -472,10 +472,10 @@ func readPkgInfo(path string) (ipaInfo, error) {
 	return info, nil
 }
 
-// checkIPAPlatform fails if an .ipa isn't one for --platform flag (ios,
+// checkIPAPlatform fails if an .ipa isn't one for --target flag (ios,
 // tvos, watchos), which App Store Connect would refuse only once it's
 // uploaded, or would take as another app: an iPhone's .ipa given to
-// --platform tvos, an Apple TV's to --platform ios; a watch-only app's
+// --target tvos, an Apple TV's to --target ios; a watch-only app's
 // (the iPhone stub that only carries it) given to ios, or an iPhone app
 // to watchos.
 func checkIPAPlatform(path string, info ipaInfo, flag string) error {
@@ -487,23 +487,23 @@ func checkIPAPlatform(path string, info ipaInfo, flag string) error {
 		if what == "" {
 			what = "an app for " + sdk
 		}
-		return fmt.Errorf("%s is %s (built with %s's SDK), not one for --platform %s: asuka build --platform %s makes that", path, what, sdk, flag, flag)
+		return fmt.Errorf("%s is %s (built with %s's SDK), not one for --target %s: asuka build --target %s makes that", path, what, sdk, flag, flag)
 	}
 	switch {
 	case flag == platformIOS && info.watchOnly:
-		return fmt.Errorf("%s is a watch-only app (an iPhone app that only carries its watch app), not one for --platform ios: publish it with --platform watchos", path)
+		return fmt.Errorf("%s is a watch-only app (an iPhone app that only carries its watch app), not one for --target ios: publish it with --target watchos", path)
 	case flag == platformWatchOS && !info.watchOnly:
 		if info.watch != "" {
-			return fmt.Errorf("%s is an iPhone app with its watch app in it, which goes up as the iPhone app does: publish it with --platform ios", path)
+			return fmt.Errorf("%s is an iPhone app with its watch app in it, which goes up as the iPhone app does: publish it with --target ios", path)
 		}
-		return fmt.Errorf("%s isn't a watch-only app (it has no watch app): asuka build --platform watchos makes one", path)
+		return fmt.Errorf("%s isn't a watch-only app (it has no watch app): asuka build --target watchos makes one", path)
 	case flag == platformWatchOS && info.watch != "watchos":
-		return fmt.Errorf("%s's watch app is built with %s's SDK, not a watch's: asuka build --platform watchos makes one for the App Store", path, info.watch)
+		return fmt.Errorf("%s's watch app is built with %s's SDK, not a watch's: asuka build --target watchos makes one for the App Store", path, info.watch)
 	}
 	return nil
 }
 
-// publishFlag is the --platform an App Store Connect publish is for: o's,
+// publishFlag is the --target an App Store Connect publish is for: o's,
 // or the one of App Store Connect's platform.
 func publishFlag(o *publishOptions, c *ascClient) string {
 	if o.platform != "" {

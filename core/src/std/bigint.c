@@ -35,6 +35,7 @@
 // shift that would take gigabytes is a bug shown where it happens.
 #include "std/std.h"
 #include "base/thread.h"
+#include "std/bearssl/bearssl.h"
 
 #include <math.h>
 
@@ -2576,28 +2577,32 @@ static ak_val prime_fn(ak_val *args, uint32_t n) {
 	return (ak_val){.i = p};
 }
 
-// random_fn is uniform in [0, below), from the system's randomness:
-// random bits as many as below has, until one is under it.
+// random_fn is uniform in [0, below), made from random (32 random bytes
+// or more, the caller's, which seed an HMAC-DRBG: the same bytes make the
+// same number): bits as many as below has, until they're under it.
 static ak_val random_fn(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
+	const ak_bytes *random = BYTES(1);
+	if (!random || random->len < 32) {
+		ak_throw_msg("bigint: random takes 32 random bytes or more, not %zu", random ? random->len : (size_t)0);
+		return (ak_val){0};
+	}
 	num m = load(BYTES(0));
 	if (!m.n || m.neg) {
 		nfree(&m);
 		ak_throw_msg("bigint: random's bound must be positive");
 		return (ak_val){0};
 	}
+	br_hmac_drbg_context drbg;
+	br_hmac_drbg_init(&drbg, &br_sha256_vtable, random->data, random->len);
 	uint64_t bits = bitlen(m.d, m.n);
 	num x = nnew(m.n);
 	for (;;) {
-		if (!ak_os_random(x.d, m.n * sizeof(limb))) {
-			nfree(&m);
-			nfree(&x);
-			ak_throw_msg("bigint: the system gave no randomness");
-			return (ak_val){0};
-		}
+		br_hmac_drbg_generate(&drbg, x.d, m.n * sizeof(limb));
 		if (bits % LB) x.d[m.n - 1] &= ((limb)1 << (bits % LB)) - 1;
 		if (cmp_n(x.d, m.d, m.n) < 0) break;
 	}
+	ak_wipe(&drbg, sizeof drbg);
 	x.n = m.n;
 	nfix(&x);
 	nfree(&m);

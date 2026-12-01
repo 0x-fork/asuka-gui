@@ -53,7 +53,7 @@ $ asuka doctor
 ...
 ```
 
-标着 `!` 的项是可选的：没有模拟器也照样能构建 Android 应用。`asuka doctor -p android` 只检查一个平台，平台没准备好时命令会失败（可以作为 CI 任务的第一步）；`--json` 以 JSON 输出结果。
+标着 `!` 的项是可选的：没有模拟器也照样能构建 Android 应用。`asuka doctor -t android` 只检查一个平台，平台没准备好时命令会失败（可以作为 CI 任务的第一步）；`--json` 以 JSON 输出结果。
 
 ## 创建应用
 
@@ -69,27 +69,27 @@ cd hello
 - `AGENTS.md`：写给编程智能体，说明如何检查、测试和查询错误代码，并要求先读 `asuka guide`，它会把所装版本的语言写在一页里打印出来。
 - `.gitignore`。
 
-`asuka new` 能创建三种项目：应用（就是这个），加上 `--lib` 是给其他应用导入的库，加上 `--bin` 是没有窗口的命令行工具，也就是[程序](programs.md)。
+`asuka new` 能创建两种项目：应用（就是这个），以及加上 `--bin` 时没有窗口的命令行工具，也就是[程序](programs.md)。给其他应用导入的包用 `asuka pkg new` 创建（见[包](packages.md#编写包)）。
 
 ## 运行
 
 ```sh
 asuka dev                      # 在本机运行：Mac、PC 或 Linux
-asuka dev --platform ios        # iOS 模拟器
-asuka dev --platform ios --device iphone  # 连接着的 iPhone
-asuka dev --platform android    # Android 模拟器或手机
-asuka dev --platform web        # 你的浏览器
+asuka dev --target ios          # iOS 模拟器
+asuka dev --target ios --device iphone    # 连接着的 iPhone
+asuka dev --target android      # Android 模拟器或手机
+asuka dev --target web          # 你的浏览器
 ```
 
 保存 `.asuka` 文件后，应用几毫秒内就会重新加载，状态都会保留下来。应用的输出和错误会显示在终端里，还有每次重载的报告（`asuka: reloaded in 2.1 ms, 3 states kept`）。
 
-`asuka dev` 会为平台构建一次**开发 App**：它是应用的外壳（图标、名称、权限），但没有应用的任何代码。Asuka 安装并启动它，然后把你的应用发送过去；每次保存都会重新编译，开发 App 原地加载新版本。如果保存的代码无法编译，会打印错误并把它们显示在应用上方，应用继续运行原来的代码；应用没有捕获的错误也会这样显示（见[应用上方的错误](development.md#应用上方的错误)）。修改 `asuka.toml`、资源或原生代码，会让开发 App 重新构建并启动。
+`asuka dev` 会为平台构建一次**开发 App**：它是应用的外壳（图标、名称、权限），但没有应用的任何代码。Asuka 安装并启动它，然后把你的应用发送过去；每次保存都会重新编译，开发 App 原地加载新版本。如果保存的代码无法编译，会打印错误并把它们显示在应用上方，应用继续运行原来的代码；应用没有捕获的错误也会这样显示（见[应用上方的错误](development.md#应用上方的错误)）。修改 `asuka.toml`、资源或平台代码，会让开发 App 重新构建并启动。
 
-- **在电脑上运行**（`asuka dev`，或 `--platform mac`、`windows`、`linux`）时，开发 App 在一个窗口中运行。
+- **在电脑上运行**（`asuka dev`，或 `--target mac`、`windows`、`linux`）时，开发 App 在一个窗口中运行。
 - **在手机上运行**时，`--device` 用来指定 iOS 模拟器或 iPhone（名称或 UDID，写 `iphone` 则表示连接着的那台）或 Android 设备（adb 序列号或 AVD 名称）。`--once` 只启动一次应用，不监听文件变化。
 - **在浏览器中运行**时，Asuka 会在 `http://localhost:8790/` 上提供应用并自动打开页面，每次保存都会原地加载到页面中。加上 `--lan` 可以把应用开放给局域网，方便用手机浏览器试用。详见 [Web](web.md)。
 
-要在 iPhone 真机上运行，先把它连上 Mac，解锁后点“信任”，在“设置 › 隐私与安全性”中打开“开发者模式”，并在 Xcode 中添加你的 Apple ID（“设置 › 账户”）。然后运行 `asuka dev --platform ios --device iphone`：第一次它会用你的团队为开发 App 签名并安装，之后 iPhone 通过局域网连接 `asuka dev`。参见 [设备](development.md#设备)。
+要在 iPhone 真机上运行，先把它连上 Mac，解锁后点“信任”，在“设置 › 隐私与安全性”中打开“开发者模式”，并在 Xcode 中添加你的 Apple ID（“设置 › 账户”）。然后运行 `asuka dev --target ios --device iphone`：第一次它会用你的团队为开发 App 签名并安装，之后 iPhone 通过局域网连接 `asuka dev`。参见 [设备](development.md#设备)。
 
 更多内容见[开发](development.md)：重新加载时会保留什么、设备、日志，以及你可能遇到的问题。
 
@@ -134,8 +134,8 @@ test "Add counts" {
 
 - `assets/`：图片和其他文件，例如 `Image("photo.jpg")`；字体放在 `assets/fonts` 中。
 - `locales/`：应用在各语言下的文案（见[多语言](i18n.md)）。
-- 应用自己的包：与应用的 `.asuka` 文件放在一起的一个 `.asuka` 文件目录，用 `import ./components` 导入。依赖写在 `asuka.toml` 的 `[dependencies]` 中（`asuka add @acme/charts`；见[包](packages.md)）。
-- 原生包：声明了 `native interface` 或 `native component` 的 Asuka 包，由各平台在自己的项目中实现（Swift package、Gradle 模块、JavaScript，Windows 和 Linux 上则用 C）。详见[原生代码](native.md)。
+- 应用自己的包：与应用的 `.asuka` 文件放在一起的一个 `.asuka` 文件目录，用 `import ./components` 导入。依赖写在 `asuka.toml` 的 `[dependencies]` 中（`asuka add https://github.com/acme/charts`；见[包](packages.md)）。
+- 平台包：声明了 `platform interface` 或 `platform component` 的 Asuka 包，由各目标平台在自己的项目中实现（Swift package、Gradle 模块、JavaScript，Windows 和 Linux 上则用 C）。详见[平台包](native.md)。
 
 ## 下一步
 

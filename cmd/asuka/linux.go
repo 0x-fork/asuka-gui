@@ -28,7 +28,7 @@ import (
 // packages, for amd64 or arm64, from any system (Zig compiles it
 // elsewhere than Linux, no GTK sysroot needed).
 //
-// asuka dev --platform linux runs the player here (the same executable
+// asuka dev --target linux runs the player here (the same executable
 // without an app), which loads the app's bytecode from asuka dev and
 // again on each save, keeping its state. On another system it runs it
 // only where ASUKA_LINUX_RUN says how: a command that runs a program on
@@ -36,7 +36,7 @@ import (
 // -m ubuntu, limactl shell default), which reaches asuka dev by the
 // network (ASUKA_DEV_HOST: this computer's address as it sees it).
 //
-// asuka build --platform linux makes a folder laid out as an install
+// asuka build --target linux makes a folder laid out as an install
 // prefix: bin/<exe>; share/<exe>/assets and share/<exe>/asuka-app.json
 // (the app's settings), where the host finds them from the executable;
 // its plugins' libraries in lib/<exe>, where the core finds them
@@ -454,7 +454,7 @@ func metainfo(app *asukaApp, icon bool, now time.Time) string {
 func flatpakManifest(app *asukaApp, exe string) string {
 	rt := flatpakRuntimeVersion(app)
 	dirs := "bin share"
-	return fmt.Sprintf(`# A Flatpak of %[1]s, from asuka build --platform linux (the binary it built,
+	return fmt.Sprintf(`# A Flatpak of %[1]s, from asuka build --target linux (the binary it built,
 # for one architecture): flatpak-builder --user --install --force-clean build %[2]s.yml
 # Then: flatpak run %[2]s
 app-id: %[2]s

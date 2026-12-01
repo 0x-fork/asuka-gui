@@ -1,4 +1,4 @@
-// os.c: std/os's builtins: the process a program runs as (docs/
+// os.c: platform/os's builtins: the process a program runs as (docs/
 // programs.md): its arguments, its environment, its standard streams and
 // its exit. libc's (POSIX), the CRT's and Win32's in UTF-16 on Windows, so
 // the same on every desktop. Phones and the web have no arguments and no
@@ -31,7 +31,7 @@
 //	os.hostname() -> string          the machine's name ("localhost": the web)
 //	os.pid() -> int, os.ppid() -> int  the process's and its parent's (0: none)
 //	os.userInfo() -> [string]        name, home, uid, gid ("" where there's none)
-//	os.platformCode() -> int         the prelude's Platform: 1 iOS … 6 linux
+//	os.targetCode() -> int           the prelude's Target: 1 iOS … 6 linux
 //	os.archCode() -> int             os.Arch's case: 1 arm64 … 6 riscv64, 0 unknown
 //	os.executable() -> string?       the running executable, links resolved
 #if defined(__APPLE__)
@@ -1036,7 +1036,7 @@ const ak_lib_entry ak_std_os[] = {
 	{"os.pid", pid_fn},
 	{"os.ppid", ppid_fn},
 	{"os.userInfo", user_info_fn},
-	{"os.platformCode", platform_code_fn},
+	{"os.targetCode", platform_code_fn},
 	{"os.archCode", arch_code_fn},
 	{"os.executable", executable_fn},
 	{NULL, NULL},

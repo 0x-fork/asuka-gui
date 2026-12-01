@@ -1,12 +1,12 @@
 # データ
 
-アプリはデータをいくつかの場所に保存します。小さな値は `std/storage` に、レコードは `std/sqlite` で SQLite に、秘密情報は `platform/secure` でプラットフォームのキーチェーンに、ユーザーのデバイス間で共有する値は `platform/icloud` で iCloud に、ドキュメントのファイルは `platform/document` に置きます。このページではそれぞれを説明し、`std/http` によるネットワーク、`std/watch` によるファイルの監視、そしてどの処理がメインスレッドの外で行われるかも扱います。
+アプリはデータをいくつかの場所に保存します。小さな値は `platform/storage` に、レコードは `platform/sqlite` で SQLite に、秘密情報は `platform/secure` でプラットフォームのキーチェーンに、ユーザーのデバイス間で共有する値は `platform/icloud` で iCloud に、ドキュメントのファイルは `platform/document` に置きます。このページではそれぞれを説明し、`platform/http` によるネットワーク、`platform/watch` によるファイルの監視、そしてどの処理がメインスレッドの外で行われるかも扱います。
 
 ## データの保存場所
 
 各パッケージは、そのプラットフォーム自身のアプリがデータを置く場所に保存します。
 
-| | `std/storage`（と `std/store`） | `std/sqlite` で名前だけを指定して開いたデータベース |
+| | `platform/storage`（と `platform/store`） | `platform/sqlite` で名前だけを指定して開いたデータベース |
 |---|---|---|
 | iOS | UserDefaults | アプリのコンテナー内の Application Support |
 | Apple TV | UserDefaults | アプリのキャッシュ。アプリが動いていないあいだに tvOS が消すことがあります（[テレビ](tv.md#apple-tv)） |
@@ -20,12 +20,12 @@
 
 `asuka dev` では、デスクトップアプリのデータディレクトリは `asuka dev` 専用のもの（ユーザーのキャッシュディレクトリ内、アプリごとに一つ）になります。そのため、開発中に試したことがインストール済みのビルドのデータと混ざることはありません。
 
-## 小さな値：std/storage
+## 小さな値：platform/storage
 
-`std/storage` は、起動をまたいで小さな値を保存します。設定、サインインしているユーザーの名前、最後に開いていたタブなどです。`storage.Value` は、`value` が保存される[ストア](language/stores.md#ストア)です。最初は保存されている値（初回はデフォルト値）で始まり、代入した値はそのたびに保存されます。ほかの状態と同じく、読み取りは追跡され、書き込みはすぐ画面に反映されます。
+`platform/storage` は、起動をまたいで小さな値を保存します。設定、サインインしているユーザーの名前、最後に開いていたタブなどです。`storage.Value` は、`value` が保存される[ストア](language/stores.md#ストア)です。最初は保存されている値（初回はデフォルト値）で始まり、代入した値はそのたびに保存されます。ほかの状態と同じく、読み取りは追跡され、書き込みはすぐ画面に反映されます。
 
 ```asuka
-import std/storage
+import platform/storage
 
 let wifiOnly = storage.Value("wifiOnly", false)
 
@@ -54,18 +54,18 @@ fn signIn(a: Account) {
 
 保存先はプラットフォームの設定の仕組みです。iOS と macOS では UserDefaults、Android では SharedPreferences、Web では `localStorage`、Windows と Linux では `store.json` というファイルで、変更の少し後に書き込まれます。`storage.flush()` はすぐに書き込みます。アプリが終了されるかもしれない前（バックグラウンドタスクの最後のステップなど）に呼びます。`value.reset()` は保存された値を忘れます。保存された値はストアが作られるときに読み込まれ、もうその型としてデコードできない場合（型が変わった場合）はデフォルト値になります。
 
-`std/store` は同じことをストアなしで行います。`store.read(key, default)`、`store.write(key, value)`、`store.remove(key)` で、自分で決めたタイミングで値を保存するコード向けです。
+`platform/store` は同じことをストアなしで行います。`store.read(key, default)`、`store.write(key, value)`、`store.remove(key)` で、自分で決めたタイミングで値を保存するコード向けです。
 
 これはデータベースではありません。レコードが多い、または大きいときは SQLite を使います。
 
-## レコード：std/sqlite
+## レコード：platform/sqlite
 
-`std/sqlite` はアプリの SQLite データベースです。SQLite そのものであり、同じリリースをすべてのプラットフォームで同じ方法でビルドし、アプリに組み込んだものです。パッケージをインポートするだけで、ほかに何もインストールする必要はありません。Asuka はステートメントを一つずつ丸ごとメインスレッドの外で実行し、返ってきた行を求められた型に直接デコードします。[`examples/notes`](../../examples/notes) がこれを使っています。
+`platform/sqlite` はアプリの SQLite データベースです。SQLite そのものであり、同じリリースをすべてのプラットフォームで同じ方法でビルドし、アプリに組み込んだものです。パッケージをインポートするだけで、ほかに何もインストールする必要はありません。Asuka はステートメントを一つずつ丸ごとメインスレッドの外で実行し、返ってきた行を求められた型に直接デコードします。[`examples/notes`](../../examples/notes) がこれを使っています。
 
 ### データベースを開いてマイグレーションする
 
 ```asuka
-import std/sqlite
+import platform/sqlite
 
 struct Note {
   id: int
@@ -177,7 +177,7 @@ async fn signUp(email: string) -> string {
 
 ### ライブラリ
 
-SQLite はすべてのプラットフォームでリリース 3.54.1 で、FTS5、R*Tree、Geopoly、数学関数、`dbstat`、`STAT4`、`soundex` を組み込み、読み込み可能な拡張は含めず、一時テーブルはメモリに置きます。どのプラットフォームでも、アプリのほかの部分と同じように、`std/sqlite` をインポートするアプリにコンパイルして組み込まれます。アプリの隣にライブラリをインストールしたり、ダウンロードしたり、同梱したりする必要はなく、`std/sqlite` をインポートしないアプリには含まれません。`asuka dev`、`asuka test`、`asuka run` でも使えます。SQLite 自身のシンボルはアプリの中に閉じているので、別のライブラリがシステムの SQLite を同じプロセスに読み込んでも（Linux の GTK など）、互いに干渉しません。Web では同じ SQLite を WebAssembly にビルドしたものが、ページのワーカーで動きます（[Web の SQLite](web.md#sqlite)）。
+SQLite はすべてのプラットフォームでリリース 3.54.1 で、FTS5、R*Tree、Geopoly、数学関数、`dbstat`、`STAT4`、`soundex` を組み込み、読み込み可能な拡張は含めず、一時テーブルはメモリに置きます。どのプラットフォームでも、アプリのほかの部分と同じように、`platform/sqlite` をインポートするアプリにコンパイルして組み込まれます。アプリの隣にライブラリをインストールしたり、ダウンロードしたり、同梱したりする必要はなく、`platform/sqlite` をインポートしないアプリには含まれません。`asuka dev`、`asuka test`、`asuka run` でも使えます。SQLite 自身のシンボルはアプリの中に閉じているので、別のライブラリがシステムの SQLite を同じプロセスに読み込んでも（Linux の GTK など）、互いに干渉しません。Web では同じ SQLite を WebAssembly にビルドしたものが、ページのワーカーで動きます（[Web の SQLite](web.md#sqlite)）。
 
 ## 秘密情報：platform/secure
 
@@ -278,12 +278,12 @@ component Editor(path: string) {
 }
 ```
 
-## ネットワーク：std/http
+## ネットワーク：platform/http
 
-`std/http` はプラットフォーム自身のクライアントでリクエストを送るので、プロキシ、信頼された証明書、キャッシュ、Cookie はシステムと同じように働きます。リクエストは待つ処理なので `async` です。
+`platform/http` はプラットフォーム自身のクライアントでリクエストを送るので、プロキシ、信頼された証明書、キャッシュ、Cookie はシステムと同じように働きます。リクエストは待つ処理なので `async` です。
 
 ```asuka
-import std/http
+import platform/http
 
 struct Release {
   name: string
@@ -324,8 +324,8 @@ load が表示するものを変える保存は、それらを呼び出しで指
 大きなレスポンス（動画やアーカイブ）は、届くそばからファイルに書けます。`http.download(url, path, progress:)` は、パスの隣のファイルに書き、すべて届いたらパスへ名前を変えます。そのあいだ 1 秒に数回、届いたバイト数と全体のバイト数（サーバーが示さなければ -1）を渡して `progress` を呼びます。`timeout` は全体ではなく、次のデータを待つ最長の時間です。タスクをキャンセルするとダウンロードは止まり、ファイルは残りません。iOS と macOS では URLSession、Android では `HttpURLConnection`、Windows と Linux では WinHTTP と libsoup がそのままファイルへ書き、ブラウザーでは fetch のストリームから読んでアプリのファイルに書きます。
 
 ```asuka
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 component Download(url: string) {
   state got = 0
@@ -356,7 +356,7 @@ component Download(url: string) {
 デスクトップアプリの OAuth サインインは、ループバックインターフェース上のアプリ自身のサーバーへリダイレクトします（RFC 8252）。`http.loopback(path:, page:)` はシステムが選ぶポートで待ち受け、その `url` が渡すべきリダイレクト URI です。`next()` はブラウザーが戻ってくるのを待ち、`page`（「このウィンドウは閉じてかまいません」）で応答して、ブラウザーが来た URL を返します。そのクエリがコードです。`close()` で待ち受けを止めます。Android と iOS も、アプリの実行中は待ち受けられます。ブラウザーはできないので（そこではエラーを投げます）、Web アプリのサインインは自分のサイトへリダイレクトします。
 
 ```asuka
-import std/http
+import platform/http
 import platform/device
 
 async fn signInBack(authorize: string) throws -> string {
@@ -380,7 +380,7 @@ async fn signInBack(authorize: string) throws -> string {
 `progress` は 1 秒に数回、送ったバイト数と全体のバイト数（長さを示していないストリームでは -1）を渡して呼ばれ、すべて送り終えたときにも一度呼ばれます。メソッドは、`method:` でほかのものを指定しなければ `POST` です。`Content-Type` は、`headers:` で指定しなければボディの type になります。`timeout` は、ネットワークが次のデータを受け取るまで、そのあとは応答が届くまでを待つ最長の時間です。タスクをキャンセルするとアップロードは止まります。ネットワークの失敗はエラーを投げますが、応答はステータスにかかわらず、ボディを読んだうえで返ります。
 
 ```asuka check
-import std/http
+import platform/http
 
 component VideoUpload(path: string) {
   state sent = 0
@@ -430,7 +430,7 @@ app {
 時間をかけて届くボディ（言語モデルが書き進める返答、ログ、フィード）は、送られてくるそばから読めます。`http.stream(url, method:, headers:, body:)` はレスポンスのヘッダーが届いた時点で返ります。`status`、`url`、`headers` と、ネットワークが届けた順に断片を流す `body` を持ちます。`lines()` はそれを行ごとのテキストとして、`events()` はサーバー送信イベント（`text/event-stream`。ブラウザーの `EventSource` と同じ読み方で、それぞれ `event`、`data`、`id` を持つ `Event`）として読み、`text()` は全体を読みます。`http.events(url, …)` はその両方をまとめたものです。イベントを要求し（言語モデルの API が返答をストリームするように `POST` でも構いません）、成功でないステータスには `HTTPError.status` を投げます。`reconnect: true` を付けると、`EventSource` と同じようにサーバーの `retry` の後で最後のイベントの ID を送って再接続します。ループを抜けるかタスクが終わるとリクエストは止まります。`timeout` はヘッダー、その後は各断片を待つ最長の時間です。
 
 ```asuka
-import std/http
+import platform/http
 import std/json
 
 struct Prompt {
@@ -460,12 +460,12 @@ screen Ask {
 
 ストリームはそれぞれのプラットフォーム自身のクライアントが読みます：URLSession、`HttpURLConnection`、`fetch` のボディのストリーム、WinHTTP、libsoup。行とイベントの解釈はどこでも同じです。iOS と macOS では、ヘッダーはボディの最初のバイトと一緒に届きます。URLSession はそれより早く渡しません。
 
-## 双方向の接続：std/websocket
+## 双方向の接続：platform/websocket
 
-`std/websocket` は双方向の接続を開いたまま保ちます（RFC 6455）。`websocket.connect(url, headers:, protocols:)` はサーバーが接続を受け入れると `WebSocket` を返します。`send(text)` と `sendBinary(data)` で送り、`messages` は届いたもの（`.text` か `.binary`）のストリームです。サーバーが正常に接続を閉じると終わり、それ以外の閉じ方では `WebSocketError.closed(code, reason)` を投げます。`close(code:, reason:)` で閉じます。接続はそれぞれのプラットフォーム自身のクライアントが担います：URLSession、OkHttp、ブラウザーの `WebSocket`、WinHTTP、libsoup。ブラウザーはアプリ独自のヘッダーを送りません。
+`platform/websocket` は双方向の接続を開いたまま保ちます（RFC 6455）。`websocket.connect(url, headers:, protocols:)` はサーバーが接続を受け入れると `WebSocket` を返します。`send(text)` と `sendBinary(data)` で送り、`messages` は届いたもの（`.text` か `.binary`）のストリームです。サーバーが正常に接続を閉じると終わり、それ以外の閉じ方では `WebSocketError.closed(code, reason)` を投げます。`close(code:, reason:)` で閉じます。接続はそれぞれのプラットフォーム自身のクライアントが担います：URLSession、OkHttp、ブラウザーの `WebSocket`、WinHTTP、libsoup。ブラウザーはアプリ独自のヘッダーを送りません。
 
 ```asuka
-import std/websocket
+import platform/websocket
 
 screen Chat {
   state lines: [string] = []
@@ -495,12 +495,12 @@ screen Chat {
 }
 ```
 
-## ファイルの監視：std/watch
+## ファイルの監視：platform/watch
 
 `watch.path(dir)` はフォルダー（またはファイル）の変更を追います。アプリが表示しているフォルダー、エディターで開いているプロジェクト、別のプログラムが書き込む設定ファイルなどです。その `events` は、変更のバッチが次々に届くストリームです。
 
 ```asuka
-import std/watch
+import platform/watch
 
 component Folder(dir: string) {
   state changes: [string] = []
@@ -533,6 +533,6 @@ component Folder(dir: string) {
 UI はメインスレッドで動いており、そこで待つ処理は UI を止めてしまいます。データについてまとめると次のとおりです。
 
 - **メインスレッドの外で、await で待つもの**：`db.exec`、`db.query`、ライブクエリの各取得、`icloud` の呼び出し、`document` の読み書き、`http` のリクエスト。これらの `await` の間も UI は動き続けます。
-- **メインスレッドで、すぐ終わるもの**：`sqlite.open` と `db.migrate`（アプリの起動時に）、`storage.Value` と `std/store`。後者はプラットフォームの設定を読み書きします（Windows と Linux ではメモリで、ファイルは少し後に書かれます）。
+- **メインスレッドで、すぐ終わるもの**：`sqlite.open` と `db.migrate`（アプリの起動時に）、`storage.Value` と `platform/store`。後者はプラットフォームの設定を読み書きします（Windows と Linux ではメモリで、ファイルは少し後に書かれます）。
 
 メインスレッドを止めてしまう自分の処理（大きなファイルの解析、画像の縮小など）は `spawn { … }` に入れると、別のスレッドで実行されます（[非同期処理](language/async.md#非同期処理)）。

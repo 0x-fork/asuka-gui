@@ -106,7 +106,7 @@ export function makeLocator() {
     },
 
     async placeName() {
-      throw new Error("unsupported: a browser has no geocoder (ask a geocoding service with std/http)");
+      throw new Error("unsupported: a browser has no geocoder (ask a geocoding service with platform/http)");
     },
 
     openSettings() {

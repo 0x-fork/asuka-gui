@@ -1,6 +1,6 @@
-// std/random: seeded sequences repeat; ranges hold.
+// platform/random: seeded sequences repeat; ranges hold.
 
-import std/random
+import platform/random
 
 test "seeded" {
   random.seed(42)

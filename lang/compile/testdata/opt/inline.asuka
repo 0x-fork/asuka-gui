@@ -2,7 +2,7 @@
 // results, and an error thrown in one traced through its frame (its own
 // line, then its caller's at the call), as if it were called. The last
 // call throws out of a closure inlined in a function inlined in main.
-import std/os
+import platform/os
 
 struct P {
   name: string

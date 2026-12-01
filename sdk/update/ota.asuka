@@ -9,16 +9,16 @@
 // crashes.
 
 import std/encoding
-import std/fs
+import platform/fs
 import std/json
 
 /// The core's (core/src/std/update.c): a line each, the build's
 /// fingerprint ("": it takes no updates), the feed, the public key, the
 /// update running ("": the build's code), the app's version, when the
 /// build was made.
-native fn otaInfo() -> string
+platform fn otaInfo() -> string
 /// Runs the app again on the next turn: the update in place, if any.
-native fn otaRelaunch()
+platform fn otaRelaunch()
 
 struct Ota {
   fingerprint: string
@@ -44,7 +44,7 @@ fn ota() -> Ota? {
 /// iOS app with a native side of its own, or ios.
 fn otaPlatform() -> string {
   let env = environment()
-  if env.platform == .android { return if env.watch { "wearos" } else { "android" } }
+  if env.target == .android { return if env.watch { "wearos" } else { "android" } }
   if env.watch { return "watchos" }
   return if env.tv { "tvos" } else { "ios" }
 }

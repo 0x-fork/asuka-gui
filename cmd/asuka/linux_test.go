@@ -228,7 +228,7 @@ func TestFlatpakManifest(t *testing.T) {
 }
 
 // A Linux build is an install prefix: one executable in bin (the host,
-// the core, the app compiled to C and, as it imports std/sqlite, SQLite,
+// the core, the app compiled to C and, as it imports platform/sqlite, SQLite,
 // whose names it doesn't export: a system SQLite GTK loads never takes
 // them), the app's settings in share/<exe>; the tarball and the Flatpak
 // have them all.
@@ -403,7 +403,7 @@ func TestLinuxPrebuiltFromZig(t *testing.T) {
 			app := filepath.Join(t.TempDir(), "sqliteapp")
 			os.MkdirAll(app, 0o755)
 			os.WriteFile(filepath.Join(app, "app.asuka"), src, 0o644)
-			build := exec.Command(asuka, "build", "--platform", "linux", ".")
+			build := exec.Command(asuka, "build", "--target", "linux", ".")
 			build.Dir = app
 			build.Env = append(os.Environ(), "CC="+wrapper, "ASUKA_CC=", "ASUKA_PREBUILT_MANIFEST="+manifest)
 			if out, err := build.CombinedOutput(); err != nil {

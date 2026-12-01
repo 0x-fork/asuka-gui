@@ -197,19 +197,19 @@ func TestWearOSPlatform(t *testing.T) {
 	}
 }
 
-// asuka publish --platform wearos: Google Play's flags, as Android's; App
+// asuka publish --target wearos: Google Play's flags, as Android's; App
 // Store Connect's refused.
 func TestPublishWearOSFlags(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		err  string
 	}{
-		{[]string{"-p", "wearos"}, ""},
-		{[]string{"-p", "wearos", "--track", "beta", "--rollout", "0.2", "--notes", "New"}, ""},
-		{[]string{"-p", "wearos", "--file", "dist/wearos/Counter.aab"}, ""},
-		{[]string{"-p", "wearos", "--file", "Counter.ipa"}, "a .aab"},
-		{[]string{"-p", "wearos", "--groups", "Friends"}, "--groups is for --platform ios"},
-		{[]string{"-p", "wearos", "--sign", "X"}, "--sign is for --platform mac, windows or linux"},
+		{[]string{"-t", "wearos"}, ""},
+		{[]string{"-t", "wearos", "--track", "beta", "--rollout", "0.2", "--notes", "New"}, ""},
+		{[]string{"-t", "wearos", "--file", "dist/wearos/Counter.aab"}, ""},
+		{[]string{"-t", "wearos", "--file", "Counter.ipa"}, "a .aab"},
+		{[]string{"-t", "wearos", "--groups", "Friends"}, "--groups is for --target ios"},
+		{[]string{"-t", "wearos", "--sign", "X"}, "--sign is for --target mac, windows or linux"},
 	} {
 		var o publishOptions
 		fs := publishFlags(&o)
@@ -245,7 +245,7 @@ func TestPublishWearOS(t *testing.T) {
 	}
 }
 
-// asuka build --platform wearos: the .aab and (--apk) an .apk, signed with
+// asuka build --target wearos: the .aab and (--apk) an .apk, signed with
 // the upload key, each a standalone watch app's for Wear OS 3 and later,
 // with the host's Wear module in it, and a kind's complication data
 // source and tile.

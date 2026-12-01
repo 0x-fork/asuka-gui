@@ -1,6 +1,6 @@
 // swift-tools-version:5.9
 // The platform/analytics package's Swift, for iOS and macOS: the Asuka CLI
-// builds it with the apps that import the package (asuka native), with
+// builds it with the apps that import the package (asuka platform generate), with
 // Google Analytics for Firebase.
 import PackageDescription
 

@@ -117,8 +117,8 @@ extern ak_module *(*ak_app_loader)(void);
 // each link: the core itself is the same for every app, a prebuilt
 // archive): the app compiled into it (lang/cgen's asuka_app_module; NULL
 // for a player, which loads bytecode) and its externs' glue (lang/cffi's
-// asuka_ffi_register; NULL without), and std/sqlite's SQLite when the
-// app imports std/sqlite (its asq_call, std/sqlite/csrc/asq.h; NULL
+// asuka_ffi_register; NULL without), and platform/sqlite's SQLite when the
+// app imports platform/sqlite (its asq_call, platform/sqlite/csrc/asq.h; NULL
 // without). Named here, so that a static library's linker keeps their
 // objects.
 extern ak_module *(*const ak_link_app)(void);

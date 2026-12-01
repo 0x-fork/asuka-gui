@@ -25,11 +25,11 @@ import (
 // linked with the C core and the app's native packages' Swift
 // (mac_swift.go), its settings in its Resources.
 //
-// asuka dev --platform mac runs the player here (desktop.go), from an
+// asuka dev --target mac runs the player here (desktop.go), from an
 // .app like a release's (its Info.plist, icon and languages, signed ad
 // hoc, answering for its own privacy prompts), with the core without an
 // app, which loads the app's bytecode and each save's. asuka build
-// --platform mac makes an .app for one architecture (--arch: arm64, the
+// --target mac makes an .app for one architecture (--arch: arm64, the
 // default, or amd64 for Intel Macs): an executable of the host and the
 // core with the app compiled in, its
 // Info.plist, icon and assets, signed (ad hoc unless --sign names an

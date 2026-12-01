@@ -164,7 +164,7 @@ func (c *Checker) call(e *syntax.CallExpr, want Type) Type {
 				return c.closureCall(e, fn, c.expr(fn, nil))
 			}
 			if d, ok := tn.Decl.(*syntax.InterfaceDecl); ok && d.Native.IsValid() {
-				c.errorf(fn, diag.NotCallable, "%s is a native interface: make one, %s(), and call %s on it", tn.name, tn.name, fn.Name.Name)
+				c.errorf(fn, diag.NotCallable, "%s is a platform interface: make one, %s(), and call %s on it", tn.name, tn.name, fn.Name.Name)
 			} else {
 				c.errorf(fn.Name, diag.UnknownMember, "%s has no case %s", tn.name, fn.Name.Name)
 			}
@@ -920,6 +920,9 @@ func (c *Checker) funcCallAs(e *syntax.CallExpr, f *Function, recv syntax.Expr, 
 func (c *Checker) funcCallPre(e *syntax.CallExpr, f *Function, recv syntax.Expr, recvType Type, want Type, async bool, pre Subst) *Call {
 	c.funcSig(f)
 	c.noteCall(f, e)
+	if recv != nil && c.ctx != nil && len(c.ctx.writeCalls) > 0 && c.heldLocally(recv) {
+		c.ctx.writeCalls[len(c.ctx.writeCalls)-1].held = true
+	}
 	what := f.name
 	params := f.Sig.Params
 	args := c.matchArgs(e, params, what)
@@ -966,7 +969,9 @@ func (c *Checker) funcCallPre(e *syntax.CallExpr, f *Function, recv syntax.Expr,
 			c.mutReceiver(recv, f.name)
 		}
 	}
+	c.erroring = f
 	c.callEffects(e, what, f.Sig.Async || async, f.Sig.Throws)
+	c.erroring = nil
 	if len(f.TypeParams) > 0 {
 		c.genericCalls = append(c.genericCalls, genericCall{e: e, f: f, args: call.TypeArgs, encl: c.enclosingFunc(), own: c.enclosingParams()})
 		c.noteInstance(e, what, f.TypeParams, call.TypeArgs)
@@ -1211,6 +1216,11 @@ type inferredFx struct {
 func (c *Checker) callEffectsWhy(at syntax.Node, what string, async, throws bool, fx *inferredFx) {
 	missAwait := async && c.inAwait == 0
 	missTry := throws && c.inTry == 0
+	if throws && !missTry {
+		// What it throws is what the try around it may (errsets.go).
+		c.noteCallErrors(c.erroring)
+	}
+	c.erroring = nil
 	awaitWhy, throwWhy := "", ""
 	if missAwait && fx != nil && fx.awaitAt.IsValid() {
 		awaitWhy = fmt.Sprintf("; it's async because it awaits at %s (if it's meant to be, mark it: %s)", c.where(fx.awaitAt), fx.markedAsync())
@@ -1222,7 +1232,7 @@ func (c *Checker) callEffectsWhy(at syntax.Node, what string, async, throws bool
 	// need of what's around it.
 	also := ""
 	if missTry {
-		if msg := c.throwHere(at); msg != "" {
+		if msg := c.throwHere(at); msg != "" && (c.partial == nil || c.partial.ctx != c.ctx) {
 			also = "; and " + msg
 		}
 	}
@@ -1383,7 +1393,7 @@ func (c *Checker) methodCall(e *syntax.CallExpr, fn *syntax.MemberExpr, want Typ
 }
 
 // ifaceMethodCall is x.name(…) of an interface's method m (index: its
-// number, from 1, for a native interface's).
+// number, from 1, for a platform interface's).
 func (c *Checker) ifaceMethodCall(e *syntax.CallExpr, fn *syntax.MemberExpr, xt Type, m *IfaceMethod, kind CallKind, index int) Type {
 	name := m.Name
 	args := c.matchArgs(e, m.Sig.Params, name)
@@ -1705,7 +1715,7 @@ func (c *Checker) typeCall(e *syntax.CallExpr, tn *TypeName, want Type) Type {
 		}
 		if tn.Native {
 			if w := c.workerOf(); w != nil {
-				c.errorf(e.Fun, diag.WorkerMisuse, "worker %s can't make %s: a native interface's object is the platform's, on the main thread", w.name, tn.name)
+				c.errorf(e.Fun, diag.WorkerMisuse, "worker %s can't make %s: a platform interface's object is the platform's, on the main thread", w.name, tn.name)
 			}
 			if argCount(e) > 0 || e.Block != nil {
 				c.errorf(e, diag.ArgumentCount, "%s() takes nothing: its platforms' code makes it", tn.name)
@@ -2195,7 +2205,7 @@ func sendable1(t Type, seen map[*TypeName]bool) bool {
 			}
 			return true
 		case InterfaceType:
-			// A native interface's object is the platform's, which a
+			// A platform interface's object is the platform's, which a
 			// spawn's worker hasn't on the web: it stays on the main thread.
 			return !x.Obj.Native
 		}

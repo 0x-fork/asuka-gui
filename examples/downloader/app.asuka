@@ -1,5 +1,5 @@
 // Downloader saves videos from links: a link pasted or shared from
-// another app (on share), downloaded as it comes (std/http's download)
+// another app (on share), downloaded as it comes (platform/http's download)
 // while the app is out of sight (platform/background, its progress and
 // Cancel in a notification), on Wi-Fi only if asked (platform/network), into the
 // gallery (platform/library). Its browser finds the videos a page plays,
@@ -7,12 +7,12 @@
 // blocks ads; its icons are SVG (std/svg); platform/js runs a script off
 // screen.
 //
-//   asuka dev --platform android --once examples/downloader
+//   asuka dev --target android --once examples/downloader
 
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 import std/regex
-import std/storage
+import platform/storage
 import std/svg
 import std/time
 import platform/background
@@ -178,7 +178,7 @@ async fn download(url: string, report: fn(string)) {
   }
 }
 
-/// Downloads url into file as it comes (std/http's download), its
+/// Downloads url into file as it comes (platform/http's download), its
 /// progress reported; cancelled stops it, leaving no file.
 async fn fetch(url: string, file: string, cancelled: fn() -> bool, progress: fn(int, int)) throws {
   try fs.mkdirAll(fs.dir(file))

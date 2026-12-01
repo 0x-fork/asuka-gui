@@ -35,9 +35,9 @@ int ak_key_decrypt(const uint8_t *p, size_t n, bool pem, const uint8_t *pw, size
 
 // ak_key_encrypt is PKCS#8 key der[0:n] encrypted with pw[0:pn] as OpenSSL
 // 3 writes it: EncryptedPrivateKeyInfo, PBES2 of PBKDF2-HMAC-SHA256
-// (iterations, a random 16-byte salt) and AES-256-CBC (a random IV). Its
-// DER into *out (*on bytes, ak_alloc'd).
-void ak_key_encrypt(const uint8_t *der, size_t n, const uint8_t *pw, size_t pn, uint32_t iterations, uint8_t **out, size_t *on);
+// (iterations, the salt random's first 16 bytes) and AES-256-CBC (the IV its
+// last 16: random bytes, the caller's). Its DER into *out (*on bytes, ak_alloc'd).
+void ak_key_encrypt(const uint8_t *der, size_t n, const uint8_t *pw, size_t pn, uint32_t iterations, const uint8_t random[32], uint8_t **out, size_t *on);
 
 // ak_bcrypt_pbkdf is OpenBSD's bcrypt_pbkdf (password.c, over
 // crypt_blowfish's Blowfish): kn bytes of key from a password and a salt,

@@ -17,21 +17,21 @@ import { zoneName } from "./zone.js";
  * startCore loads the core into the page and connects it to host. Options: wasm (the
  * core's URL), module (bytecode to run: asuka dev's app), dev (asuka dev's page: the module
  * loads as its reloads do, and core.reload loads the next one keeping the app's state and
- * views), appDir (the app's data directory, std/fs's appDir), workers (false: spawn runs
+ * views), appDir (the app's data directory, platform/fs's appDir), workers (false: spawn runs
  * in place, on the page's thread), sqlite (a function resolving to the page's SQLite
  * client, sqlite.js's), crash (crash.js's Crash: the run's record), makeWorker (makes a worker of a URL: Node's tests'),
  * log (where the core's output goes).
  */
 export async function startCore(host, options = {}) {
   let instance, pool = null, workers = null;
-  // std/sqlite: the page's SQLite worker (sqlite.js), when the app imports std/sqlite.
+  // platform/sqlite: the page's SQLite worker (sqlite.js), when the app imports platform/sqlite.
   let sqlite = null;
   if (options.sqlite) {
     try {
       sqlite = await options.sqlite();
       sqlite.root(options.appDir);
     } catch (err) {
-      console.error("std/sqlite: SQLite didn't load:", err);
+      console.error("platform/sqlite: SQLite didn't load:", err);
     }
   }
   const memory = () => instance.exports.memory;
@@ -81,14 +81,14 @@ export async function startCore(host, options = {}) {
       native_start: (h, method, p, n, call) => host.nativeStart(Number(h), method, new Uint8Array(memory().buffer, p, n).slice(), Number(call)),
       native_cancel: (call) => host.nativeCancel(Number(call)),
       native_release: (h) => host.nativeRelease(Number(h)),
-      // std/sqlite's calls (core/src/sqlite/sqlite.c): to the page's
+      // platform/sqlite's calls (core/src/sqlite/sqlite.c): to the page's
       // SQLite worker, answered into the core once it isn't running.
       // platform/crash's record: whether a run's page is open (crash.js's marks).
       crash_alive: (p, n) => (options.crash?.alive(new TextDecoder().decode(new Uint8Array(memory().buffer, p, n))) ? 1 : 0),
       // asuka dev's frames from the core (core/src/abi/dev.h): the page's
       // dev client sends them on (1), or there's none (0).
       dev_send: (kind, p, n) => (options.devSend ? (options.devSend(kind, new Uint8Array(memory().buffer, p, n).slice()), 1) : 0),
-      // std/log's lines (core/src/std/log.c): the console's method for
+      // platform/log's lines (core/src/std/log.c): the console's method for
       // their level (0 debug … 3 error), and asuka dev's terminal.
       log_write: (level, p, n) => {
         const line = new TextDecoder().decode(new Uint8Array(memory().buffer, p, n));

@@ -214,7 +214,7 @@ func TestWindowsHostConfig(t *testing.T) {
 }
 
 // A Windows build is a folder: one executable (the host, the core, the
-// app and, as it imports std/sqlite, SQLite, its resources linked in), the
+// app and, as it imports platform/sqlite, SQLite, its resources linked in), the
 // app's settings. The executable needs only what Windows has: no MinGW
 // runtime's DLLs.
 func TestBuildWindows(t *testing.T) {

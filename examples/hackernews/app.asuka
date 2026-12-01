@@ -3,7 +3,7 @@
 // there's room (a tablet, a desktop's window); tabs on a phone, the feeds
 // in a menu.
 //
-//   asuka dev --platform ios examples/hackernews
+//   asuka dev --target ios examples/hackernews
 
 app {
   provide HN()

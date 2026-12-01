@@ -5,8 +5,8 @@
 // echoed back to it ("re: …"), so each side sees its own come back.
 //
 //   (cd examples/call/server && go run .)           // ws://localhost:8080
-//   asuka dev --platform ios examples/call
-//   asuka dev --platform web examples/call          // a second tab: the other side
+//   asuka dev --target ios examples/call
+//   asuka dev --target web examples/call          // a second tab: the other side
 //
 // A link opens a room: call://rooms/<name>, or the web's /rooms/<name>,
 // with ?server=ws://… for another server, video=false for sound only and
@@ -17,7 +17,7 @@
 
 import platform/webrtc
 import std/json
-import std/websocket
+import platform/websocket
 
 let stun = webrtc.IceServer(urls: ["stun:stun.l.google.com:19302"])
 

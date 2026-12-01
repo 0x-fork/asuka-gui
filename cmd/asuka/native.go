@@ -154,7 +154,7 @@ func generateNatives(app *asukaApp) error {
 }
 
 // hasDirectives reports whether a package's Asuka declares a native
-// interface or a native component. A generated file's are the prelude's
+// interface or a platform component. A generated file's are the prelude's
 // elements (lang/prelude's elements.asuka), the runtime's, not a
 // package's.
 func hasDirectives(dir string) bool {
@@ -172,7 +172,7 @@ func hasDirectives(dir string) bool {
 }
 
 // nativeDecl finds an Asuka file's native declarations.
-var nativeDecl = regexp.MustCompile(`(?m)^\s*(pub\s+)?native\s+(interface|component)\b`)
+var nativeDecl = regexp.MustCompile(`(?m)^\s*(pub\s+)?platform\s+(interface|component)\b`)
 
 // nativeDirs are the packages under moduleDir with native declarations
 // (hasDirectives).
@@ -294,7 +294,7 @@ func checkNative(dir string) error {
 		return err
 	}
 	if len(stale) > 0 {
-		return fmt.Errorf("%s: its generated native code is stale (%s): run asuka native generate in its module, and publish it", p.Path, strings.Join(stale, ", "))
+		return fmt.Errorf("%s: its generated native code is stale (%s): run asuka platform generate in its directory, and publish it", p.Path, strings.Join(stale, ", "))
 	}
 	os.MkdirAll(filepath.Dir(sp), 0o755)
 	return os.WriteFile(sp, []byte("checked "+stamp), 0o644)

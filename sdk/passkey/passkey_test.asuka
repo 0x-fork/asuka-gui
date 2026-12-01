@@ -1,6 +1,7 @@
 import std/crypto
 import std/encoding
 import std/json
+import platform/random
 
 let creationOptions = r#"{"publicKey": {"rp": {"id": "example.com", "name": "Example"}, "user": {"id": "dXNlci0x", "name": "ana@example.com", "displayName": "Ana"}, "challenge": "q83vEjRWeJA=", "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -257}], "timeout": 60000, "excludeCredentials": [], "authenticatorSelection": {"residentKey": "required", "userVerification": "required"}, "attestation": "none", "extensions": {"credProps": true}}}"#
 
@@ -124,11 +125,11 @@ test "a platform's own JSON, with what it left out" {
 }
 
 test "COSE keys as SPKI: Ed25519, P-384" {
-  let ed = try crypto.newPrivateKey(.ed25519)
+  let ed = try crypto.newPrivateKey(.ed25519, random: random.bytes(32))
   let edDer = (try ed.publicKey()).der
   let edKey = CoseKey(kty: 1, alg: -8, crv: 6, x: edDer.slice(12), y: bytes(), n: bytes(), e: bytes())
   expect(spkiOf(edKey) == edDer)
-  let p384 = try crypto.newPrivateKey(.ecdsaP384)
+  let p384 = try crypto.newPrivateKey(.ecdsaP384, random: random.bytes(32))
   let pDer = (try p384.publicKey()).der
   let point = pDer.slice(pDer.count() - 97)
   let pKey = CoseKey(kty: 2, alg: -35, crv: 2, x: point.slice(1, 49), y: point.slice(49), n: bytes(), e: bytes())

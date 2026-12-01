@@ -1,11 +1,13 @@
-// random.c: std/random's builtins: a fast generator (xoshiro256**)
+// random.c: platform/random's builtins: a fast generator (xoshiro256**)
 // per thread, seeded from the system's randomness when a thread first
-// uses it, or by random.seed for a sequence that repeats. Not for
-// secrets: std/crypto's randomBytes is.
+// uses it, or by random.seed for a sequence that repeats (not for
+// secrets); and the system's randomness itself, for keys and tokens.
 //
 //	random.float() -> float       in [0, 1)
 //	random.int(a, b) -> int       in [a, b] (either order; unbiased)
 //	random.seed(n)                this thread's sequence from n
+//	random.bytes(n) -> bytes      n bytes of the system's randomness
+//	random.uuid() -> string       a random (version 4) UUID
 #include "std/std.h"
 
 typedef struct {
@@ -72,9 +74,38 @@ static ak_val seed_fn(ak_val *args, uint32_t n) {
 	return (ak_val){0};
 }
 
+// bytes(count): count bytes of the system's randomness, for keys and
+// tokens: what std/crypto is given.
+static ak_val bytes_fn(ak_val *args, uint32_t n) {
+	AK_UNUSED(n);
+	int64_t k = args[0].i;
+	if (k < 0 || k > INT32_MAX) {
+		ak_throw_msg("random: bytes(%lld): the count must be 0 or more", (long long)k);
+		return (ak_val){0};
+	}
+	ak_bytes *out = ak_bytes_new(NULL, (size_t)k);
+	if (!ak_os_random(out->data, (size_t)k)) ak_panic("random: the system has no randomness to give");
+	return (ak_val){.p = out};
+}
+
+// uuid: a random (version 4) UUID, lower-case.
+static ak_val uuid_fn(ak_val *args, uint32_t n) {
+	AK_UNUSED(args), AK_UNUSED(n);
+	uint8_t b[16];
+	if (!ak_os_random(b, sizeof b)) ak_panic("random: the system has no randomness to give");
+	b[6] = (uint8_t)((b[6] & 0x0f) | 0x40);
+	b[8] = (uint8_t)((b[8] & 0x3f) | 0x80);
+	char s[37];
+	snprintf(s, sizeof s, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+		b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+	return (ak_val){.p = ak_str_new(s, 36)};
+}
+
 const ak_lib_entry ak_std_random[] = {
 	{"random.float", float_fn},
 	{"random.int", int_fn},
 	{"random.seed", seed_fn},
+	{"random.bytes", bytes_fn},
+	{"random.uuid", uuid_fn},
 	{NULL, NULL},
 };

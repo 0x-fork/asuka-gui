@@ -15,7 +15,7 @@ import (
 	iosHost "github.com/egoist/asuka/platform/ios"
 )
 
-// An app embedded in another (asuka build --platform ios --xcframework): the
+// An app embedded in another (asuka build --target ios --xcframework): the
 // C core with the app compiled in and the UIKit host in AsukaApp.xcframework, a framework for devices and
 // one for the simulator, with a Swift module interface, so an app made in
 // Xcode adds it and shows the Asuka app where it likes:
@@ -122,7 +122,7 @@ func (t *iosToolchain) buildEmbedded(work string, app *asukaApp, lib string, fea
 		for _, p := range natives {
 			names = append(names, p.path)
 		}
-		return "", fmt.Errorf("--xcframework: the app's native packages have Swift (%s), which the framework can't hold yet: build the app itself (asuka build --platform ios)", strings.Join(names, ", "))
+		return "", fmt.Errorf("--xcframework: the app's native packages have Swift (%s), which the framework can't hold yet: build the app itself (asuka build --target ios)", strings.Join(names, ", "))
 	}
 	fw := filepath.Join(work, embedModule+".framework")
 	os.RemoveAll(fw)

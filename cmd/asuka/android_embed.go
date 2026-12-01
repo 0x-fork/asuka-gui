@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/asuka/internal/fileurl"
 )
 
-// An app embedded in another (asuka build --platform android --aar): the host library
+// An app embedded in another (asuka build --target android --aar): the host library
 // with the core and the app compiled in for every ABI and its assets, AsukaActivity
 // declared in its manifest, published to a Maven repository in dist/maven
 // with the optional modules the app uses, so an app made in Android Studio

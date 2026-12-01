@@ -16,7 +16,7 @@ pub enum JsError: Error {
 }
 
 /// The platform's engine.
-native interface Engine {
+platform interface Engine {
   /// Runs script in a fresh page; its value as JSON. A thrown error, or
   /// a rejected promise, is the error; timeout is JsError.timeout.
   async fn run(script: string, timeout: Duration) -> string

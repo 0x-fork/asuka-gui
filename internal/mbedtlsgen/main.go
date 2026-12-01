@@ -1,4 +1,4 @@
-// Command mbedtlsgen vendors the subset of Mbed TLS that std/net's TLS
+// Command mbedtlsgen vendors the subset of Mbed TLS that platform/net's TLS
 // is made of (core/third_party/mbedtls, compiled through
 // core/src/std/mbedtls), from a pinned release:
 //
@@ -350,7 +350,7 @@ func readme() string {
 A subset of Mbed TLS %s (https://github.com/Mbed-TLS/mbedtls,
 `+"`mbedtls-%s.tar.bz2`"+`, SHA-256 %s),
 the Mbed TLS project's, Apache-2.0 licensed (LICENSE; or GPL-2.0-or-later
-at the user's choice): TLS 1.2 and 1.3 and X.509 for std/net's TLS
+at the user's choice): TLS 1.2 and 1.3 and X.509 for platform/net's TLS
 (core/src/std/tls.c), and TF-PSA-Crypto, the crypto it's built on. Mbed
 TLS 4.1 is a long-term support branch, fixed until at least March 2029.
 
@@ -362,7 +362,7 @@ include/psa/crypto_config.h, include/mbedtls/threading_alt.h: Asuka's,
 from internal/mbedtlsgen). Each C file has a file in
 core/src/std/mbedtls that includes it, after names.h, which renames
 what it exports to the core's names (ak_mbedtls_...). The link leaves
-out what nothing calls, and nothing does unless an app calls std/net's
+out what nothing calls, and nothing does unless an app calls platform/net's
 TLS (core/link/link.c's AK_USES_TLS).
 
 `, version, version, sum)

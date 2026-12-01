@@ -2,11 +2,11 @@
 Declarations
 ================================================================================
 
-import std/time.{now, Duration} as t
-import @acme/line-charts
+import std/time.{date, Duration} as t
+import ./line-charts
 
 extern type Handle with release close
-native(tls) fn config(ca: string) throws -> int
+platform(tls) fn config(ca: string) throws -> int
 
 pub enum Shape: Equatable {
   circle(radius: float), square(float)

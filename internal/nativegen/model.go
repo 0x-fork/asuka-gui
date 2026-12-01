@@ -41,7 +41,7 @@ const (
 	Optional
 	Struct
 	Enum
-	Object // a native interface of the package
+	Object // a platform interface of the package
 	Func
 	// ViewRef is one of the app's views (an Asuka Ref), as a parameter:
 	// the u64 id its host knows it by (0: none), which each platform's
@@ -77,7 +77,7 @@ type Param struct {
 	Type *Type
 }
 
-// Method is a native interface's method.
+// Method is a platform interface's method.
 type Method struct {
 	Name       string
 	Index      uint32 // from 1, in declaration order
@@ -90,7 +90,7 @@ type Method struct {
 	Doc        string
 }
 
-// Interface is a //asuka:native interface.
+// Interface is a //asuka:platform interface.
 type Interface struct {
 	Name       string
 	Index      uint32 // from 0, in declaration order

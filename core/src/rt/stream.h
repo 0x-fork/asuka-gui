@@ -17,7 +17,7 @@ ak_val ak_stream_value(ak_val s);
 // ak_stream_close cancels the producer.
 void ak_stream_close(ak_val s);
 
-// Sending from C, many values at once (std/fs's lines, a chunk's). A
+// Sending from C, many values at once (platform/fs's lines, a chunk's). A
 // producer's send is a closure; ak_stream_sender is the stream it sends
 // to when it's a stream's send (NULL for any other closure, which is
 // called a value; or when the stream went, or stopped: what it's sent

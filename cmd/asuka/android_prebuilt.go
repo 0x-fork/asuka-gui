@@ -41,7 +41,7 @@ type androidAARs struct {
 }
 
 // androidPackageArtifact is a std or sdk package's AAR's artifact
-// (std-sqlite, sdk-device), or "" for another package's.
+// (std-svg, sdk-sqlite), or "" for another package's.
 func androidPackageArtifact(dir string) string {
 	parent := filepath.Clean(filepath.Dir(dir))
 	if d, err := std.Dir(); err == nil && parent == filepath.Clean(d) {

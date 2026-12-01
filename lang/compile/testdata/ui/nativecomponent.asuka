@@ -1,4 +1,4 @@
-// A package's native component: with no platform code (the fake host),
+// A package's platform component: with no platform code (the fake host),
 // it's an empty view sized by its style, and what's around it works.
 
 struct Pin {
@@ -7,7 +7,7 @@ struct Pin {
 }
 
 /// A dial the platform draws.
-native component Dial(value: float) {
+platform component Dial(value: float) {
   prop label: string = "none"
   prop pins: [Pin] = []
   prop on: bool = false
@@ -36,7 +36,7 @@ component Panel {
 
 app { Panel() }
 
-test "a native component mounts, and its props follow state" {
+test "a platform component mounts, and its props follow state" {
   let app = mount(Panel())
   await app.idle()
   app.expect("picked nothing")

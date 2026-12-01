@@ -1,0 +1,195 @@
+import std/archive
+import std/embed
+import std/time
+
+// The file forms of std/archive: archives listed, read, extracted and
+// made on disk.
+
+// 2024-01-02 15:30:44 UTC: the fixtures' files' time.
+let fixed = 1704209444
+let long = "dir/a-very-long-directory-name-that-goes-on-and-on/and-a-file-name-that-is-also-quite-long-so-the-path-passes-one-hundred-bytes.txt"
+
+fn scratch(name: string) throws -> string {
+  let d = join([tempDir(), "archive-test", name])
+  try removeAll(d)
+  try mkdirAll(d)
+  return d
+}
+
+let fixtures = embed.files("testdata/archive/*")
+
+// fx is a fixture's bytes (std/archive/testdata/README.md: what made them).
+fn fx(name: string) -> bytes = fixtures["testdata/archive/" + name] ?? bytes()
+
+fn fixture(name: string) throws -> string {
+  let p = join([try scratch("fixtures"), name])
+  try write(p, data: fx(name))
+  return p
+}
+
+fn line(e: archive.Entry) -> string = "{e.name} {e.kind} {e.size} {e.mode:o} {e.target}"
+
+fn errorOf(of: fn() throws) -> string {
+  do {
+    try of()
+  } catch e {
+    return e.message
+  }
+  return "no error"
+}
+
+test "what Info-ZIP's zip made (zip64's too)" {
+  for name in ["tools.zip", "zip64.zip"] {
+    let p = try fixture(name)
+    let es = try listArchive(p)
+    expect(es.map(e => line(e)) == [
+      "dir dir 0 755 ",
+      "dir/empty dir 0 755 ",
+      "dir/run.sh file 18 755 ",
+      "dir/link symlink 0 755 a.txt",
+      "dir/a.txt file 39 644 ",
+      "dir/a-very-long-directory-name-that-goes-on-and-on dir 0 755 ",
+      "{long} file 5 644 ",
+      "dir/héllo.txt file 3 644 ",
+    ])
+    expect(es.all(e => e.modified.unix() == fixed))
+    let a = es.find(e => e.name == "dir/a.txt")
+    expect((a?.compressedSize ?? 99) < 39)
+    expect((try readFromArchive(p, name: "dir/a.txt"))?.string() == "hello, world\nhello, world\nhello, world\n")
+    expect((try readFromArchive(p, name: "./dir/héllo.txt"))?.string() == "é\n")
+    expect(try readFromArchive(p, name: "dir/nope") == none)
+    expect(try readFromArchive(p, name: "dir") == none)
+    expect(try archive.entries(fx(name)) == es)
+  }
+}
+
+test "what bsdtar made: pax, GNU, ustar" {
+  for name in ["pax.tar.gz", "gnu.tar.gz"] {
+    let p = try fixture(name)
+    let es = try listArchive(p)
+    expect(es.map(e => line(e)) == [
+      "dir dir 0 755 ",
+      "dir/empty dir 0 755 ",
+      "dir/run.sh file 18 755 ",
+      "dir/link symlink 0 755 a.txt",
+      "dir/a.txt file 39 644 ",
+      "dir/a-very-long-directory-name-that-goes-on-and-on dir 0 755 ",
+      "dir/héllo.txt file 3 644 ",
+      "{long} file 5 644 ",
+    ])
+    expect(es.all(e => e.modified.unix() == fixed))
+    expect((try readFromArchive(p, name: long))?.string() == "long\n")
+    let files = try archive.decode(fx(name))
+    expect(files.find(f => f.name == "dir/run.sh")?.data.string() == "#!/bin/sh\necho hi\n")
+  }
+  let es = try archive.entries(fx("ustar.tar"))
+  expect(es.map(e => line(e)) == ["dir/a.txt file 39 644 ", "dir/run.sh file 18 755 ", "dir/link symlink 0 755 a.txt"])
+}
+
+test "extracting" {
+  for name in ["tools.zip", "zip64.zip", "pax.tar.gz", "gnu.tar.gz"] {
+    let dir = try scratch("x-" + name)
+    let p = try fixture(name)
+    try await spawn { try extractArchive(p, to: dir) }
+    let a = join([dir, "dir", "a.txt"])
+    expect(try readText(a) == "hello, world\nhello, world\nhello, world\n")
+    expect((try stat(a)).modified.unix() == fixed)
+    expect(try readText(join([dir, "dir", "héllo.txt"])) == "é\n")
+    expect(try readText(join([dir, long])) == "long\n")
+    expect((try stat(join([dir, "dir", "empty"]))).isDir)
+    // The link, read through.
+    expect(try readText(join([dir, "dir", "link"])) == "hello, world\nhello, world\nhello, world\n")
+    // Again, over what's there.
+    try extractArchive(p, to: dir)
+    expect(try readText(a) == "hello, world\nhello, world\nhello, world\n")
+  }
+  // Into a directory that isn't there yet.
+  let fresh = join([try scratch("fresh"), "a", "b"])
+  try extractArchive(try fixture("ustar.tar"), to: fresh)
+  expect(try readText(join([fresh, "dir", "run.sh"])) == "#!/bin/sh\necho hi\n")
+}
+
+test "zip-slip: nothing outside the directory" {
+  let root = try scratch("slip")
+  let dir = join([root, "out"])
+  for name in ["slip.zip", "slip.tar.gz"] {
+    let p = try fixture(name)
+    do {
+      try extractArchive(p, to: dir)
+      expect(false)
+    } catch archive.ArchiveError.unsafePath(n, _) {
+      expect(n == "../evil.txt")
+    }
+    expect(exists(join([dir, "ok.txt"])))
+    expect(!exists(join([root, "evil.txt"])))
+  }
+  expect(errorOf(() => try extractArchive(try fixture("abs.zip"), to: dir)) == "/abs.txt: it isn't a path inside the directory")
+  expect(errorOf(() => try extractArchive(try fixture("backslash.zip"), to: dir)) == "..\\evil.txt: it isn't a path inside the directory")
+  // A link out of it, then a file through the link.
+  expect(errorOf(() => try extractArchive(try fixture("linkout.tar.gz"), to: dir)) == "out: its link's target ../.. isn't inside the directory")
+  // A link inside it, then a file through that: refused too.
+  let msg = errorOf(() => try extractArchive(try fixture("linkin.tar.gz"), to: dir))
+  expect(msg.hasPrefix("l/b.txt: it would be written through the link "))
+  expect(!exists(join([dir, "d", "b.txt"])))
+  // Listing them is fine: only extracting refuses.
+  expect((try listArchive(try fixture("slip.zip"))).map(e => e.name) == ["ok.txt", "../evil.txt"])
+}
+
+test "an archive's bomb: a limit on what extracting makes" {
+  var zeros: [int] = []
+  for _ in 0..<200000 {
+    zeros.push(0)
+  }
+  let big = bytes(zeros)
+  for format in [archive.Format.zip, .tarGz] {
+    let data = try archive.encode([archive.File(name: "a", data: big), archive.File(name: "b", data: big)], format: format)
+    let p = join([try scratch("bomb"), "bomb"])
+    try write(p, data: data)
+    let dir = try scratch("bomb-out")
+    expect(errorOf(() => try extractArchive(p, to: dir, limit: 300000)) == "the archive decompresses to more than 300000 bytes (raise the limit with limit:)")
+    // What came before the limit stays; nothing past it.
+    expect((try stat(join([dir, "a"]))).size == 200000)
+    expect(!exists(join([dir, "b"])))
+    try extractArchive(p, to: dir, limit: 400000)
+    expect((try stat(join([dir, "b"]))).size == 200000)
+    expect(errorOf(() => try readFromArchive(p, name: "b", limit: 10)) == "the archive decompresses to more than 10 bytes (raise the limit with limit:)")
+  }
+}
+
+test "a tar's hard link extracts as a copy of its file" {
+  let t = try archive.encode([archive.File(name: "a", data: "a".bytes()), archive.File(name: "h", kind: .hardLink, target: "a")], format: .tar)
+  let p = join([try scratch("hard"), "h.tar"])
+  try write(p, data: t)
+  let dir = try scratch("hard-out")
+  try extractArchive(p, to: dir)
+  expect(try readText(join([dir, "h"])) == "a")
+}
+
+test "create: a directory's tree, or a file" {
+  let src = try scratch("create-src")
+  try mkdirAll(join([src, "sub", "empty"]))
+  try writeText(join([src, "a.txt"]), text: "a")
+  try writeText(join([src, "sub", "b.txt"]), text: "b".repeat(5000))
+  let out = try scratch("create-out")
+  for name in ["t.zip", "t.tar", "t.tar.gz", "t.tgz"] {
+    let p = join([out, name])
+    try await spawn { try createArchive(p, from: src) }
+    expect((try listArchive(p)).map(e => "{e.name} {e.kind}") == ["a.txt file", "sub dir", "sub/b.txt file", "sub/empty dir"])
+    let dir = try scratch("create-x")
+    try extractArchive(p, to: dir)
+    expect(try readText(join([dir, "sub", "b.txt"])) == "b".repeat(5000))
+  }
+  // A file alone; the format said.
+  let one = join([out, "one.bin"])
+  try createArchive(one, from: join([src, "a.txt"]), format: .tarGz, level: 9)
+  expect((try listArchive(one)).map(e => e.name) == ["a.txt"])
+  // The archive inside what it archives isn't in itself.
+  try createArchive(join([src, "self.zip"]), from: src)
+  expect(!(try listArchive(join([src, "self.zip"]))).any(e => e.name == "self.zip"))
+  // A name that says no format; a source that isn't there.
+  expect(errorOf(() => try createArchive(join([out, "t.rar"]), from: src)).hasSuffix("its name doesn't say a format (.zip, .tar, .tar.gz, .tgz): say format:"))
+  do {
+    try createArchive(join([out, "x.zip"]), from: join([src, "nope"]))
+    expect(false)
+  } catch FsError.notFound(_) {}
+}

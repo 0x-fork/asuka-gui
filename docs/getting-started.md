@@ -86,7 +86,7 @@ $ asuka doctor
 ```
 
 A line marked `!` is optional: without an emulator you can still build
-for Android. `asuka doctor -p android` checks one platform, and fails if
+for Android. `asuka doctor -t android` checks one platform, and fails if
 it isn't ready (as a CI job's first step); `--json` says it as JSON.
 
 ## Make an app
@@ -108,18 +108,19 @@ cd hello
   language on one page for the version installed.
 - `.gitignore`.
 
-`asuka new` makes one of three kinds of project: an app (this one),
-with `--lib` a library other apps import, and with `--bin` a program,
-a command-line tool with no window ([Programs](programs.md)).
+`asuka new` makes one of two kinds of project: an app (this one),
+and with `--bin` a program, a command-line tool with no window
+([Programs](programs.md)). A package other apps import is `asuka pkg
+new` ([Packages](packages.md#making-a-package)).
 
 ## Run it
 
 ```sh
 asuka dev                      # this computer: on a Mac, a PC or Linux
-asuka dev --platform ios        # the iOS simulator
-asuka dev --platform ios --device iphone  # the iPhone plugged in
-asuka dev --platform android    # an Android emulator or phone
-asuka dev --platform web        # your browser
+asuka dev --target ios          # the iOS simulator
+asuka dev --target ios --device iphone    # the iPhone plugged in
+asuka dev --target android      # an Android emulator or phone
+asuka dev --target web          # your browser
 ```
 
 Save an `.asuka` file and the app reloads in a few milliseconds, its
@@ -131,10 +132,10 @@ icon, its name, its permissions), but none of the app's code. It
 installs and launches it, then sends it your app; on each save it
 compiles again, and the player loads the new version in place. A save that doesn't compile prints its errors and shows them over the
 app, which keeps running what it had; so does an error the app didn't
-catch ([Errors over the app](development.md#errors-over-the-app)). Changing `asuka.toml`, the assets or native
+catch ([Errors over the app](development.md#errors-over-the-app)). Changing `asuka.toml`, the assets or platform
 code builds and launches the player again.
 
-- **On your computer** (`asuka dev`, or `--platform mac`, `windows`,
+- **On your computer** (`asuka dev`, or `--target mac`, `windows`,
   `linux`), the player runs in a window.
 - **On a phone**, `--device` picks the simulator or the iPhone (its name
   or UDID, or `iphone` for the one plugged in) or the Android device (an
@@ -147,7 +148,7 @@ code builds and launches the player again.
 
 To run on an iPhone, plug it in, unlock it, tap Trust and turn on
 Developer Mode (Settings › Privacy & Security), and add your Apple ID to
-Xcode (Settings › Accounts): `asuka dev --platform ios --device iphone`
+Xcode (Settings › Accounts): `asuka dev --target ios --device iphone`
 signs the player with your team and installs it, the first time; the
 iPhone reaches `asuka dev` over your network. See
 [Devices](development.md#devices).
@@ -209,12 +210,12 @@ has the rest of it.
   [Languages](i18n.md)).
 - Packages of its own: a directory of `.asuka` files beside the app's,
   `import ./components`. Dependencies are in `asuka.toml`'s
-  `[dependencies]` (`asuka add @acme/charts`; see
+  `[dependencies]` (`asuka add https://github.com/acme/charts`; see
   [Packages](packages.md)).
-- Native packages: Asuka packages that declare a `native interface` or a
-  `native component`, which each platform implements in its own project
+- Platform packages: Asuka packages that declare a `platform interface` or a
+  `platform component`, which each target implements in its own project
   (a Swift package, a Gradle module, JavaScript, C on Windows and Linux). See
-  [Native code](native.md).
+  [Platform packages](native.md).
 
 ## Next
 

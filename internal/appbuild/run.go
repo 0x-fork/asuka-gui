@@ -43,7 +43,7 @@ func Runner() (string, error) {
 
 // RunnerFor is asuka-run for m: Runner, or for a module with C (its
 // externs', which the module's ffi.* builtins are in; the std packages'
-// it imports: std/sqlite's SQLite), one built with that C, linked in dir
+// it imports: platform/sqlite's SQLite), one built with that C, linked in dir
 // (the caller's, which it removes).
 func RunnerFor(m *bytecode.Module, dir string) (string, error) {
 	if m == nil || m.C == nil {
@@ -68,6 +68,27 @@ type TestResult struct {
 	Pos     string `json:"pos"`               // file:line of the test block
 	// Property is a property test's failing input (testing.go).
 	Property *PropertyFailure `json:"property,omitempty"`
+	// Cached: it passed before, with the same code and inputs, and
+	// wasn't run again (asuka test's cache).
+	Cached bool `json:"cached,omitempty"`
+	// Output and Diags are what it printed and the run-time diagnostics
+	// the core reported while it ran: what a cached result shows again.
+	Output []string  `json:"-"`
+	Diags  []RunDiag `json:"-"`
+	// Inputs are what it read that isn't code (TestOptions.Inputs):
+	// files, environment variables, and what can't be read again (the
+	// network, a process), each once.
+	Inputs []TestInput `json:"-"`
+}
+
+// TestInput is what a test read: a file or directory ("file", Name its
+// path, absolute), a SQLite database ("db": its file and its write-ahead
+// log), an environment variable ("env"), the environment
+// ("environ"), or what can't be read again ("opaque": the network, a
+// process; Name the builtin).
+type TestInput struct {
+	Kind string `json:"input"`
+	Name string `json:"name,omitempty"`
 }
 
 // WriteJSON writes v to out as a line of JSON (asuka test --json's).
@@ -206,6 +227,11 @@ type TestOptions struct {
 	// Cover is the file asuka-run writes the coverage counters' counts
 	// to, for a module compiled with them.
 	Cover string
+	// Only, when set, are the only tests to run, by name (asuka test
+	// keeps the others' results).
+	Only []string
+	// Inputs says what each test reads that isn't code (its Inputs).
+	Inputs bool
 }
 
 // RunTests runs m's test blocks on the fake host, with asuka-run, writing
@@ -237,9 +263,23 @@ func RunTests(m *bytecode.Module, o TestOptions, out io.Writer) (*TestSummary, e
 	}
 	var args []string
 	if o.Platform != "" {
-		args = append(args, "-platform", o.Platform)
+		args = append(args, "-target", o.Platform)
 	}
 	args = append(args, testFlags(o)...)
+	if o.Inputs {
+		args = append(args, "-inputs")
+	}
+	if o.Only != nil {
+		f := filepath.Join(work, "only")
+		var b strings.Builder
+		for _, n := range o.Only {
+			b.WriteString(n + "\x00")
+		}
+		if err := os.WriteFile(f, []byte(b.String()), 0o644); err != nil {
+			return nil, err
+		}
+		args = append(args, "-only", f)
+	}
 	args = append(args, "-diag-json", "-test")
 	if pattern != "" {
 		args = append(args, pattern)
@@ -264,8 +304,37 @@ func RunTests(m *bytecode.Module, o TestOptions, out io.Writer) (*TestSummary, e
 	width := benchWidth(m)
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 64<<10), 64<<20)
+	// What's printed, and diagnosed, between two results is the second's
+	// test's: it runs then.
+	var printed []string
+	var diagnosed []RunDiag
+	var inputs []TestInput
+	seenInput := map[TestInput]bool{}
+	cwd, _ := os.Getwd()
 	for sc.Scan() {
 		line := sc.Text()
+		if strings.HasPrefix(line, `{"input":`) {
+			var in struct {
+				Input, Path, Name, What string
+			}
+			if err := json.Unmarshal([]byte(line), &in); err == nil {
+				ti := TestInput{Kind: in.Input, Name: in.Name}
+				switch in.Input {
+				case "file", "db":
+					ti.Name = in.Path
+					if !filepath.IsAbs(ti.Name) {
+						ti.Name = filepath.Join(cwd, ti.Name)
+					}
+				case "opaque":
+					ti.Name = in.What
+				}
+				if !seenInput[ti] {
+					seenInput[ti] = true
+					inputs = append(inputs, ti)
+				}
+				continue
+			}
+		}
 		if strings.HasPrefix(line, "{") && s.testLine(line, o, m, out, width) {
 			continue
 		}
@@ -274,6 +343,7 @@ func RunTests(m *bytecode.Module, o TestOptions, out io.Writer) (*TestSummary, e
 			if err := json.Unmarshal([]byte(line), &d); err == nil {
 				d = d.relative(dir)
 				s.Diags = append(s.Diags, d)
+				diagnosed = append(diagnosed, d)
 				if o.JSON {
 					writeJSON(out, d.Record())
 				} else {
@@ -284,6 +354,7 @@ func RunTests(m *bytecode.Module, o TestOptions, out io.Writer) (*TestSummary, e
 		}
 		r, ok := parseResult(line, names)
 		if !ok {
+			printed = append(printed, line)
 			if o.JSON {
 				writeJSON(out, map[string]string{"output": line})
 			} else {
@@ -292,6 +363,9 @@ func RunTests(m *bytecode.Module, o TestOptions, out io.Writer) (*TestSummary, e
 			continue
 		}
 		r.Pos = testPos(m, r.Name, dir)
+		r.Output, r.Diags, r.Inputs = printed, diagnosed, inputs
+		printed, diagnosed, inputs = nil, nil, nil
+		seenInput = map[TestInput]bool{}
 		if !r.OK {
 			s.failed(&r)
 		}
@@ -343,6 +417,9 @@ func parseResult(line string, names []string) (TestResult, bool) {
 	}
 	return TestResult{}, false
 }
+
+// TestPos is where the test named name is declared, relative to dir.
+func TestPos(m *bytecode.Module, name, dir string) string { return testPos(m, name, dir) }
 
 // testPos is where the test named name is declared: its function's file
 // and first line.

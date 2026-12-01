@@ -755,13 +755,11 @@ func formatBytes(n int64) string {
 }
 
 // cmdUpdate is asuka update: keygen.
+// cmdUpdate is asuka update keygen, the key that signs a desktop app's
+// updates; else asuka update [name...], the dependencies' newer versions.
 func cmdUpdate(args []string) error {
 	if len(args) == 0 || args[0] != "keygen" {
-		if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
-			fmt.Println("usage: asuka update keygen [--out dir] [--force]")
-			return errHelp
-		}
-		return errors.New("usage: asuka update keygen [--out dir] [--force]")
+		return cmdDepsUpdate(args)
 	}
 	config, _ := os.UserConfigDir()
 	var out string

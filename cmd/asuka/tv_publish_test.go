@@ -9,22 +9,22 @@ import (
 	"testing"
 )
 
-// asuka publish --platform tvos: App Store Connect's flags, as iOS's;
+// asuka publish --target tvos: App Store Connect's flags, as iOS's;
 // Google Play's and the desktops' refused.
 func TestPublishTVOSFlags(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		err  string
 	}{
-		{[]string{"-p", "tvos"}, ""},
-		{[]string{"-p", "tvos", "--groups", "Friends", "--notes", "New", "--review", "--release", "manual", "--profile", "TV Store"}, ""},
-		{[]string{"-p", "tvos", "--file", "dist/tvos/Notes.ipa"}, ""},
-		{[]string{"-p", "tvos", "--no-wait", "--build", "12"}, ""},
-		{[]string{"-p", "tvos", "--file", "Notes.aab"}, "a .ipa"},
-		{[]string{"-p", "tvos", "--track", "beta"}, "--track is for --platform android"},
-		{[]string{"-p", "tvos", "--rollout", "0.1"}, "--rollout is for --platform android"},
-		{[]string{"-p", "tvos", "--sign", "Developer ID Application: X"}, "--sign is for --platform mac, windows or linux"},
-		{[]string{"-p", "tvos", "--version", "2.0"}, "--version is for --platform mac, windows or linux"},
+		{[]string{"-t", "tvos"}, ""},
+		{[]string{"-t", "tvos", "--groups", "Friends", "--notes", "New", "--review", "--release", "manual", "--profile", "TV Store"}, ""},
+		{[]string{"-t", "tvos", "--file", "dist/tvos/Notes.ipa"}, ""},
+		{[]string{"-t", "tvos", "--no-wait", "--build", "12"}, ""},
+		{[]string{"-t", "tvos", "--file", "Notes.aab"}, "a .ipa"},
+		{[]string{"-t", "tvos", "--track", "beta"}, "--track is for --target android"},
+		{[]string{"-t", "tvos", "--rollout", "0.1"}, "--rollout is for --target android"},
+		{[]string{"-t", "tvos", "--sign", "Developer ID Application: X"}, "--sign is for --target mac, windows or linux"},
+		{[]string{"-t", "tvos", "--version", "2.0"}, "--version is for --target mac, windows or linux"},
 	} {
 		var o publishOptions
 		fs := publishFlags(&o)
@@ -137,12 +137,12 @@ func TestPublishTVOSFile(t *testing.T) {
 		t.Fatalf("%v", a)
 	}
 	err := publishIOS(c, testApp(t), &publishOptions{file: phoneIPA, noWait: true}, nil, never)
-	if err == nil || !strings.Contains(err.Error(), "an iPhone and iPad app") || !strings.Contains(err.Error(), "asuka build --platform tvos") {
+	if err == nil || !strings.Contains(err.Error(), "an iPhone and iPad app") || !strings.Contains(err.Error(), "asuka build --target tvos") {
 		t.Fatalf("an iPhone's .ipa for tvOS: %v", err)
 	}
 	c, _ = testASC(t)
 	err = publishIOS(c, testApp(t), &publishOptions{file: tvIPA, noWait: true}, nil, never)
-	if err == nil || !strings.Contains(err.Error(), "an Apple TV app") || !strings.Contains(err.Error(), "--platform ios") {
+	if err == nil || !strings.Contains(err.Error(), "an Apple TV app") || !strings.Contains(err.Error(), "--target ios") {
 		t.Fatalf("an Apple TV's .ipa for iOS: %v", err)
 	}
 	// One that doesn't say what it was built with goes up as given.

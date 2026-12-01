@@ -680,7 +680,7 @@ func (l *Lowerer) debugDesc(t check.Type) string {
 // strings and bytes, in arrays, maps, sets, sorted maps, optionals,
 // tuples, structs and enums: letting go of one does nothing but free
 // memory. Not a closure, a task, a stream, a view, an interface's value
-// (any type's), a native interface's or an extern type's (their drops
+// (any type's), a platform interface's or an extern type's (their drops
 // close, stop, release what the platform holds), nor what holds one.
 func plainData(t check.Type, seen map[*check.TypeName]bool) bool {
 	switch t := t.(type) {

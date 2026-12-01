@@ -26,7 +26,7 @@ import (
 
 // Linux's signed packages and repositories: asuka linux keygen makes the
 // OpenPGP key; asuka build signs the .rpm with it (an RPM's own
-// signature, as rpm --addsign makes it); asuka publish --platform linux
+// signature, as rpm --addsign makes it); asuka publish --target linux
 // --repo writes the .deb and the .rpm into an apt repository and a dnf
 // one, signed with it, keeping the versions they had:
 //

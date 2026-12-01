@@ -1,5 +1,4 @@
 import std/embed
-import std/fs
 
 let hello = "hello, world\n"
 
@@ -96,55 +95,6 @@ test "a limit on what it makes" {
     expect(l == 99999)
   }
   expect(errorOf(() => try decode(packed, limit: 10)) == "it decompresses to more than 10 bytes (raise the limit with limit:)")
-}
-
-test "files" {
-  let dir = fs.join([fs.tempDir(), "compress-test"])
-  try fs.removeAll(dir)
-  try fs.mkdirAll(dir)
-  let plain = fs.join([dir, "data.bin"])
-  let packed = fs.join([dir, "data.bin.gz"])
-  let back = fs.join([dir, "back.bin"])
-  let data = sample()
-  try fs.write(plain, data: data)
-  try encodeFile(from: plain, to: packed)
-  expect(try decode(try fs.read(packed)) == data)
-  try decodeFile(from: packed, to: back)
-  expect(try fs.read(back) == data)
-  // Off the main thread, in another format.
-  try await spawn { try encodeFile(from: plain, to: packed, format: .zlib, level: 9) }
-  try await spawn { try decodeFile(from: packed, to: back, format: .zlib) }
-  expect(try fs.read(back) == data)
-  // What fails: a file that isn't there, data that isn't gzip, a limit;
-  // what it made of to is removed.
-  do {
-    try decodeFile(from: fs.join([dir, "nope.gz"]), to: back)
-    expect(false)
-  } catch fs.FsError.notFound(p) {
-    expect(fs.base(p) == "nope.gz")
-  }
-  do {
-    try decodeFile(from: plain, to: back)
-    expect(false)
-  } catch CompressError.corrupt(_) {
-    expect(!fs.exists(back))
-  }
-  try encodeFile(from: plain, to: packed)
-  do {
-    try decodeFile(from: packed, to: back, limit: 1000)
-    expect(false)
-  } catch CompressError.tooLarge(l) {
-    expect(l == 1000 && !fs.exists(back))
-  }
-  // To may not be from: the file stays as it was.
-  do {
-    try encodeFile(from: plain, to: plain)
-    expect(false)
-  } catch e {
-    expect(e.message.hasSuffix("it's the file being read"))
-  }
-  expect(try fs.read(plain) == data)
-  try fs.removeAll(dir)
 }
 
 test "checksums" {

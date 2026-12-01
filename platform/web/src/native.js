@@ -1,5 +1,5 @@
 // Typed native modules (//asuka:native) and views (//asuka:view) on the
-// web: what the JavaScript that asuka native generates for a Go package
+// web: what the JavaScript that asuka platform generate writes for a Go package
 // calls (through globalThis.asuka.native), and what Go's calls reach,
 // through its host (Host's nativeNew, nativeCall...).
 //

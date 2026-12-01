@@ -1,9 +1,9 @@
 SourceFile 1:1-48:3
   Imports: [1]
-    ImportDecl 1:1-1:16
+    ImportDecl 1:1-1:21
       Path: [2]
-        Ident "std" 1:8-1:11
-        Ident "http" 1:12-1:16
+        Ident "platform" 1:8-1:16
+        Ident "http" 1:17-1:21
   Decls: [2]
     StoreDecl 4:1-40:2 comments="/// The app's mail: what's loaded, and what changes it." pub
       Name: Ident "Mailbox" 4:11-4:18

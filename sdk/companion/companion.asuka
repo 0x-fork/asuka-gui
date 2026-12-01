@@ -22,7 +22,7 @@
 //
 // Tests drive a fake: companion.fake() is the other side.
 
-import std/fs
+import platform/fs
 
 /// Whether, and how, the other app can be reached.
 pub struct Status {
@@ -80,7 +80,7 @@ pub enum CompanionError: Error {
 }
 
 /// The platform's session with the companion (WatchConnectivity's).
-native interface Session {
+platform interface Session {
   /// Starts the session (WatchConnectivity's activation), files that come
   /// moved into filesDir.
   fn start(filesDir: string)

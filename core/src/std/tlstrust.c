@@ -1,4 +1,4 @@
-// tlstrust.c: the system's trust store, as std/net's TLS (tls.c) checks a
+// tlstrust.c: the system's trust store, as platform/net's TLS (tls.c) checks a
 // server's certificate against it by default.
 //
 // Apple's systems and Windows check a chain themselves, with what the

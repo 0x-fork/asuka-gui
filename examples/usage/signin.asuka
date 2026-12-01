@@ -1,8 +1,8 @@
-import std/http
-import std/time
+import platform/http
 import platform/device
 import platform/secure
 import platform/webauth
+import platform/clock
 
 /// Signs in with Claude: to add an account, or, with id, that account
 /// again. Or it adds a demo account.
@@ -48,7 +48,7 @@ component AddSheet(id: string) {
   /// page, which ends at the page that redirects back with the code.
   async fn start() {
     failed = ""
-    let p = environment().platform
+    let p = environment().target
     if p == .macOS || p == .windows || p == .linux {
       await startLoopback()
       return
@@ -149,7 +149,7 @@ component AddSheet(id: string) {
       if id.isEmpty() && !pasting {
         Button("Try a Demo Account") {
           on press {
-            save(demo(time.now()))
+            save(demo(clock.now()))
             emit done
           }
         }
@@ -173,7 +173,7 @@ async fn keepSignIn(id: string, signedIn: SignedIn) throws {
   if key.isEmpty() {
     if let same = accounts.value.find(a => !a.demo && !a.email.isEmpty() && a.email == signedIn.email) { key = same.id }
   }
-  if key.isEmpty() { key = time.now().format("yyyyMMddHHmmss.SSS") }
+  if key.isEmpty() { key = clock.now().format("yyyyMMddHHmmss.SSS") }
   try await secure.write("token.{key}", signedIn.tokens.string())
   var a = find(key) ?? Account(id: key)
   if !signedIn.email.isEmpty() { a.email = signedIn.email }

@@ -1,14 +1,13 @@
 // args: --job 3
 // exit: 2
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   jobs: int = 4
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.jobs)
 }
 

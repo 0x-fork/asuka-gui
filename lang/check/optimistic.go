@@ -100,7 +100,7 @@ func (c *Checker) stateName(obj Object) string {
 func orderedUses(s stateSet) []stateUse {
 	out := make([]stateUse, 0, len(s))
 	for obj, at := range s {
-		out = append(out, stateUse{obj, at})
+		out = append(out, stateUse{obj: obj, at: at})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].at.Range().Start < out[j].at.Range().Start })
 	return out

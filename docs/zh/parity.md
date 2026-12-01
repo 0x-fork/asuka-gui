@@ -1,6 +1,6 @@
 # Asuka 与 SwiftUI、Expo 的功能对照
 
-下面每一行都是应用经常需要的一项功能，分别列出 SwiftUI 和 Expo 的做法，以及 Asuka 提供的对应能力。除非该行另有说明，✓ 表示 Asuka 支持的所有平台（iOS、Android、Mac、Windows、Linux 和 Web）都能用；如果某个平台本身不具备某项能力（比如 Mac 没有传感器，浏览器没有主屏幕小组件），对应的包会如实告诉调用方不支持（抛出 `unsupported` 或 `notAvailable` 错误，或者 `available()` 返回 false）。至于浏览器做不到手机能做的事时各个包会如何替代，见 [Web](web.md#原生模块)。
+下面每一行都是应用经常需要的一项功能，分别列出 SwiftUI 和 Expo 的做法，以及 Asuka 提供的对应能力。除非该行另有说明，✓ 表示 Asuka 支持的所有平台（iOS、Android、Mac、Windows、Linux 和 Web）都能用；如果某个平台本身不具备某项能力（比如 Mac 没有传感器，浏览器没有主屏幕小组件），对应的包会如实告诉调用方不支持（抛出 `unsupported` 或 `notAvailable` 错误，或者 `available()` 返回 false）。至于浏览器做不到手机能做的事时各个包会如何替代，见 [Web](web.md#浏览器里的平台-sdk)。
 
 Asuka 这一列写的是实现这项功能的元素、属性或包（`std/...` 或 `platform/...`，见[标准库与平台 SDK](stdlib.md)），以及它在各个平台上分别是什么：Asuka 显示的是各平台自己的原生控件，调用的也是各平台自己的 API——iOS 和 Mac 上用 Swift，Android 上用 Kotlin，Web 上用 JavaScript，Windows 和 Linux 上用 C。
 
@@ -52,16 +52,16 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 颜色选择器 | `ColorPicker` | 社区方案 | ✓ `ColorPicker`（`UIColorWell`；Android 没有系统颜色选择器，所以用一个带调色板的 Material 对话框，支持不透明度；`NSColorWell`、Windows 的颜色对话框、`GtkColorDialogButton`、`<input type="color">`） |
 | 图标 | SF Symbols | `@expo/vector-icons` | ✓ `Symbol`（iOS 和 Mac 上用 SF Symbols；同样的名字在 Android 和 Web 上对应 Material Symbols，在 Windows 上对应 Segoe Fluent Icons，在 Linux 上对应图标主题里的图标或 Material Symbols：这些平台支持的是一组精选图标）；SVG 图标用 `std/svg` 以矢量方式绘制 |
 | 图片（远程加载、缓存、占位图） | `AsyncImage` | `expo-image` | ✓ `Image`（`placeholder`，BlurHash 和 ThumbHash 占位图（`blurHash`、`thumbHash`），淡入的 `transition`；在内存和磁盘上缓存（http(s) 图片跨启动保留）；解码用各平台自己的解码器：ImageIO、`ImageDecoder`、`NSImage`、WIC、GDK 的加载器、浏览器，所以平台能读的 WebP、HEIC 和 AVIF 都能显示；动图 GIF、APNG 和 WebP 在所有平台上都能播放，用 `animated` 控制；SVG 在所有平台上都能显示：由 Asuka 自己读取，各平台结果一致，按矢量绘制；`color` 可以给任何图片着色；请求头 `headers`；`cache`：内存和磁盘、只用内存或不缓存；`platform/image` 的 `prefetch` 和 `clearCache`） |
-| Lottie 动画 | 社区方案（lottie-ios） | `lottie-react-native` | ✓ `std/lottie` 的 `lottie.View`（lottie-ios、lottie-android、lottie-web：JSON 和 dotLottie，`playing`、`loop`、`speed`，可读可写的 `progress`，`segment`、`marker`，按 keypath 的 `overrides`）；在 Windows 和 Linux 上是 Asuka 自己在 `Canvas` 上的播放器：形状、渐变、修剪路径、中继器、星形、预合成和 Alpha 遮罩，不支持蒙版、图片和文字 |
+| Lottie 动画 | 社区方案（lottie-ios） | `lottie-react-native` | ✓ `platform/lottie` 的 `lottie.View`（lottie-ios、lottie-android、lottie-web：JSON 和 dotLottie，`playing`、`loop`、`speed`，可读可写的 `progress`，`segment`、`marker`，按 keypath 的 `overrides`）；在 Windows 和 Linux 上是 Asuka 自己在 `Canvas` 上的播放器：形状、渐变、修剪路径、中继器、星形、预合成和 Alpha 遮罩，不支持蒙版、图片和文字 |
 | 视频 | `VideoPlayer` | `expo-video` | ✓ `Video`（iOS 和 Mac 上用 AVKit，Android 上用 Media3，Windows 上是 WebView2 里的 `<video>`，Linux 上是 `GtkVideo`（GStreamer），Web 上用 `<video>`）：播放时间、时长和状态，速度、音量、封面图、起始位置，字幕和音轨（Android、Windows 和 Web 上可加 WebVTT 文件），画中画（iOS、Android、Mac、Web）和全屏，以及请求头（iOS、Android、Mac） |
 | 网页内容 | `WKWebView` | `react-native-webview` | ✓ `WebView`（iOS 和 Mac 上用 `WKWebView`，Android 的 `WebView`，Windows 上用 WebView2，Linux 上用 WebKitGTK：加载 URL 或 HTML，双向传递消息，在页面脚本之前运行脚本（`preload`），拦截请求，页面状态和历史记录，下载，新窗口，每一个请求，脚本的返回值，`webview.cookies(url)`；Web 上是 `<iframe>`，以上功能只对应用自己站点的页面完全可用）；`platform/js` 可以在屏幕外运行 JavaScript |
 | 地图 | `Map` | `expo-maps` | ✓ `platform/maps` 的 `maps.View`（iOS 和 Mac 上用 MapKit，Android 上用 Google Maps，Windows、Linux（libshumate）和 Web 上用 OpenStreetMap 的瓦片：区域、标记、用户位置、点按） |
-| 自定义绘制 | `Shape`、`Path`、`Canvas` | `react-native-svg`、Skia | ✓ `Shape` 和 `Path`（填充、描边、线帽、连接方式、虚线，以及可动画的裁剪）；`Canvas`（路径、渐变、文字、变换、裁剪：分别用 Core Graphics、Android 的 `Canvas`、GDI+、GSK、2D `<canvas>` 绘制）；`std/svg`（像 `react-native-svg` 的 `SvgXml`、`SvgUri` 和 Flutter 的 `flutter_svg` 那样在运行时读 SVG：`svg.parse`、`svg.load`、`svg.Picture`；支持渐变、裁剪、文字、`use` 和 CSS） |
+| 自定义绘制 | `Shape`、`Path`、`Canvas` | `react-native-svg`、Skia | ✓ `Shape` 和 `Path`（填充、描边、线帽、连接方式、虚线，以及可动画的裁剪）；`Canvas`（路径、渐变、文字、变换、裁剪：分别用 Core Graphics、Android 的 `Canvas`、GDI+、GSK、2D `<canvas>` 绘制）；`std/svg`（像 `react-native-svg` 的 `SvgXml`、`SvgUri` 和 Flutter 的 `flutter_svg` 那样在运行时读 SVG：`svg.parse`、`svg.Picture`；支持渐变、裁剪、文字、`use` 和 CSS） |
 | 图表 | Swift Charts | `victory-native`、社区方案 | ✓ `std/chart`（柱状图、折线图、面积图、散点图，横轴可以是分类或时间轴，时间刻度落在日历步长上、按用户的语言书写；饼图和环形图，带间隙和标签；用 `svg.Shape` 绘制，各平台一致） |
 | 二维码（生成） | Core Image 的 `CIQRCodeGenerator` | `react-native-qrcode-svg`、社区方案 | ✓ `std/qrcode`（`qrcode.View(text)`、`encode` 和 `svg()`：用 Asuka 写成，各平台一致；Flutter：`qr_flutter`） |
 | 着色器 | `Rectangle().fill(ShaderLibrary...)` | Skia 的 runtime effect | ✓ `shader` 声明（用 Asuka 编写，随应用一起编译：iOS 和 Mac 上是 Metal，Android 13 及以上是 AGSL，Web 上是 WebGL 2，Windows 上是 Direct3D 11，Linux 上是 OpenGL） |
 | 作用在视图内容上的着色器效果 | `.colorEffect`、`.distortionEffect`、`.layerEffect` | Skia 的 `RuntimeShader` 图像滤镜（`@shopify/react-native-skia`，只在它自己的画布里） | ✓ 视图的 `effect`：入口为 `color`、`distort` 或 `layer`（`sample(p)`）的 `shader`，uniform 随状态变化（iOS 和 Mac 上是 Metal，Android 13 及以上是 `RenderEffect`，Windows 上是 Direct3D 11，Linux 上是 OpenGL；Web 上浏览器支持时用 HTML-in-Canvas，否则对颜色矩阵和扭曲用 SVG 滤镜） |
-| 原生扩展 | `UIViewRepresentable` | 原生模块 | ✓ 原生包：在 Asuka 里声明 `native interface` 或 `native component`，在 iOS 和 Mac 上用 Swift 实现，Android 上用 Kotlin，Web 上用 JavaScript，Windows 和 Linux 上用 C（见[原生代码](native.md)）；C 库用 `extern` 直接调用（见[在 Asuka 中调用 C](c.md)） |
+| 原生扩展 | `UIViewRepresentable` | 原生模块 | ✓ 平台包：在 Asuka 里声明 `platform interface` 或 `platform component`，在 iOS 和 Mac 上用 Swift 实现，Android 上用 Kotlin，Web 上用 JavaScript，Windows 和 Linux 上用 C（见[平台包](native.md)）；C 库用 `extern` 直接调用（见[在 Asuka 中调用 C](c.md)） |
 | 分页、页码圆点 | `.scrollTargetBehavior(.paging)`、`TabView(.page)` | `react-native-pager-view` | ✓ `Scroll` 的 `paging`、`PageControl` |
 | 复选框 | `Toggle`（`.checkbox`，macOS） | 社区方案 | ✓ `Toggle { checkbox: true }` |
 | 表格：多列、排序、选择行 | `Table`、`TableColumn`（iPadOS、macOS） | 社区方案 | ✓ `Table`、`TableColumn`、`TableRow`（`NSTableView`；按 Windows 11 样式绘制的报表视图 ListView；`GtkColumnView`；`<table>` 网格）：可排序、可调整宽度、可移动的列，单选或多选行，`on open`，行的 `menu`，十万行；在手机上是由各行组成的列表 |
@@ -113,10 +113,10 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | | SwiftUI / Apple | Expo | Asuka |
 |---|---|---|---|
 | 状态 | `@State`、`@Observable` | hooks | ✓ `state`、store、派生的 `let`（细粒度的 signal：一次写入只更新读取它的地方）（见[核心概念](concepts.md)） |
-| 持久化的小数据 | `@AppStorage` | AsyncStorage | ✓ `std/storage` 的 `storage.Value`、`std/store`（UserDefaults、SharedPreferences、Windows 和 Linux 上的一个文件、`localStorage`） |
-| SQLite | SwiftData / GRDB | `expo-sqlite` | ✓ `std/sqlite`（`migrate`，把行直接解码成 `T` 的 `query<T>`，`exec`，事务，都在主线程之外执行；`watch<T>`：实时查询，读取的表被写入或参数变化时重新运行；每个平台都是同一个 SQLite，浏览器里运行在页面的一个 worker 中）（见[数据](data.md)） |
+| 持久化的小数据 | `@AppStorage` | AsyncStorage | ✓ `platform/storage` 的 `storage.Value`、`platform/store`（UserDefaults、SharedPreferences、Windows 和 Linux 上的一个文件、`localStorage`） |
+| SQLite | SwiftData / GRDB | `expo-sqlite` | ✓ `platform/sqlite`（`migrate`，把行直接解码成 `T` 的 `query<T>`，`exec`，事务，都在主线程之外执行；`watch<T>`：实时查询，读取的表被写入或参数变化时重新运行；每个平台都是同一个 SQLite，浏览器里运行在页面的一个 worker 中）（见[数据](data.md)） |
 | 安全存储 | 钥匙串 | `expo-secure-store` | ✓ `platform/secure`（钥匙串、Android Keystore、凭据管理器、libsecret；Web 上用浏览器不允许导出的密钥加密后存进 IndexedDB，并不是真正的钥匙串）；`protected: true`：要先通过 Face ID、指纹、Windows Hello 或密码验证才能读出，相当于 `requireAuthentication` |
-| 文件、网络 | Foundation | `expo-file-system`、fetch | ✓ `std/fs`；`std/http`（用平台自己的客户端：URLSession、`HttpURLConnection`、WinHTTP、libsoup、`fetch`）、`http.download`、`http.upload`（文件、用 `http.multipart` 组成的表单字段和文件、`Stream` 的片段：边读边发，并报告进度；在 iOS、macOS 和 Android 上可以后台传输）、`http.stream` 和服务器发送事件（`http.events`）；`std/websocket` |
+| 文件、网络 | Foundation | `expo-file-system`、fetch | ✓ `platform/fs`；`platform/http`（用平台自己的客户端：URLSession、`HttpURLConnection`、WinHTTP、libsoup、`fetch`）、`http.download`、`http.upload`（文件、用 `http.multipart` 组成的表单字段和文件、`Stream` 的片段：边读边发，并报告进度；在 iOS、macOS 和 Android 上可以后台传输）、`http.stream` 和服务器发送事件（`http.events`）；`platform/websocket` |
 | 照片 | `PhotosPicker` | `expo-image-picker` | ✓ `device.pickPhotos(max:)`、`device.pickMedia`（照片、视频或两者；`max`、`ordered`、`maxSize`、`quality`）；选完后的裁剪步骤：`imageedit.Cropper` |
 | 文档 | `UIDocumentPickerViewController` | `expo-document-picker` | ✓ `device.pickFiles(types:, multiple:)`；桌面端用 `platform/dialog` |
 | 相机 | AVFoundation | `expo-camera` | ✓ `platform/camera`：`camera.take()`（系统相机；在 Mac、Windows 和 Linux 上是一个带实时预览的对话框）、`camera.View`（实时预览，前置或后置）、`capture(maxSize:, quality:)`、`record(maxDuration:, maxBytes:)`（AVFoundation、CameraX、Media Foundation、GStreamer、`getUserMedia`）；缩放（可双指捏合，可绑定）、手电筒、闪光灯、曝光、点按对焦、`videoQuality`、`photoQuality`、`mirror`，以及每秒几帧、交给应用自己分析的画面（`frameRate`）；电脑的摄像头：数码变焦，其余功能视摄像头支持情况而定；`platform/record` 可以录制带声音的视频 |
@@ -213,18 +213,18 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 | 调试器 | Xcode 的 LLDB、Android Studio 的调试器、React Native DevTools（Hermes） | ✓ `asuka dev` 自带：在应用的 `.asuka` 文件里设断点（可加条件、命中次数，或作为日志点）、在没有被捕获的错误抛出处停下、单步执行、查看调用栈和每一层的变量、在暂停的那一层里对表达式求值，支持模拟器、iPhone、Android、Mac、Windows 和 Linux（不支持 Web），可以用 VS Code 或任何带 DAP 客户端的编辑器（见[开发](development.md#调试器)） |
 | 性能 | Xcode 的 Instruments、React Native 的 Perf Monitor 和 DevTools 性能分析器、Flutter 的性能浮层和 DevTools | ✓ `asuka dev` 自带：所有平台上都有叠在应用上方的浮层（每秒帧数和掉帧、刷新次数、上一次刷新各阶段的耗时、内存），还可以在检查器或终端里录制性能记录：每次刷新的各阶段耗时和工作量、掉帧，以及（Web 除外）对应用函数的采样；页面里有时间线、耗时最多的函数和火焰图，并可导出到 Perfetto 和 speedscope（见[开发](development.md#性能)） |
 | 检查开发环境 | Expo 的 doctor、`flutter doctor` | ✓ `asuka doctor`：这台电脑能为每个平台构建什么，以及其余的还需要安装什么 |
-| 在手机上运行 | Xcode 的 Run、Expo 的开发构建 | ✓ `asuka dev --platform ios`、`android`，或两者同时（`ios,android`）：iOS 模拟器、Android 模拟器、Android 手机（`adb reverse`），以及通过 USB 或 Wi-Fi 连接的 iPhone（`--device iphone`，由你的团队签名） |
-| 在电视上运行 | SwiftUI 的 tvOS target；react-native-tvos、Expo 的 TV 配置插件 | ✓ `asuka dev --platform tvos` 和 `asuka build --platform tvos`（Apple TV：运行在 tvOS UIKit 上的 iOS 宿主），`asuka.toml` 中 `[tv]` 的 `android`（Android TV）；平台的焦点引擎作用于应用的视图，遥控器的返回键和播放/暂停键，`environment().tv`（[电视](tv.md)） |
-| 在手表上运行 | SwiftUI 的 watchOS target、Compose for Wear OS；Flutter 和 React Native 都没有（需要另写一个原生手表应用） | ✓ `asuka dev --platform watchos` 和 `asuka build --platform watchos`（Apple Watch：独立手表应用，在同一个核心之上有自己的 SwiftUI 宿主）；手表的控件、导航和数码表冠，`environment().watch`（[Apple Watch 与 Wear OS](watch.md)） |
-| 在 Wear OS 上运行 | Compose for Wear OS、Horologist；Flutter 和 React Native 都没有 | ✓ `asuka dev --platform wearos`、`asuka build --platform wearos`（独立应用的 `.aab` 或 `.apk`）和 `asuka publish --platform wearos`（Google Play 的 Wear OS 轨道）：手表上的 Android 宿主，Wear 的外观，圆形屏幕的安全区域，滑动返回，旋转输入滚动内容和调节控件，列表在边缘缩小（[Wear OS](watch.md#wear-os)） |
+| 在手机上运行 | Xcode 的 Run、Expo 的开发构建 | ✓ `asuka dev --target ios`、`android`，或两者同时（`ios,android`）：iOS 模拟器、Android 模拟器、Android 手机（`adb reverse`），以及通过 USB 或 Wi-Fi 连接的 iPhone（`--device iphone`，由你的团队签名） |
+| 在电视上运行 | SwiftUI 的 tvOS target；react-native-tvos、Expo 的 TV 配置插件 | ✓ `asuka dev --target tvos` 和 `asuka build --target tvos`（Apple TV：运行在 tvOS UIKit 上的 iOS 宿主），`asuka.toml` 中 `[tv]` 的 `android`（Android TV）；平台的焦点引擎作用于应用的视图，遥控器的返回键和播放/暂停键，`environment().tv`（[电视](tv.md)） |
+| 在手表上运行 | SwiftUI 的 watchOS target、Compose for Wear OS；Flutter 和 React Native 都没有（需要另写一个原生手表应用） | ✓ `asuka dev --target watchos` 和 `asuka build --target watchos`（Apple Watch：独立手表应用，在同一个核心之上有自己的 SwiftUI 宿主）；手表的控件、导航和数码表冠，`environment().watch`（[Apple Watch 与 Wear OS](watch.md)） |
+| 在 Wear OS 上运行 | Compose for Wear OS、Horologist；Flutter 和 React Native 都没有 | ✓ `asuka dev --target wearos`、`asuka build --target wearos`（独立应用的 `.aab` 或 `.apk`）和 `asuka publish --target wearos`（Google Play 的 Wear OS 轨道）：手表上的 Android 宿主，Wear 的外观，圆形屏幕的安全区域，滑动返回，旋转输入滚动内容和调节控件，列表在边缘缩小（[Wear OS](watch.md#wear-os)） |
 | 手表的复杂功能、卡片和常亮屏幕 | WidgetKit 的复杂功能和智能叠放；Wear OS 的 ComplicationDataSourceService、Tiles、环境模式 | ✓ `asuka.toml` 中手表尺寸的小组件，由 `platform/widget` 填充：Apple Watch 的复杂功能，Wear OS 的复杂功能和（`rectangular` 的）卡片；应用在常亮屏幕上变暗后继续显示（[复杂功能和卡片](watch.md#复杂功能和卡片)） |
 | 测试 | XCTest、Jest 加 React Native Testing Library | ✓ `asuka test`：`test` 块，应用无需设备即可挂载（`mount`、`app.tap`、`app.expect`），设备相关的包都有测试替身（见[测试](testing.md)） |
 | 发布构建和签名 | Xcode、EAS Build | ✓ `asuka build`：应用预先编译；生成 `.ipa`、`.aab`、经过签名和公证的 `.app` 及其 `.dmg` 和 `.zip`（或 Mac App Store 用的 `.pkg`）、包含已签名 `.exe` 的 Windows 文件夹及其安装程序、`.zip`、MSI 和 MSIX、附带 `.deb`、`.rpm`（用你的 OpenPGP 密钥签名）、AppImage、`.tar.gz` 和 Flatpak（清单，装了 flatpak-builder 时还有打好的包）的 Linux 安装前缀、静态网站（见[发布](shipping.md)） |
-| 可安装、能离线使用的 Web 应用 | Expo 的 Web：一个清单，外加自己写的 service worker（Workbox） | ✓ `asuka build --platform web`：生成清单，以及一个保存网站文件的 service worker；每次构建都在后台下载，并在页面重新加载时接管（见[离线](web.md#离线)） |
+| 可安装、能离线使用的 Web 应用 | Expo 的 Web：一个清单，外加自己写的 service worker（Workbox） | ✓ `asuka build --target web`：生成清单，以及一个保存网站文件的 service worker；每次构建都在后台下载，并在页面重新加载时接管（见[离线](web.md#离线)） |
 | 上传到应用商店 | Xcode、EAS Submit | ✓ `asuka publish`：TestFlight、App 审核、Google Play 的各个发布轨道；Mac App Store 和 Mac 的 TestFlight；桌面构建及其签名更新 |
 | GUI 测试 | XCUITest、Detox、Maestro | ✓ `asuka test --gui`：在 iOS 模拟器、Android 模拟器、手机、无头 Chrome 或这台电脑上运行应用的流程（`flows/*.flow`：`tap Add`、`type hello`、`see Count: 1`、`back`）（见[GUI 测试](testing.md#gui-测试流程)）；桌面应用也可以执行操作步骤并截图（`ASUKA_SCRIPT`、`ASUKA_SNAPSHOT`） |
 | 基准测试 | Instruments | ✓ `bench/`（与 SwiftUI 和 Compose 对比） |
-| 嵌入现有应用 | brownfield（React Native 的方案） | ✓ `asuka build --platform ios --xcframework`、`asuka build --platform android --aar` |
+| 嵌入现有应用 | brownfield（React Native 的方案） | ✓ `asuka build --target ios --xcframework`、`asuka build --target android --aar` |
 | OTA 更新 | EAS Update | ✓ `asuka publish --update` 和 `platform/update`（应用的代码，由核心的虚拟机运行，经过签名，只发给原生指纹相同的构建；启动时崩溃会回滚） |
 
 ## 与桌面端框架对比
@@ -235,7 +235,7 @@ SwiftUI 也能在 Mac 上运行。Expo 支持 iOS、Android 和 Web；React Nati
 |---|---|---|---|---|---|
 | 平台 | Mac、Windows、Linux | Mac、Windows、Linux；iOS 和 Android（Tauri 2） | Mac、Windows、Linux | Windows、Mac（配合 React Native 的 iOS 和 Android） | Mac、Windows、Linux、iOS、Android、Web |
 | 界面由什么呈现 | Chromium 里的 HTML 和 CSS | 系统 web view（WKWebView、WebView2、WebKitGTK）里的 HTML 和 CSS | 系统 web view 里的 HTML 和 CSS | 平台的原生视图 | 平台的原生控件：AppKit；Win32 和通用控件，按 Windows 11 的样子绘制；GTK 4 和 libadwaita |
-| 应用使用的语言 | JavaScript（页面之外还有 Node.js） | Rust，加上页面里的 JavaScript | Go，加上页面里的 JavaScript | JavaScript | Asuka（原生包里还可以有 Swift、C 或 JavaScript） |
+| 应用使用的语言 | JavaScript（页面之外还有 Node.js） | Rust，加上页面里的 JavaScript | Go，加上页面里的 JavaScript | JavaScript | Asuka（平台包里还可以有 Swift、C 或 JavaScript） |
 | 分发形式 | electron-builder：`.dmg`、`.pkg`、`.zip`；NSIS、MSI、AppX；`.deb`、`.rpm`、AppImage、Snap、Flatpak | `.app`、`.dmg`；MSI、NSIS；`.deb`、`.rpm`、AppImage | `.app`；NSIS；一个二进制文件 | Xcode 的归档；MSIX | `asuka build`：附带 `.dmg` 和 `.zip` 并经过签名和公证的 `.app`，或 Mac App Store 的 `.pkg`；按用户安装的安装程序（`.exe`）、`.zip`、供 IT 部门部署的按机器安装的 MSI（静默安装、重大升级）、用于 Microsoft Store 和旁加载的 MSIX；`.deb`、`.rpm` 和 AppImage（已签名）、`.tar.gz`，都在任意系统上用 Go 写出；Flatpak 包，装了 flatpak-builder 时由它构建（否则只有清单）；还有签名的 apt 和 dnf 软件源，`asuka publish --repo` 会把每个版本加进去 |
 | 随应用分发的内容 | Chromium 和 Node.js | 应用的二进制文件（web view 用系统自带的） | 应用的二进制文件（同上） | 一个 JavaScript 引擎和 React Native 的运行时 | 一个可执行文件，即预先编译好的应用；Linux 上的 GTK 4 和 libadwaita 由系统提供；除非应用显示了 `WebView`，否则不带 web view |
 
@@ -269,7 +269,7 @@ web view 应用在所有系统上都长得一样，完全按它的 HTML 和 CSS 
 | 最近使用的文档 | `app.addRecentDocument` | 最近文档 | ✓ `platform/recent`（Mac 上的“打开最近使用”、跳转列表、Linux 上用户的最近文件） |
 | 基于文档的应用 | — | 文档 | ✓ `platform/document`：`Documents`，每个文件一个窗口，“文件”菜单，自动保存，恢复副本，关闭和退出时询问是否保存，处理被其他应用修改的文件，版本（浏览所有版本…），锁定（手机和 Web 上一次只打开一个文档，原地保存） |
 | 登录时启动 | `app.setLoginItemSettings` | 登录时启动 | ✓ `platform/login`（`SMAppService`，macOS 13 及以上；Run 注册表项；XDG 自启动或 Background portal） |
-| 监听文件变化 | Node 的 `fs.watch`（chokidar） | `WatchFiles`、watch 插件 | ✓ `std/watch` 的 `watch.path`：重命名成对报告，原子保存视为写入，连续的变化会合并；手机和 Web 不支持 |
+| 监听文件变化 | Node 的 `fs.watch`（chokidar） | `WatchFiles`、watch 插件 | ✓ `platform/watch` 的 `watch.path`：重命名成对报告，原子保存视为写入，连续的变化会合并；手机和 Web 不支持 |
 | 显示器 | `screen` | 显示器 | ✓ `screen.displays()`、`nearest`、`matching`（Wayland 下没有工作区域；手机和 Web 上是它们自己的屏幕） |
 | 截取屏幕 | `desktopCapturer` | — | ✓ `screen.capture(display)`：显示器内容的 PNG（Mac 上用 ScreenCaptureKit，需要录屏权限；Windows 上取显示器的像素；Linux 上用截图门户；浏览器里由用户在选择框中挑选；手机上是应用自己的窗口） |
 | 截取窗口 | `desktopCapturer` 的窗口来源 | — | ✓ `screen.windows()`（窗口的标题、所属应用和位置：Mac 上来自窗口服务器，Windows 上是 Alt+Tab 里的窗口；Linux、Web 和手机上没有）和 `screen.captureWindow(window)`：一个窗口的 PNG，不传窗口时由用户选择（ScreenCaptureKit 及其选择框；Graphics Capture 及其选择框；屏幕共享门户；浏览器的选择框；手机上是应用自己的窗口） |
@@ -278,7 +278,7 @@ web view 应用在所有系统上都长得一样，完全按它的 HTML 和 CSS 
 | 应用图标上的进度和提醒 | `setProgressBar`、`flashFrame`、`dock.bounce` | Dock 和任务栏 | ✓ `dock.setProgress`、`dock.requestAttention`（Linux：支持 Unity 启动器 API 的 dock） |
 | 强调色、增强对比度、降低透明度 | `systemPreferences` | 强调色和辅助功能设置 | ✓ `platform/appearance`（Linux 上没有降低透明度） |
 | 正在播放和媒体键 | （无：只能在页面里用 `navigator.mediaSession`） | 正在播放 | ✓ `platform/nowplaying`（`MPNowPlayingInfoCenter`；窗口的 SystemMediaTransportControls；一个 MPRIS 播放器） |
-| 自动更新：签名的版本、增量更新、Sparkle 式窗口 | `autoUpdater`（Squirrel）、electron-updater | 更新器及其插件 | ✓ `platform/update`（`update.UpdateWindow`、`update.AppMenu()`、`checkForUpdates`、`check`、`install`、`relaunch`；Ed25519 签名、增量更新、更新渠道；GitHub releases、S3 存储桶或任意 HTTPS 目录，或者你自己的服务器；`asuka publish --platform mac\|windows\|linux`）；AppImage 会用由增量做出的新文件替换自己的文件，并带有 AppImageUpdate 读取的更新信息（一个 `.zsync`）；由系统包管理器、Flatpak、MSI 或应用商店安装的应用通过它们更新；Web 上刷新页面即可 |
+| 自动更新：签名的版本、增量更新、Sparkle 式窗口 | `autoUpdater`（Squirrel）、electron-updater | 更新器及其插件 | ✓ `platform/update`（`update.UpdateWindow`、`update.AppMenu()`、`checkForUpdates`、`check`、`install`、`relaunch`；Ed25519 签名、增量更新、更新渠道；GitHub releases、S3 存储桶或任意 HTTPS 目录，或者你自己的服务器；`asuka publish --target mac\|windows\|linux`）；AppImage 会用由增量做出的新文件替换自己的文件，并带有 AppImageUpdate 读取的更新信息（一个 `.zsync`）；由系统包管理器、Flatpak、MSI 或应用商店安装的应用通过它们更新；Web 上刷新页面即可 |
 
 ## 尚未支持
 

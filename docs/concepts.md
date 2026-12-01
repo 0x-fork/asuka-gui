@@ -121,7 +121,8 @@ It's computed when it's read, and again only when something it read
 changed; reading it twice costs once. What it reads is what the code
 says: `todos.count(t => !t.done)` reads each item's `done` and how many
 items there are, so renaming an item doesn't compute `left` again. A
-`let` can't write state.
+`let` can't write state, nor call a function that does: the compiler
+follows the calls and says which write it found.
 
 ## What updates
 
@@ -305,11 +306,12 @@ A task that's cancelled ends at the `await` it's waiting at, running
 its `defer`s on the way: that's where to stop what it started.
 
 ```asuka
+import platform/clock
 component Clock {
-  state now = time.now()
+  state now = clock.now()
 
   task {
-    let ticker = time.ticker(1s)
+    let ticker = clock.ticker(1s)
     defer { ticker.stop() }
     for await t in ticker.ticks { now = t }
   }
@@ -396,12 +398,12 @@ Its fields:
 - `locale`, `languages`, `timeZone`: the user's regional formats, the
   languages they read, and their time zone. Most apps read them through
   [their catalogs and formats](i18n.md).
-- `platform`: the system the app runs on: `.iOS`, `.android`, `.macOS`,
+- `target`: the system the app runs on: `.iOS`, `.android`, `.macOS`,
   `.windows`, `.linux` or `.web`.
-- `tv`: the app runs on a TV (Apple TV, where `platform` is `.iOS`;
+- `tv`: the app runs on a TV (Apple TV, where `target` is `.iOS`;
   Android TV), driven by a remote's focus rather than touch. See
   [TVs](tv.md).
-- `watch`: the app runs on a watch (Apple Watch, where `platform` is
+- `watch`: the app runs on a watch (Apple Watch, where `target` is
   `.iOS`; Wear OS, where it's `.android`): a small screen, glanced at,
   the Digital Crown or the rotary input. See [Apple Watch and Wear
   OS](watch.md).
@@ -424,19 +426,19 @@ if environment().widthClass == .expanded {
 ```
 
 The platform's views look as they should by themselves; branch on
-`platform` for what an app draws itself, to follow each platform's
+`target` for what an app draws itself, to follow each platform's
 design, as [`examples/usage`](../examples/usage) draws UIKit's inset
 grouped lists on iOS and Material 3's on Android.
 
 ## Values that persist
 
 State lives as long as the app runs. The store
-(`import std/store`) keeps small values, such as settings, across
+(`import platform/store`) keeps small values, such as settings, across
 launches: `read` gives the kept value (or a default), `write` keeps one.
 An effect keeps the state's every value:
 
 ```asuka
-import std/store
+import platform/store
 
 state units = store.read("units", "metric")
 effect { store.write("units", units) }

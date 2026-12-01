@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// phonePlatforms splits --platform's ios,android: the phones asuka dev
+// phonePlatforms splits --target's ios,android: the phones asuka dev
 // runs the app on at once. One platform is nil (devOn's own).
 func phonePlatforms(platform string) ([]string, error) {
 	if !strings.Contains(platform, ",") {
@@ -18,10 +18,10 @@ func phonePlatforms(platform string) ([]string, error) {
 	for _, p := range strings.Split(platform, ",") {
 		p = strings.TrimSpace(p)
 		if p != platformIOS && p != platformAndroid {
-			return nil, fmt.Errorf("--platform %s: the phones (ios, android) run together; %q runs alone", platform, p)
+			return nil, fmt.Errorf("--target %s: the phones (ios, android) run together; %q runs alone", platform, p)
 		}
 		if slices.Contains(ps, p) {
-			return nil, fmt.Errorf("--platform %s: %s twice", platform, p)
+			return nil, fmt.Errorf("--target %s: %s twice", platform, p)
 		}
 		ps = append(ps, p)
 	}
@@ -29,7 +29,7 @@ func phonePlatforms(platform string) ([]string, error) {
 }
 
 // devPhones runs the app on the iOS simulator and an Android device or
-// emulator at once (asuka dev --platform ios,android), as Expo's dev
+// emulator at once (asuka dev --target ios,android), as Expo's dev
 // server serves both: one loop, the first platform's, compiles each save
 // and sends it to every player connected, each its platform's module;
 // the others' players are built, launched and relaunched (the app's
@@ -37,7 +37,7 @@ func phonePlatforms(platform string) ([]string, error) {
 // with it.
 func devPhones(dir string, o *devOptions, platforms []string, stop <-chan os.Signal) error {
 	if o.device != "" {
-		return errors.New("--device picks one platform's device: give it with one --platform (the phones together run on the booted simulator and the first device adb lists)")
+		return errors.New("--device picks one platform's device: give it with one --target (the phones together run on the booted simulator and the first device adb lists)")
 	}
 	type phone struct {
 		app  *asukaApp

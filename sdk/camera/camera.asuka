@@ -131,7 +131,7 @@ pub enum CameraError: Error {
 /// What the camera sees, live, filling its box: for a capture screen of
 /// the app's own. It asks for the camera the first time, and runs while
 /// it's on screen; capture and record take from it.
-pub native component View {
+pub platform component View {
   prop facing: Facing = .back
   prop mode: Mode = .photo
   /// Reads codes in what it sees: code is called as one comes into view,
@@ -179,7 +179,7 @@ pub native component View {
 }
 
 /// The platform's camera, and the View on screen.
-native interface Camera {
+platform interface Camera {
   /// Shows the system's camera screen: the photo's file, "" if the user
   /// cancelled.
   /// @mainThread

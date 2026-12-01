@@ -63,11 +63,11 @@ component Card(title: string) {
 Card("Plan") { padding: 8; width: 240 }   // padding 为 8，radius 为 12
 ```
 
-主体是一个基于 `@platform`（或 `@debug`）、带 `else` 的 `if`，并且每个分支都是一个元素的组件也一样：每次构建只编译其中一个分支，调用方的样式就落在它上面。
+主体是一个基于 `@target`（或 `@debug`）、带 `else` 的 `if`，并且每个分支都是一个元素的组件也一样：每次构建只编译其中一个分支，调用方的样式就落在它上面。
 
 ```asuka
 component Player(source: string) {
-  if @platform == .windows || @platform == .linux {
+  if @target == .windows || @target == .linux {
     CanvasPlayer(source)
   } else {
     NativePlayer(source)

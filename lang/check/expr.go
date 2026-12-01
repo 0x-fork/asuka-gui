@@ -1795,13 +1795,23 @@ func (c *Checker) unary(e *syntax.UnaryExpr, want Type) Type {
 		}
 		return t
 	case syntax.TRY:
+		var region *errRegion
 		if !e.Optional {
+			// What the operand may throw, which a pending error here is
+			// about (errsets.go).
+			region = c.openRegion(nil)
 			c.mayThrow(e)
 		}
+		defer c.closeRegion(region)
 		c.inTry++
 		saved := c.handled
 		if e.Optional {
 			c.handled++
+			// try? takes everything its operand throws (errsets.go).
+			if r := c.openRegion(nil); r != nil {
+				r.all = true
+				defer c.closeRegion(r)
+			}
 		}
 		// The operand is given what an expected optional holds: try? makes
 		// the optional of it. try is what its operand is, so a call there
@@ -1845,11 +1855,35 @@ func tryCall(x syntax.Expr) (*syntax.CallExpr, bool) {
 	return ce, ok
 }
 
-// mayThrow reports a throw (or try) where nothing catches it.
+// mayThrow reports a throw (or try) where nothing catches it. In a
+// partial catch, whether something can reach it is known once the error
+// sets are (errsets.go): it's decided then.
 func (c *Checker) mayThrow(at syntax.Node) {
 	if msg := c.throwHere(at); msg != "" {
+		if c.partial != nil && c.partial.ctx == c.ctx {
+			c.pendThrow(at, msg)
+			return
+		}
 		c.errorf(at, diag.UnhandledError, "%s", msg)
 	}
+}
+
+// pendThrow records the error msg at at, in a partial catch, for
+// finishErrors: what the innermost region (the try's operand, the
+// throw's value) lets out, less what the catches open around it take.
+func (c *Checker) pendThrow(at syntax.Node, msg string) {
+	rs := c.ctx.errRegions
+	if len(rs) == 0 || rs[len(rs)-1].clauses != nil || rs[len(rs)-1].all {
+		c.errorf(at, diag.UnhandledError, "%s", msg)
+		return
+	}
+	var open []*errRegion
+	for _, r := range rs[:len(rs)-1] {
+		if r.clauses != nil || r.all {
+			open = append(open, r)
+		}
+	}
+	c.pendingThrows = append(c.pendingThrows, pendingThrow{at: at, msg: msg, src: &rs[len(rs)-1].body, regions: open})
 }
 
 // throwHere notes that an error may leave at at, and says why it can't
@@ -2556,7 +2590,7 @@ func implicitRoot(x syntax.Expr) bool {
 // arithmetic on literals): a Length of it is packed when compiling.
 func IsConstNumber(e syntax.Expr) bool { return constNumber(e) }
 
-// atExpr checks a compile-time constant: @platform, the platform the
+// atExpr checks a compile-time constant: @target, the platform the
 // program is compiled for (a Platform), @debug, whether it's a
 // development build (a bool), and @define, a value the build gives
 // (define.go). Their values aren't the checker's: every
@@ -2565,13 +2599,13 @@ func (c *Checker) atExpr(e *syntax.AtExpr, want Type) Type {
 	if e.Name == "define" {
 		return c.defineExpr(e, want)
 	}
-	if e.Args != nil && (e.Name == "platform" || e.Name == "debug") {
+	if e.Args != nil && (e.Name == "target" || e.Name == "debug") {
 		c.errorf(e.Args, diag.NotCallable, "@%s is a value, not a function: it takes no arguments", e.Name)
 		return Invalid
 	}
 	switch e.Name {
-	case "platform":
-		pt := c.prelude.Scope.LookupLocal("Platform").(*TypeName)
+	case "target":
+		pt := c.prelude.Scope.LookupLocal("Target").(*TypeName)
 		c.resolveType(pt)
 		return pt.Type
 	case "debug":
@@ -2582,7 +2616,7 @@ func (c *Checker) atExpr(e *syntax.AtExpr, want Type) Type {
 			c.expr(a.Value, nil)
 		}
 	}
-	c.errorf(e, diag.UndefinedName, "no compile-time constant @%s: there's @platform, the platform the app is compiled for, @debug, whether it's a development build, and @define(\"KEY\"), a value the build gives", e.Name)
+	c.errorf(e, diag.UndefinedName, "no compile-time constant @%s: there's @target, the target the app is compiled for, @debug, whether it's a development build, and @define(\"KEY\"), a value the build gives", e.Name)
 	return Invalid
 }
 
@@ -2592,8 +2626,8 @@ func IsDebugConst(e syntax.Expr) bool {
 	return ok && a.Name == "debug"
 }
 
-// IsPlatformConst reports whether e is @platform (in parentheses or not).
+// IsPlatformConst reports whether e is @target (in parentheses or not).
 func IsPlatformConst(e syntax.Expr) bool {
 	a, ok := unparen(e).(*syntax.AtExpr)
-	return ok && a.Name == "platform"
+	return ok && a.Name == "target"
 }

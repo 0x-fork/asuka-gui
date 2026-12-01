@@ -117,23 +117,23 @@ fn tally(words: [string]) -> ([string: int], [int: [string]]) {
 }
 ```
 
-## 特定平台的代码
+## 特定目标的代码
 
-`@platform` 是应用构建时所针对的平台，类型是 `Platform`：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。它是一个常量，编译应用时就已确定：它不会被追踪，凡是能写值的地方都能用，包括文件顶层和组件主体。由它决定的分支中，某个平台不会走的那一支不会进入该平台的构建：代码、字符串和视图都不会。
+`@target` 是应用构建的目标（target），类型是 `Target`：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。它是一个常量，编译应用时就已确定：它不会被追踪，凡是能写值的地方都能用，包括文件顶层和组件主体。由它决定的分支中，某个目标不会走的那一支不会进入为该目标的构建：代码、字符串和视图都不会。
 
 ```asuka check
 import platform/device
 
-let saveKey = if @platform == .macOS { "⌘S" } else { "Ctrl+S" }
+let saveKey = if @target == .macOS { "⌘S" } else { "Ctrl+S" }
 
 component Toolbar {
   prop link: string
 
   Row {
-    if @platform == .iOS || @platform == .android {
+    if @target == .iOS || @target == .android {
       Button("Share") { on press { device.share(link) } }
     }
-    match @platform {
+    match @target {
       .macOS | .windows | .linux => Text("Save with {saveKey}")
       _ => Text("Saved as you go")
     }
@@ -141,13 +141,13 @@ component Toolbar {
 }
 ```
 
-这适用于 `if` 及其 `else if`、`match @platform`（它不必覆盖 `.unknown`，因为 `@platform` 不会是这个值）、对 `@platform` 的比较做的 `&&`、`||` 和 `!`，以及视图中的 `if`：另一个分支的视图根本不会被创建。不过无论为哪个平台构建，每个分支都会被检查：平台的 API 在每个平台上都是同样的声明，所以 Linux 分支里的错误，在为 iOS 构建时同样会报出来。如果是某个平台专有的声明，单独放在一个文件里通常更清楚，见[特定平台的文件](packages.md#特定平台的文件)。
+这适用于 `if` 及其 `else if`、`match @target`（它不必覆盖 `.unknown`，因为 `@target` 不会是这个值）、对 `@target` 的比较做的 `&&`、`||` 和 `!`，以及视图中的 `if`：另一个分支的视图根本不会被创建。不过无论为哪个目标构建，每个分支都会被检查：一个包的 API 对每个目标都是同样的声明，所以 Linux 分支里的错误，在为 iOS 构建时同样会报出来。如果是某个目标专有的声明，单独放在一个文件里通常更清楚，见[特定目标的文件](packages.md#特定目标的文件)。
 
-`environment().platform` 是视图运行所在的平台，由系统给出（测试里由 `mount(…, platform:)` 给出）。它是被追踪的，供视图使用。要决定为某个平台构建哪些代码，用 `@platform`。Apple TV 应用由 iOS 应用构建而成（在那里 `@platform` 是 `.iOS`）：是不是电视要看 `environment().tv`（[电视](../tv.md)）。Apple Watch 应用也一样，是不是手表要看 `environment().watch`（[Apple Watch](../watch.md)）。
+`environment().target` 是视图运行所在的目标，由系统给出（测试里由 `mount(…, target:)` 给出）。它是被追踪的，供视图使用。要决定为某个目标构建哪些代码，用 `@target`。Apple TV 应用由 iOS 应用构建而成（在那里 `@target` 是 `.iOS`）：是不是电视要看 `environment().tv`（[电视](../tv.md)）。Apple Watch 应用也一样，是不是手表要看 `environment().watch`（[Apple Watch](../watch.md)）。
 
 ## 开发构建的代码
 
-`@debug` 表示应用是不是开发构建，类型是 `bool`：在 `asuka dev`、`asuka run` 和 `asuka test` 下为 true，在 `asuka build` 和 `asuka publish` 产出的构建里为 false。它同样是常量，折叠方式和 `@platform` 一样：发布构建不会走的分支，比如调试菜单、测试服务器的地址、只在开发时需要的日志，都不会进入发布构建。
+`@debug` 表示应用是不是开发构建，类型是 `bool`：在 `asuka dev`、`asuka run` 和 `asuka test` 下为 true，在 `asuka build` 和 `asuka publish` 产出的构建里为 false。它同样是常量，折叠方式和 `@target` 一样：发布构建不会走的分支，比如调试菜单、测试服务器的地址、只在开发时需要的日志，都不会进入发布构建。
 
 ```asuka check
 let server = if @debug { "https://staging.example.com" } else { "https://example.com" }
@@ -157,14 +157,14 @@ component About {
 
   Column {
     Text("Version {version}")
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Development build, talking to {server}")
     }
   }
 }
 ```
 
-`!@debug` 同样会被折叠，它和 `@platform` 的比较用 `&&`、`||` 组合起来也一样。如果走到的分支会直接返回，它后面的代码也会被去掉：写了 `if !@debug { return cached }` 之后，这个块剩下的部分不会出现在发布构建里。`@platform` 的分支也是如此。每次构建都会检查两个分支，所以你在开发分支里工作时，发布分支不会在你看不到的地方悄悄坏掉。
+`!@debug` 同样会被折叠，它和 `@target` 的比较用 `&&`、`||` 组合起来也一样。如果走到的分支会直接返回，它后面的代码也会被去掉：写了 `if !@debug { return cached }` 之后，这个块剩下的部分不会出现在发布构建里。`@target` 的分支也是如此。每次构建都会检查两个分支，所以你在开发分支里工作时，发布分支不会在你看不到的地方悄悄坏掉。
 
 测试和 `asuka dev` 一样是开发构建：`asuka test --release` 会让 `@debug` 为 false 来运行测试，和应用发布时一致；对程序来说，`asuka run --release` 也是如此。基准测试（`asuka test --bench`）测的是发布构建运行的代码，`@debug` 为 false。
 

@@ -1,0 +1,3 @@
+name = "platform/fs"
+version = "0.1.0"
+description = "Paths, and the app's files"

@@ -48,7 +48,7 @@ type WindowsOptions struct {
 	// the host in place of its main.
 	Tests []string
 	// C is what the app calls (a module's: its externs', the std packages'
-	// it imports, std/sqlite's SQLite; asuka dev's player's: the last
+	// it imports, platform/sqlite's SQLite; asuka dev's player's: the last
 	// compile's), or nil.
 	C *bytecode.C
 }

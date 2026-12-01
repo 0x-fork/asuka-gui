@@ -1,11 +1,11 @@
-// std/websocket against internal/testserver's echo (WSBASE: its ws: URL),
+// platform/websocket against internal/testserver's echo (WSBASE: its ws: URL),
 // on the desktops' C: text and binary echoed, a header and a protocol
 // sent, the server's closes (4000, then a normal one), the client's own
 // close after waiting longer than the connect's timeout, and a refused
 // connection. Each step is a Text of its own ("#..."); DONE_FILE, if it
 // isn't empty, is written at the end (what a Windows test waits for).
-import std/fs
-import std/websocket
+import platform/fs
+import platform/websocket
 
 let base = "WSBASE"
 let doneFile = "DONE_FILE"

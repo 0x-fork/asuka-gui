@@ -99,7 +99,7 @@ void ak_stdio_write(int fd, const void *a, size_t an, const void *b, size_t bn) 
 	raw_write(fd, a, an, b, bn);
 }
 
-// ---- Buffered output (rt.h; std/os's Writer) ----
+// ---- Buffered output (rt.h; platform/os's Writer) ----
 //
 // A buffer a stream, not a writer, as Rust's Stdout and C's stdio keep
 // one: writers of a stream can't reorder what they write between
@@ -1470,7 +1470,7 @@ static ak_val arr_grouped(ak_val *args, uint32_t n) {
 	ak_map *out = ak_map_new(kk, kk == AK_K_REF, AK_K_REF, NULL);
 	ak_arr *keys = ak_map_keys(index);
 	for (uint32_t j = 0; j < keys->len; j++) {
-		ak_val key = ak_arr_vals(keys)[j];
+		ak_val key = ak_arr_get(keys, j);  // bool keys come packed
 		ak_retain_val(key, kk);
 		ak_map_set(&out, key, (ak_val){.p = ak_retain(ak_arr_vals(groups)[j].p)});
 	}
@@ -2128,40 +2128,6 @@ static ak_val m_minf(ak_val *args, uint32_t n) { AK_UNUSED(n); RET_F(fmin(A(0).f
 static ak_val m_maxf(ak_val *args, uint32_t n) { AK_UNUSED(n); RET_F(fmax(A(0).f, A(1).f)); }
 static ak_val m_clampf(ak_val *args, uint32_t n) { AK_UNUSED(n); RET_F(fmin(fmax(A(0).f, A(1).f), A(2).f)); }
 
-// math.random's generator, splitmix64, whose state is a counter: shared
-// by spawn's workers, each draw takes its step with an atomic add, so
-// threads drawing at once each get a value of the one sequence, none
-// twice, and a thread alone sees the sequence a seed gives.
-static _Atomic uint64_t rng_state = 0x853c49e6748fea9bull;
-
-static uint64_t rng_next(void) {
-	uint64_t z = atomic_fetch_add_explicit(&rng_state, 0x9e3779b97f4a7c15ull, memory_order_relaxed) + 0x9e3779b97f4a7c15ull;
-	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
-	z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
-	return z ^ (z >> 31);
-}
-
-static ak_val m_random(ak_val *args, uint32_t n) {
-	AK_UNUSED(args);
-	AK_UNUSED(n);
-	RET_F((double)(rng_next() >> 11) * (1.0 / 9007199254740992.0));
-}
-
-static ak_val m_random_int(ak_val *args, uint32_t n) {
-	AK_UNUSED(n);
-	int64_t lo = A(0).i, hi = A(1).i;
-	if (hi <= lo) RET_I(lo);
-	// The span and the sum in u64: hi - lo may be past int's range, the
-	// result never is.
-	RET_I((int64_t)((uint64_t)lo + rng_next() % ((uint64_t)hi - (uint64_t)lo)));
-}
-
-static ak_val m_seed(ak_val *args, uint32_t n) {
-	AK_UNUSED(n);
-	atomic_store_explicit(&rng_state, (uint64_t)A(0).i, memory_order_relaxed);
-	RET_VOID;
-}
-
 // ---- Durations ----
 
 static ak_val dur_ns(ak_val *args, uint32_t n) { AK_UNUSED(n); RET_I(A(0).i); }
@@ -2784,12 +2750,9 @@ const ak_lib_entry ak_lib[] = {
 	{"math.minf", m_minf, AK_LIB_LEAF},
 	{"math.maxf", m_maxf, AK_LIB_LEAF},
 	{"math.clampf", m_clampf, AK_LIB_LEAF},
-	{"math.random", m_random, AK_LIB_LEAF},
-	{"math.random_int", m_random_int, AK_LIB_LEAF},
-	{"math.seed", m_seed, AK_LIB_LEAF},
 
 	{"time.sleep", t_sleep},
-	{"time.monotonic", t_monotonic, AK_LIB_LEAF},
+	{"clock.monotonic", t_monotonic, AK_LIB_LEAF},
 
 	{"async.all", f_all},
 	{"async.race", f_race},

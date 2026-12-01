@@ -5,16 +5,17 @@
 // actions both ways, selecting messages to delete, and a composer that
 // rides on the keyboard, inserts at the cursor and takes pasted images.
 //
-//   asuka dev --platform ios examples/chat
+//   asuka dev --target ios examples/chat
 
 import std/time
+import platform/clock
 
 struct Message {
   id: int = 0
   from: string = "" // "" is me
   text: string = ""
   image: string = "" // a pasted image's file
-  at: time.Time = time.now()
+  at: time.Time = clock.now()
 }
 
 let people = ["Ada", "Grace", "Linus"]
@@ -48,7 +49,7 @@ fn history(firstId: int, before: time.Time, n: int) -> [Message] {
 }
 
 fn day(t: time.Time) -> string {
-  let today = time.now()
+  let today = clock.now()
   if t.sameDay(today) { return "Today" }
   if t.sameDay(today - 24h) { return "Yesterday" }
   if t.year() == today.year() { return t.format("EEEE, MMMM d") }
@@ -56,7 +57,7 @@ fn day(t: time.Time) -> string {
 }
 
 screen Chat {
-  state messages = history(1000, time.now(), 40)
+  state messages = history(1000, clock.now(), 40)
   state loading = false
   state selecting = false
   state chosen: [int] = []
@@ -255,7 +256,7 @@ test "a message sent is answered" {
 }
 
 test "history ends before the first id" {
-  let h = history(1000, time.now(), 40)
+  let h = history(1000, clock.now(), 40)
   expect(h.count() == 40 && h[0].id == 960 && h[39].id == 999)
   expect(h[0].at < h[39].at)
 }

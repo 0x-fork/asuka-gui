@@ -7,11 +7,12 @@
 // part, and internal/update's install.go and files.go).
 
 import platform/host
-import std/http
+import platform/http
 import std/json
-import std/fs
+import platform/fs
 import std/crypto
 import std/encoding
+import platform/random
 
 // What the host's info answers.
 struct HostInfo {
@@ -126,7 +127,7 @@ let retries = [1s, 3s]
 async fn download(u: string, to: string, progress: fn(int, int)) throws -> int {
   try checkURL(u)
   // A phone has no update module: its over-the-air updates come through
-  // std/http.
+  // platform/http.
   if ota().isSome() {
     let r = try await http.download(u, to, timeout: 300s, progress: progress)
     return r.status
@@ -166,7 +167,7 @@ let maxPageSize = 67_108_864
 
 // scratch is a new file's path for what a check reads (a manifest, a
 // page of releases): the app's own directory.
-fn scratch() -> string = fs.join([fs.appDir(), ".asuka-update", "{crypto.uuid()}.json"])
+fn scratch() -> string = fs.join([fs.appDir(), ".asuka-update", "{random.uuid()}.json"])
 
 // fetchTextOrNone downloads u's text: none for 204 and 404 (a server of
 // the app's own with nothing newer; a channel with no prerelease yet).
@@ -208,15 +209,15 @@ async fn checkSigned(path: string, size: int, signature: string, key: bytes, wha
 
 // ---- The core's work over files (core/src/std/update.c) ----
 
-native fn verifyFile(path: string, publicKey: bytes, signature: bytes) -> bool
-native fn extract(archive: string, dir: string) -> bool
-native fn deltaIndex(delta: string) -> string?
-native fn deltaStart(delta: string) -> int
-native fn deltaFile(delta: string, offset: int, length: int, oldDir: string, from: string, newDir: string, path: string, size: int, sha256: string, mode: int, blocks: string) -> bool
-native fn makeDir(root: string, path: string) -> bool
-native fn makeLink(root: string, path: string, target: string) -> bool
-native fn validPath(path: string) -> bool
-native fn failure() -> string
+platform fn verifyFile(path: string, publicKey: bytes, signature: bytes) -> bool
+platform fn extract(archive: string, dir: string) -> bool
+platform fn deltaIndex(delta: string) -> string?
+platform fn deltaStart(delta: string) -> int
+platform fn deltaFile(delta: string, offset: int, length: int, oldDir: string, from: string, newDir: string, path: string, size: int, sha256: string, mode: int, blocks: string) -> bool
+platform fn makeDir(root: string, path: string) -> bool
+platform fn makeLink(root: string, path: string, target: string) -> bool
+platform fn validPath(path: string) -> bool
+platform fn failure() -> string
 
 struct DeltaIndex {
   from: string = ""
@@ -368,7 +369,7 @@ fn exeIn(i: HostInfo, tree: string) -> string {
 // workDir is a new directory's path for an update, in the install's work
 // directory, named as the host's leftovers' cleaning finds it.
 fn workDir(i: HostInfo) -> string {
-  let id = crypto.uuid().slice(0, 8)
+  let id = random.uuid().slice(0, 8)
   if i.kind == "bundle" { return fs.join([i.work, ".{fs.base(i.root)}.update-{id}"]) }
   return fs.join([i.work, ".asuka-update-{id}"])
 }
@@ -394,7 +395,7 @@ struct InstallArgs {
 async fn installAppImage(i: HostInfo, m: Manifest, current: string, key: bytes, progress: fn(int, int)) throws {
   let a = m.appimage ?? ManifestFile()
   if a.url.isEmpty() { throw UpdateError.failed(reason: "the update has no AppImage") }
-  let path = fs.join([i.work, ".{fs.base(i.root)}.asuka-update-{crypto.uuid().slice(0, 8)}"])
+  let path = fs.join([i.work, ".{fs.base(i.root)}.asuka-update-{random.uuid().slice(0, 8)}"])
   var staged = false
   defer {
     if !staged { try? fs.remove(path) }

@@ -13,6 +13,7 @@ Asuka 报告的每个错误和警告都有一个代码：一个稳定的名称�
 - [cannot-infer-type](cannot-infer-type.md): 编译器无法从代码中推断出值的类型。
 - [cleanup-reads-what-it-follows](cleanup-reads-what-it-follows.md): effect 的 cleanup 读取了 effect 所跟随的东西。
 - [closure-keeps-itself](closure-keeps-itself.md): 闭包通过保存它的变量调用自己。
+- [constant-throws](constant-throws.md): 在构建时生成的值抛出了错误。
 - [constraint-not-met](constraint-not-met.md): 类型缺少泛型或方法对它的要求。
 - [deprecated-syntax](deprecated-syntax.md): 已被替换的旧写法，`asuka fmt` 会自动改写。
 - [duplicate-declaration](duplicate-declaration.md): 同一个地方声明了两次的名称。
@@ -38,7 +39,7 @@ Asuka 报告的每个错误和警告都有一个代码：一个稳定的名称�
 - [invalid-entry](invalid-entry.md): 程序的 `fn main` 声明方式与它的运行方式不符。
 - [invalid-extension](invalid-extension.md): `extend` 了不能扩展的东西，或者写法不对。
 - [invalid-extern](invalid-extern.md): C 无法支撑的 extern 声明。
-- [invalid-flag-spec](invalid-flag-spec.md): `flag.parse` 无法把命令行读进的类型。
+- [invalid-flag-spec](invalid-flag-spec.md): `flag.parse`（以及 `os.flags`）无法把命令行读进的类型。
 - [invalid-for](invalid-for.md): `for` 遍历了它不能遍历的东西。
 - [invalid-literal](invalid-literal.md): 写法不正确的数字、颜色、时长或转义。
 - [invalid-modifier](invalid-modifier.md): 在不适用的地方写了 `pub`、`mut`、`async`、`throws` 或类型参数。
@@ -107,6 +108,7 @@ Asuka 报告的每个错误和警告都有一个代码：一个稳定的名称�
 - [tr-in-package](tr-in-package.md): 在不是应用的包里使用了 `tr`。
 - [type-arguments](type-arguments.md): 类型参数的个数不对。
 - [type-mismatch](type-mismatch.md): 值的类型和期望的类型不同。
+- [undeclared-error](undeclared-error.md): 函数抛出了它的 throws(…) 没有列出的错误。
 - [undefined-name](undefined-name.md): 在使用的地方没有任何声明的名称。
 - [unexpected-block](unexpected-block.md): 在不接受代码块的调用后面写了代码块。
 - [unhandled-error](unhandled-error.md): 错误可能从没有人接收它的地方离开。

@@ -1,6 +1,6 @@
 # invalid-flag-spec
 
-A type `flag.parse` can't read a command line into.
+A type `flag.parse` (and `os.flags`) can't read a command line into.
 
 An error the compiler reports: the program doesn't build until it's fixed.
 
@@ -15,15 +15,14 @@ Give each switch a default (`verbose: bool = false`), and options the types the 
 ## Wrong
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   verbose: bool
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.verbose)
 }
 ```
@@ -31,15 +30,14 @@ fn main() {
 ## Right
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   verbose: bool = false
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.verbose)
 }
 ```

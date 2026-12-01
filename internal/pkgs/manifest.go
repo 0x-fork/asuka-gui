@@ -1,13 +1,11 @@
 package pkgs
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -16,9 +14,6 @@ import (
 
 // ManifestFile is a project's and a package's manifest.
 const ManifestFile = "asuka.toml"
-
-// LockFile records the resolved dependencies.
-const LockFile = "asuka.lock"
 
 // Manifest is what the package manager reads of asuka.toml (the CLI
 // reads the rest).
@@ -67,18 +62,23 @@ func ReadManifest(dir string) (*Manifest, error) {
 	return m, nil
 }
 
-// CheckName says why a package's or a dependency's name can't be one: std/
-// and platform/ are the standard library's and the platform SDK's (the
-// CLI carries them, an import of either never reaches a dependency), and
-// asuka/ was theirs.
+// CheckName says why a package's or a dependency's name can't be one: a
+// name is a word, as it's imported (import charts): a letter, then
+// letters, digits and _. std/ and platform/ are the standard library's
+// and the platform SDK's, which only the CLI carries.
 func CheckName(name string) error {
 	for _, p := range []string{"std/", "platform/", "asuka/"} {
 		if strings.HasPrefix(name, p) {
-			return fmt.Errorf("%s: %s is the standard library's and the platform SDK's namespace (std/<name>, platform/<name>), not a package's: name it @you/%s", name, p, strings.TrimPrefix(name, p))
+			return fmt.Errorf("%s: %s is the standard library's and the platform SDK's namespace (std/<name>, platform/<name>), not a package's", name, p)
 		}
+	}
+	if !packageName.MatchString(name) {
+		return fmt.Errorf("%q: a package's name is a word, as it's imported (charts, ui_kit): a letter, then letters, digits and _", name)
 	}
 	return nil
 }
+
+var packageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 
 var tableHeader = regexp.MustCompile(`^\s*\[`)
 
@@ -164,122 +164,4 @@ func setDependency(b []byte, key, spec string) []byte {
 	}
 	lines = append(lines[:at], append([]string{line}, lines[at:]...)...)
 	return []byte(strings.Join(lines, "\n"))
-}
-
-// ReadLock reads dir's asuka.lock (nil when there's none).
-func ReadLock(dir string) (*Lock, error) {
-	b, err := os.ReadFile(filepath.Join(dir, LockFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var l Lock
-	if err := toml.Unmarshal(b, &l); err != nil {
-		return nil, fmt.Errorf("%s:%v", LockFile, err)
-	}
-	return &l, nil
-}
-
-// WriteLock writes dir's asuka.lock, unless it already says the same: a
-// write that changes nothing would still change its time, which asuka
-// dev's watcher takes for a change to the app.
-func WriteLock(dir string, l *Lock) error {
-	sort.Slice(l.Packages, func(i, j int) bool { return l.Packages[i].ID < l.Packages[j].ID })
-	b, err := toml.Marshal(l)
-	if err != nil {
-		return err
-	}
-	var buf bytes.Buffer
-	buf.WriteString("# Written by asuka (asuka add, asuka install): the versions of the app's\n# dependencies, and their hashes. Commit it; don't edit it.\n\n")
-	buf.Write(b)
-	path := filepath.Join(dir, LockFile)
-	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, buf.Bytes()) {
-		return nil
-	}
-	return os.WriteFile(path, buf.Bytes(), 0o644)
-}
-
-// Current reports whether l still answers m's dependencies.
-func (l *Lock) Current(m *Manifest) bool {
-	if l == nil || len(l.Root) != len(m.Dependencies) {
-		return false
-	}
-	for k, spec := range m.Dependencies {
-		id, ok := l.Root[k]
-		if !ok {
-			return false
-		}
-		sp, err := ParseSpec(k, spec)
-		if err != nil {
-			return false
-		}
-		p := l.Find(id)
-		if p == nil {
-			return false
-		}
-		switch sp.Kind {
-		case "registry":
-			v, err := ParseVersion(p.Version)
-			if err != nil || !sp.Range.Match(v) || p.Name != sp.Name {
-				return false
-			}
-		case "github":
-			if id != "github:"+sp.Repo+"#"+sp.Ref {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// Install makes dir's dependencies ready: resolved (again, when update,
-// or when asuka.lock doesn't answer asuka.toml any more), recorded in
-// asuka.lock, and fetched into the cache. It returns the lock.
-func Install(c *Client, dir string, update bool) (*Lock, error) {
-	m, err := ReadManifest(dir)
-	if err != nil {
-		return nil, err
-	}
-	l, err := ReadLock(dir)
-	if err != nil {
-		return nil, err
-	}
-	if update || !l.Current(m) {
-		l, err = Resolve(c, m.Dependencies, dir)
-		if err != nil {
-			return nil, err
-		}
-	}
-	for i := range l.Packages {
-		// A GitHub package's hash is learned on its first fetch.
-		if _, err := Fetch(c, &l.Packages[i]); err != nil {
-			return nil, err
-		}
-	}
-	if len(m.Dependencies) > 0 || l.Packages != nil {
-		if err := WriteLock(dir, l); err != nil {
-			return nil, err
-		}
-	}
-	return l, nil
-}
-
-// Dirs maps every package of the lock to its directory, fetching what
-// isn't in the cache; a file: package's is resolved from the project's
-// directory.
-func Dirs(c *Client, l *Lock, projectDir string) (map[string]string, error) {
-	out := map[string]string{}
-	for i := range l.Packages {
-		d, err := Fetch(c, &l.Packages[i])
-		if err != nil {
-			return nil, err
-		}
-		if !filepath.IsAbs(d) {
-			d = filepath.Join(projectDir, d)
-		}
-		out[l.Packages[i].ID] = d
-	}
-	return out, nil
 }

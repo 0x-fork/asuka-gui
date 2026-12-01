@@ -1,6 +1,6 @@
 // Media: images, gestures, animation and a native view, one screen each.
 //
-//   asuka dev --platform ios examples/media
+//   asuka dev --target ios examples/media
 
 import ./segmented
 

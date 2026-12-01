@@ -38,8 +38,9 @@ import std/nope
 	_ = res2
 }
 
-// A project's imports: the standard library's packages (std/), and a
-// dependency asuka.toml names, resolved and locked on the first build.
+// A project's imports: the standard library's and the platform SDK's
+// packages, and a dependency asuka.toml names (here a directory beside
+// it), by its name.
 func TestProjectImports(t *testing.T) {
 	root := t.TempDir()
 	write := func(p, s string) {
@@ -51,11 +52,11 @@ func TestProjectImports(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("charts/asuka.toml", "name = \"@acme/line-charts\"\nversion = \"1.0.0\"\n")
+	write("charts/asuka.toml", "name = \"charts\"\nversion = \"1.0.0\"\n")
 	write("charts/charts.asuka", "pub fn twice(n: int) -> int = n * 2\n")
-	write("app/asuka.toml", "name = \"app\"\n\n[dependencies]\n\"@acme/line-charts\" = \"file:../charts\"\n")
-	write("app/app.asuka", `import std/store
-import @acme/line-charts as charts
+	write("app/asuka.toml", "name = \"app\"\n\n[dependencies]\ncharts = \"../charts\"\n")
+	write("app/app.asuka", `import platform/store
+import charts
 
 test "imports" {
   print(store.read("units", "metric"))
@@ -69,19 +70,14 @@ test "imports" {
 	if err := res.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if lock, err := os.ReadFile(filepath.Join(root, "app", "asuka.lock")); err != nil {
-		t.Errorf("no asuka.lock: %v", err)
-	} else if !strings.Contains(string(lock), `"file:../charts"`) {
-		t.Errorf("asuka.lock should record the package from the project:\n%s", lock)
-	}
 	out, err := runBoth(t, res.Module)
 	// No platform here: the store keeps nothing, and reads the default.
 	if want := "metric\n42\nok imports"; strings.TrimSpace(out) != want || err != nil {
 		t.Fatalf("got (%v):\n%s\nwant:\n%s", err, out, want)
 	}
 
-	res = Files(map[string][]byte{"a.asuka": []byte("import @acme/charts\n")}, nil)
-	if got := res.Err(); got == nil || !strings.Contains(got.Error(), "can't import @acme/charts: a dependency needs a project") {
+	res = Files(map[string][]byte{"a.asuka": []byte("import charts\n")}, nil)
+	if got := res.Err(); got == nil || !strings.Contains(got.Error(), "can't import charts: a dependency needs a project") {
 		t.Errorf("a dependency outside a project: %v", got)
 	}
 }
@@ -91,7 +87,7 @@ test "imports" {
 func TestRetiredPrefix(t *testing.T) {
 	for imp, want := range map[string]string{
 		"asuka/json":     "asuka/json is std/json now",
-		"asuka/http":     "asuka/http is std/http now",
+		"asuka/http":     "asuka/http is platform/http now",
 		"asuka/camera":   "asuka/camera is platform/camera now",
 		"asuka/platform": "asuka/platform is platform/host now",
 		"asuka/nope":     "no package asuka/nope: the asuka/ prefix is retired",
@@ -107,7 +103,7 @@ func TestRetiredPrefix(t *testing.T) {
 	}
 }
 
-// A standard library package's native fn is the runtime's builtin of
+// A standard library package's platform fn is the runtime's builtin of
 // its package and name (here str.len, time.sleep); others can't have one.
 func TestNativeFn(t *testing.T) {
 	res := Files(map[string][]byte{"a.asuka": []byte(`import std/str
@@ -120,8 +116,8 @@ test "native fns" {
   print(f("ab"))
 }
 `)}, &Options{Packages: map[string]map[string][]byte{
-		"std/str":  {"str.asuka": []byte("pub native fn len(s: string) -> int\n")},
-		"std/time": {"time.asuka": []byte("pub native async fn sleep(d: Duration)\n")},
+		"std/str":  {"str.asuka": []byte("pub platform fn len(s: string) -> int\n")},
+		"std/time": {"time.asuka": []byte("pub platform async fn sleep(d: Duration)\n")},
 	}})
 	if err := res.Err(); err != nil {
 		t.Fatal(err)
@@ -131,13 +127,13 @@ test "native fns" {
 		t.Fatalf("got (%v):\n%s\nwant:\n%s", err, out, want)
 	}
 
-	res = Files(map[string][]byte{"a.asuka": []byte("native fn f() -> int\n")}, nil)
-	if got := res.Err(); got == nil || !strings.Contains(got.Error(), "native fn is the standard library's") {
-		t.Errorf("a native fn outside the standard library: %v", got)
+	res = Files(map[string][]byte{"a.asuka": []byte("platform fn f() -> int\n")}, nil)
+	if got := res.Err(); got == nil || !strings.Contains(got.Error(), "platform fn is the standard library's") {
+		t.Errorf("a platform fn outside the standard library: %v", got)
 	}
 }
 
-// A package's native component is one native view of the kind its
+// A package's platform component is one native view of the kind its
 // platforms register ("<class>#<Name>", the class asuka.toml's name):
 // its handlers first, then its props by their exported names (the
 // caller's, else their defaults), its style on the view; its events'
@@ -155,7 +151,7 @@ func TestNativeComponents(t *testing.T) {
 	}
 	write("app/gauge/asuka.toml", "name = \"@acme/gauge\"\nversion = \"1.0.0\"\n")
 	write("app/gauge/gauge.asuka", `/// A gauge, the platform's.
-pub native component Dial(items: [string]) {
+pub platform component Dial(items: [string]) {
   prop value: float = 0.5
   prop label: string = "Level"
   event changed(text: string)
@@ -182,7 +178,7 @@ component Panel {
 
 app { Panel() }
 
-test "a native component" {
+test "a platform component" {
   let app = mount(Panel())
   let first = app.ops()
   expect(first.contains("Create 2 Native") && first.contains("SetProp 2 Type=\"@acme/gauge#Dial\""), first)
@@ -204,7 +200,7 @@ test "a native component" {
 		t.Fatal(err)
 	}
 	out, err := runBoth(t, res.Module)
-	if err != nil || !strings.Contains(out, "ok a native component") {
+	if err != nil || !strings.Contains(out, "ok a platform component") {
 		t.Fatalf("got (%v):\n%s", err, out)
 	}
 }

@@ -40,7 +40,7 @@ func (s *server) semanticTokens(p *SemanticTokensParams) (*SemanticTokens, error
 	var toks []semToken
 	walkPaths(fc.file, func(path []syntax.Node) {
 		if a, ok := path[len(path)-1].(*syntax.AtExpr); ok {
-			// @platform, @debug, @define: constants the compiler gives (a
+			// @target, @debug, @define: constants the compiler gives (a
 			// @define's arguments are tokens of their own).
 			end := fc.offset(a.End)
 			if a.Args != nil {

@@ -1,4 +1,4 @@
-import std/fs
+import platform/fs
 
 test "a file moves into iCloud and out again" {
   let ic = fake()

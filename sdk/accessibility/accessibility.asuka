@@ -14,7 +14,7 @@
 /// on macOS, a UI Automation notification on Windows, GTK's announcement
 /// on Linux (GTK 4.14 and later), a polite aria-live region on the web.
 /// Don't announce what the focused view says already.
-pub native fn announce(text: string)
+pub platform fn announce(text: string)
 
 /// Moves the screen reader's focus to the view (a Ref of it), for when
 /// the screen changed under the user and what matters is somewhere else:
@@ -22,4 +22,4 @@ pub native fn announce(text: string)
 /// title of a panel that slid in. It's sent when the screen next updates,
 /// once the view exists and has its frame; a Ref that holds no view does
 /// nothing.
-pub native fn focus(view: Ref)
+pub platform fn focus(view: Ref)

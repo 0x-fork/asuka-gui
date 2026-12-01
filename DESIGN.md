@@ -41,7 +41,8 @@ large audience before 1.0.
 | Windows and Linux hosts | C, in process (Win32; GTK 4 and libadwaita), the core and the app linked in (platform/windows, platform/linux) | They are hosts behind the ops wire like the others; their cost is the platforms' calls. No Go at run time; no cgo. |
 | Web | The DOM, from a JavaScript host (platform/web), the core as WebAssembly | Batches decoded in place out of the WebAssembly memory; the browser's own elements. |
 | C compiler | The platform's own (Xcode's clang, the NDK's, the system's); Zig's opted into (`ASUKA_CC=zig`) and to cross-compile | What the platforms' SDKs are tested with; Zig for what they can't do. |
-| Packages | The npm registry, with the asuka CLI as the client (`asuka add`, `asuka.lock`) | A registry with scopes, auth and private mirrors for free; one version of each package per app. |
+| Packages | A git repository at a tag, with its files' SHA-256 (`asuka add`), fetched into the build cache by hash; publishing is pushing a tag (`asuka pkg publish`); RFC 0019 | No registry, no ranges, no lock file: what asuka.toml names is what's built, the hashes are the lock, and a moved tag doesn't match. One version of each package per build, the app settling a conflict. |
+| Pure and platform packages | std/ is pure (it computes, defines types, builds UI); what reaches the world is platform/'s; a package is a platform package when it declares platform code or imports one (lang/compile's Classify, said by add, pkg check, doc and hover) | An app knows what each dependency can touch; std's values can be made at build time and its tests need no fakes. Reported, not enforced. |
 | Manifest | `asuka.toml` | Written by people, commented, merged by git. |
 
 Open decisions, with the default until they are settled:
@@ -83,7 +84,7 @@ typedef struct {
 	                float availWidth, float availHeight,
 	                float *outWidth, float *outHeight); // a leaf's size
 	void (*post)(void);                                 // call asuka_run_posted soon (any thread)
-	/* native packages: native_new, native_call, native_start, ... */
+	/* platform packages: native_new, native_call, native_start, ... */
 } asuka_host_callbacks;
 
 void asuka_start(asuka_host_callbacks *callbacks);
@@ -145,6 +146,23 @@ block, and wasm's memory never shrinks, where dlmalloc keeps its
 high-water mark lowest.
 bench/compiled times plain computation against Go, Zig and Bun.
 
+What the checker works out once every body is checked (rfcs/0018):
+what each function writes of the state the UI follows, through what it
+calls, so a binding can't call one that writes; and each function's
+error set (the error types and cases it may throw, from its throws,
+its tried calls and its catches, as a fixpoint over the calls), so a
+catch chain that covers a body's set takes everything and a match of
+a caught error over it needs no `_`; `throws(…)` declares one. A file's
+`let` whose type is data is made at build time: the compiler lowers a
+module of those lets alone, in which every builtin that isn't pure,
+every global they don't own and every instruction that makes state or
+tasks stops the let as a cancellation, runs it on the VM runner
+(`asuka-run -consts`), and puts each value it made back in the program
+as bytes the core reads at init (rt/consts.c), a throw being a compile
+error; what stopped is made as the program starts, as before.
+`asuka test` keeps the tests that passed by a hash of the bytecode they
+reach, and runs only those whose code or inputs changed.
+
 Between lowering and encoding, lang/ir's optimizer rewrites each
 function (lang/LOWERING.md's Optimization: constants folded, copies
 coalesced, comparisons fused into their jumps, an array's struct
@@ -179,38 +197,38 @@ name through a hash. An error an instruction throws (an overflow, an
 index) saves its frame's pc first, so its trace names its line, as the
 C's does.
 
-### Platforms
+### Targets
 
-A compile is for one platform (lang/target: ios, android, macos,
+A compile is for one target (lang/target: ios, android, macos,
 windows, linux, web; compile.Options.Platform, iOS when none is given).
 It decides two things, and nothing else: which of each package's files
-are in it (a file named `*_<platform>.asuka`, or `_desktop`, `_mobile`,
-is only on those platforms), and what `@platform` is, a compile-time
-constant of the prelude's `Platform` that lowering folds (lang/ir's
+are in it (a file named `*_<target>.asuka`, or `_desktop`, `_mobile`,
+is only on those targets), and what `@target` is, a compile-time
+constant of the prelude's `Target` that lowering folds (lang/ir's
 fold.go): an `if`, `match`, `&&`, `||` or view `if` it decides lowers
-only the branch it takes. Types never depend on the platform: a
-platform's APIs are the same Asuka declarations everywhere, so the
-checker checks every branch whatever the platform, and only a
+only the branch it takes. Types never depend on the target: a
+target's APIs are the same Asuka declarations everywhere, so the
+checker checks every branch whatever the target, and only a
 package's file set varies. So compile.DirPlatforms (asuka check) and the
-language server check once when no package has platforms' files (every
-platform's check would be the same), else once for each platform, and
-merge the diagnostics, naming the platforms of one
-not every platform reports. A name declared both in a file every
-platform has and a platform's, or in two files one platform has both
-of, is reported by the loader the same way for every platform's compile
+language server check once when no package has targets' files (every
+target's check would be the same), else once for each target, and
+merge the diagnostics, naming the targets of one
+not every target reports. A name declared both in a file every
+target has and a target's, or in two files one target has both
+of, is reported by the loader the same way for every target's compile
 (at the declaration in the broader file: the suffixes nest), and the
-checker's own report of it is dropped, so a check of all platforms says
+checker's own report of it is dropped, so a check of all targets says
 it once.
 
-Every compile says its platform: a release build its target's; `asuka
-dev` the platform of each player connected (a player's hello names it;
-internal/devserver keeps a module per platform and sends a player its
+Every compile says its target: a release build its target's; `asuka
+dev` the target of each player connected (a player's hello names it;
+internal/devserver keeps a module per target and sends a player its
 own only after its hello, and the dev loop compiles again, on a save,
-for every platform with a player connected); `asuka test` `--platform`'s
+for every target with a player connected); `asuka test` `--target`'s
 (iOS by default, as its fake host); a program this computer's or
 `--target`'s; the web's page the web's. internal/appbuild.Project keeps
-its compiles and what they use (permissions, packages) by platform: a
-platform's files may import what only it needs.
+its compiles and what they use (permissions, packages) by target: a
+target's files may import what only it needs.
 
 ## signal
 
@@ -630,12 +648,13 @@ player hasn't the app's assets: the host loads it, then sends
 `FontLoaded`, and the core measures text again (its measure cache
 cleared).
 
-### Native packages
+### Platform packages
 
-Platform code an app needs that Asuka doesn't wrap lives in **native
-packages** (docs/native.md; `internal/nativegen`, `asuka native`): an
-Asuka package declares a module, a `native interface`, or a view, a
-`native component`. Each platform implements it in its own language, in
+Platform code an app needs that Asuka doesn't wrap lives in **platform
+packages** (docs/native.md; `internal/nativegen`, `asuka platform
+generate`): an
+Asuka package declares a module, a `platform interface`, or a view, a
+`platform component`. Each platform implements it in its own language, in
 a project of that platform's own beside the Asuka:
 
 - `Package.swift` (sources in `swift/`) for iOS and macOS;
@@ -659,9 +678,9 @@ The generator writes the typed glue on every side:
   platform/desktop/src/native.c).
 
 The platform side writes only `makeT` functions. The compiler lowers a
-`native interface`'s construction and methods to `native.new`,
+`platform interface`'s construction and methods to `native.new`,
 `native.call` and `native.start` (lang/LOWERING.md), and a package's
-`native fn`s to builtins the core implements. The types are the
+`platform fn`s to builtins the core implements. The types are the
 scalars, strings, bytes, times and durations, arrays, maps of strings,
 optionals, the package's structs and enums, native interfaces (as
 parameters or results), and functions (notifications, run on the main
@@ -694,7 +713,7 @@ owner going) calls `native_cancel`. Objects are handles; the core
 releases one as its last reference goes, and the platform's last
 reference goes on its main thread.
 
-A `native component` is a `Native` view of the kind its package names
+A `platform component` is a `Native` view of the kind its package names
 (the module's Swift class or Kotlin class or import path, `#`, the
 view), each prop its encoded bytes (the wire's bytes value), each a
 binding like any prop. Each host finds a `#` kind through the module's
@@ -714,16 +733,16 @@ after `Create`, picks the factory, with props of bools, ints, floats,
 strings and bytes, and events back by name. The hosts' own native views
 (`asuka.camera`, `asuka.map`) use it directly.
 
-The CLI generates the app's own native packages' glue before each
+The CLI generates the app's own platform packages' glue before each
 build (others must ship current generated code, which is checked by
 hash). It builds:
 
-- iOS: the host's Swift and each native package's as modules with
+- iOS: the host's Swift and each platform package's as modules with
   library evolution, prebuilt or cached ("The build cache"), merged with
   `clang -r`; a package swiftc can't build alone (SwiftPM dependencies
   of its own, resources, settings) makes it one `xcodebuild` of a root
   package depending on the materialized host package `asuka` (the iOS
-  host and the app's feature defines) and the app's native packages, its
+  host and the app's feature defines) and the app's platform packages, its
   frameworks embedded and its bundles copied;
 - macOS: the same per architecture, into the Swift library, then lipo;
 - Android: the std and sdk packages' AARs, and the app's own modules
@@ -747,7 +766,7 @@ module's `AndroidManifest.xml`.
 ### C from Asuka
 
 `extern fn`, `extern type` and `extern struct` (RFC 0008, docs/c.md)
-call C with no native package: the compiler generates C glue (lang/cffi)
+call C with no platform package: the compiler generates C glue (lang/cffi)
 whose wrappers are builtins, `ffi.<package>.<name>`, which an extern
 fn's body calls with CALLB, so the VM and lang/cgen's C call them alike.
 The CLI compiles the glue with the core (`-DAK_FFI`: ak_vm_builtins_init
@@ -1464,7 +1483,7 @@ Material views again, replaying the props it was sent and keeping the
 user's state (text, selection, checked, value). There's one Activity
 (`singleTask`), and whichever instance comes to the front takes the
 views. Process death loses state, as in any native app; what must outlive
-it is stored (`std/storage`'s `Value<T>(key, default)` over
+it is stored (`platform/storage`'s `Value<T>(key, default)` over
 `UserDefaults` / `SharedPreferences`), not to be confused with keeping
 state across `asuka dev` reloads (below), which needs no code.
 
@@ -1486,7 +1505,7 @@ calls `startUpdates` or `monitor`) makes it as the app launches, and,
 for such a launch, has the host start the core headless, so the app's
 code reads what woke it.
 
-A native package's code runs at launch this way, before the app's own
+A platform package's code runs at launch this way, before the app's own
 (`AsukaLaunching`): its manifest names the class (`ios.launch`, an
 Objective-C name, listed in Info.plist's `AsukaLaunch`, which
 `AppDelegate` runs before launch ends; `android.launch`, which the
@@ -1502,7 +1521,7 @@ the positions while the app runs. The last root's
 ends with it.
 
 Packages that need a framework or library of their own cost only the
-apps that import them: a std native package's code is its own (its
+apps that import them: a std platform package's code is its own (its
 Swift package, its Gradle module with its libraries, its web module),
 and what it needs of the app (permissions, purpose strings,
 entitlements, services) is in its asuka.toml and beside its code, merged
@@ -1524,7 +1543,7 @@ table's to those that refer to the member (platform/location's background
 part, iCloud's store or documents). The host makes their views and hooks by name
 when first used (`AsukaVideo`, `AsukaPlugin`).
 
-In-app purchases (`platform/purchase`) are a std native package: StoreKit 2
+In-app purchases (`platform/purchase`) are a std platform package: StoreKit 2
 in its Swift (iOS and macOS), Play
 Billing in its Gradle module, the Microsoft Store (WinRT's StoreContext) in its desktop C, the
 Digital Goods API in its web module; none on Linux; `purchase.fake()` in
@@ -1604,7 +1623,7 @@ app rewrite each data message, starting the core headless as a
 background task does, ten seconds at most). With either extension on
 iOS, the app's code, the core and the host are one dynamic framework
 (AsukaApp.framework) that the app and the extension link; their files
-(`std/fs`'s `appDir`) and `std/store`'s values are in the App Group
+(`platform/fs`'s `appDir`) and `platform/store`'s values are in the App Group
 they share, moved there from the app's own the first time it runs with
 one, and their keychain group is the app's. On the web the page in
 front rewrites a push before the service worker shows it.
@@ -1616,7 +1635,7 @@ done.
 ### Packages' C and vendors' libraries
 
 Code that isn't Asuka comes in two ways, both compiled with the app: C
-with `extern` (docs/c.md, `asuka.toml`'s `[c]`) and native packages
+with `extern` (docs/c.md, `asuka.toml`'s `[c]`) and platform packages
 (docs/native.md: Swift, Kotlin, JavaScript and C, each platform's own
 project). Nothing is loaded at run time from beside the app: no library
 lookup, no embedding a package's libraries, no rpaths of Asuka's.
@@ -1628,19 +1647,19 @@ platform table's flags (after the configuration's, so `-Os` on the web
 wins), which a release prebuilds for every target with the rest
 (`appbuild.Units`). The compiler records the std and sdk packages a
 program imports that have one (`bytecode.C.Std`, all the way down:
-`std/store` brings `std/sqlite`), and every build of it links their
+`platform/store` brings `platform/sqlite`), and every build of it links their
 libraries through `cbuild.Foreign` (`Libs`): the phones' and the Mac's
 core library (a static library has them merged in, libtool), the
 desktops' executables, a program's, and `asuka test`'s and `asuka run`'s
 runners (compiled there with the runner's compiler, unsanitized). The
 core calls them through `core/link/link.c`, compiled per link with
-`AK_STD_<NAME>` for each one linked (`ak_link_sqlite`), so a link that
+`AK_STD_<NAME>` or `AK_SDK_<NAME>` for each one linked (`ak_link_sqlite`), so a link that
 has none has no reference to them: an app that doesn't import
-std/sqlite carries no SQLite. A player (`asuka dev`) is built with the C
+platform/sqlite carries no SQLite. A player (`asuka dev`) is built with the C
 of the app's last compile and again when it changes, as for externs.
 
-The std packages' C in the core (`core/src/std`: std/fs's, std/toml's
-parser, std/compress's DEFLATE, std/http's server, ...) registers its
+The std packages' C in the core (`core/src/std`: platform/fs's, std/toml's
+parser, std/compress's DEFLATE, platform/http's server, ...) registers its
 builtins as tables (`ak_std_libs`), which `core/link/link.c` lists. A
 build with an app compiled in lists only the tables of the builtins its
 module calls (`bytecode.Module.Builtins`: `fs.join` is `AK_USES_FS`,
@@ -1650,8 +1669,8 @@ program that prints carries no TOML parser, no zip, no HTTP server. A
 player (`asuka dev`, which loads any bytecode) lists every table, and
 so does a build whose module isn't known (`Builtins` nil). Each table's builtins share its
 name's prefix (`TestLinkRegistersEveryTable`). What one package has
-that costs more than the rest is a table of its own, its `native fn`s
-`native(prefix) fn` (lang/LOWERING.md): std/crypto's AES-GCM and
+that costs more than the rest is a table of its own, its `platform fn`s
+`platform(prefix) fn` (lang/LOWERING.md): std/crypto's AES-GCM and
 ChaCha20-Poly1305 (`crypto_aead`), Argon2 and bcrypt
 (`crypto_password`), RSA, ECDSA and keys (`crypto_pk`), private key
 files read, encrypted or OpenSSH's (`crypto_keyfile`, keyfile.c), and
@@ -1668,16 +1687,16 @@ takes (the web's wasm-ld has no dynamic linking), it needs nothing at
 run time (no loader paths, nothing more to embed, sign or give a
 privacy manifest of its own), and the link drops what the app doesn't
 call. A vendor's dynamic library goes where its platform's build
-handles it: a native package's Swift package (a binary target) or Gradle
+handles it: a platform package's Swift package (a binary target) or Gradle
 module (`jniLibs`, an AAR).
 
 ### SQLite
 
-`std/sqlite` is plain std C: SQLite's amalgamation, one pinned release
+`platform/sqlite` is plain std C: SQLite's amalgamation, one pinned release
 (`[c.download.sqlite]`: sqlite.org's archive, its SHA-256 pinned,
 fetched into the build cache by a build that compiles it, never kept in
 the repository or the CLI), and one file of Asuka's
-(`std/sqlite/csrc/asq.c`), its `[c]` built with the same options for
+(`platform/sqlite/csrc/asq.c`), its `[c]` built with the same options for
 every target (multi-thread natively, `SQLITE_OS_OTHER` with one thread
 on the web), and linked into the apps that import it. One entry point:
 `asq_call(op, conn, arg, in, inLen, out, outCap)`, every argument
@@ -1836,7 +1855,7 @@ flush. What makes SwiftUI a target rather than a second reconciler:
   what SwiftUI raises while the core is applying waits for it to return.
 - **The environment** is the watch's: dark, `watch` (a bit of the
   Environment event, as `tv` is), `platform` iOS's, as Apple TV's: a
-  watch app is the iOS app's code (`@platform` `.iOS`), so packages'
+  watch app is the iOS app's code (`@target` `.iOS`), so packages'
   iOS files and branches work, and `environment().watch` tells.
 - **The core is 32-bit clean**: most watches are arm64_32 (aarch64 with
   32-bit pointers), Series 9 and later arm64; a device build is both,
@@ -1854,11 +1873,11 @@ flush. What makes SwiftUI a target rather than a second reconciler:
   available on Apple Watch", which packages take as unsupported.
 
 The CLI builds it as iOS's (cmd/asuka/watchos.go): the host's Swift as
-the module Asuka with the app's native packages that list watchOS (or no
+the module Asuka with the app's platform packages that list watchOS (or no
 platform), the core for watchsimulator or both of a watch's
-architectures. `asuka dev --platform watchos` runs the player on a watch
+architectures. `asuka dev --target watchos` runs the player on a watch
 simulator (a device can't open asuka dev's socket: watchOS allows apps
-only URLSession). `asuka build --platform watchos` is a watch-only app
+only URLSession). `asuka build --target watchos` is a watch-only app
 (`WKApplication`, `WKWatchOnly`, ID `<id>.watchkitapp`) inside Xcode's
 watch-only stub (an iPhone app that never launches,
 `ITSWatchOnlyContainer`, the iPhone platform's stub executable), the
@@ -1869,7 +1888,7 @@ profile.
 
 Wear OS keeps Android's Views, so a watch is the Android host, not a
 host of its own: the same Kotlin, the same decoder and contract, the
-app's Android code (`@platform` `.android`; `environment().watch` is a
+app's Android code (`@target` `.android`; `environment().watch` is a
 bit of the Environment event, as on Apple Watch). What a watch has of
 its own the host does when `FEATURE_WATCH` says it runs on one
 (platform/android/asuka: Wear.kt, WearNavigation.kt), and what needs
@@ -1927,7 +1946,7 @@ The CLI (cmd/asuka/wearos.go) builds it as Android's, with
 `forWear`: the `wear` module, minSdk 30 (Wear OS 3), the manifest's
 `android.hardware.type.watch` and `com.google.android.wearable.standalone`,
 what a watch lacks dropped (a share target, shortcuts, home screen
-widgets, a TV's launcher). `asuka dev --platform wearos` picks a watch
+widgets, a TV's launcher). `asuka dev --target wearos` picks a watch
 (`ro.build.characteristics`) or a Wear OS AVD (its system image's tag);
 its builds and updates are in `dist/wearos`, its update feed
 `update-wearos-*`, its Play releases on the `wear:` form factor tracks.
@@ -1936,28 +1955,30 @@ its builds and updates are in `dist/wearos`, its update feed
 
 ```
 asuka new [--bin | --lib [--native]] <dir>  an app, a program (fn main), or a library (with a native module)
-asuka dev --platform ios|android <dir>       build, run, rebuild and restart on save
-asuka build --platform ios|android <dir>     a release build for the stores
-asuka publish --platform ios|android <dir>   the release build, uploaded: TestFlight, App Review; a Play track
-asuka dev --platform watchos <dir>           an Apple Watch simulator: the watch's player (SwiftUI's host), reloaded on save
-asuka build --platform watchos <dir>         a watch-only app's .ipa (arm64_32 and arm64), signed with a watchOS and an iOS profile; --simulator: an .app
-asuka dev --platform mac <dir>               build and run on this Mac, rerun on save
-asuka build --platform mac <dir>             an .app for Apple silicon (--arch amd64: Intel), signed (--sign; default ad hoc), its profile embedded (--profile); --appstore: a .pkg
-asuka dev --platform windows <dir>           build and run on this PC, rerun on save
-asuka build --platform windows <dir>         a folder: the .exe (icon, manifest, version; signed with ASUKA_WINDOWS_CERT) and its assets (--arch arm64)
-asuka dev --platform web <dir>               serve it to the browser, rebuild and reload on save
-asuka build --platform web <dir>             a static site: WebAssembly, the web host, a manifest
-asuka dev|build <dir>                       no --platform: this computer's, on macOS (mac) and Windows (windows)
+asuka dev --target ios|android <dir>       build, run, rebuild and restart on save
+asuka build --target ios|android <dir>     a release build for the stores
+asuka publish --target ios|android <dir>   the release build, uploaded: TestFlight, App Review; a Play track
+asuka dev --target watchos <dir>           an Apple Watch simulator: the watch's player (SwiftUI's host), reloaded on save
+asuka build --target watchos <dir>         a watch-only app's .ipa (arm64_32 and arm64), signed with a watchOS and an iOS profile; --simulator: an .app
+asuka dev --target mac <dir>               build and run on this Mac, rerun on save
+asuka build --target mac <dir>             an .app for Apple silicon (--arch amd64: Intel), signed (--sign; default ad hoc), its profile embedded (--profile); --appstore: a .pkg
+asuka dev --target windows <dir>           build and run on this PC, rerun on save
+asuka build --target windows <dir>         a folder: the .exe (icon, manifest, version; signed with ASUKA_WINDOWS_CERT) and its assets (--arch arm64)
+asuka dev --target web <dir>               serve it to the browser, rebuild and reload on save
+asuka build --target web <dir>             a static site: WebAssembly, the web host, a manifest
+asuka dev|build <dir>                       no --target: this computer's, on macOS (mac) and Windows (windows)
 asuka generate <dir>                        the typed functions of the app's catalogs
 asuka i18n init|add|check                   start, add languages to, and check the catalogs
 asuka check|fmt|test|run [paths]            the compiler's errors; formatting; test blocks on the fake host (every [bin]'s too); one file
 asuka run [--bin name] [dir] [-- args]      a program's main on the VM, its arguments after --, its exit code the CLI's
 asuka dev [--bin name] [dir] [-- args]      a program: run, and again with each change saved
 asuka build [--bin name] [--target os-arch] a program's executable: dist/<name> (Linux: static, musl), another desktop's with Zig
-asuka add|remove|install                     packages from the npm registry (asuka.lock)
-asuka native add|generate|check              native packages' projects and their glue
+asuka add|remove|update|fetch                dependencies: repositories at tags, with their files' hashes
+asuka pkg new|check|publish                  a package: made, checked (pure or a platform package, and why), tagged and pushed
+asuka platform generate [--check]            a platform package's glue, and its targets' projects the first time
+asuka platform add <target>                  a target's project for a platform package that has others
 asuka lsp                                    the language server, on stdio
-asuka publish --platform mac|windows|linux   the desktop build, its signed update (dist/updates), uploaded: a GitHub release, S3
+asuka publish --target mac|windows|linux   the desktop build, its signed update (dist/updates), uploaded: a GitHub release, S3
 asuka update keygen                         the Ed25519 key pair that signs desktop updates
 asuka cache stats|clean                     the build cache's size, cap and hits; empty it
 ```
@@ -1973,8 +1994,8 @@ variable) or a host's (`asuka_program_start`: macOS's dispatch queue);
 as main ends, what's left is cancelled and the process exits 0, 1 with
 `error: <message>` and the trace (the VM's frames, and compiled
 functions' noted on the error's path only: `ak_frame_hook`), or what
-`os.exit` said. std/os, std/command (fork and exec; CreateProcess),
-std/term (termios and TIOCGWINSZ; the console's modes on Windows) and
+`os.exit` said. platform/os, platform/command (fork and exec; CreateProcess),
+platform/term (termios and TIOCGWINSZ; the console's modes on Windows) and
 std/flag (lang/ir/flag.go writes `flag.spec<T>()`'s description
 of T) are the core's C and Asuka. A program whose packages have
 platform code runs on a headless host: platform/desktop/program on
@@ -1984,7 +2005,7 @@ packages' Swift is what URLSession is reached through). asuka.toml's
 `[bin.<name>] path = "dir"` names a project's programs; a desktop build
 puts them in the app (Contents/Helpers, bin/, beside the .exe), built
 with the app's data folder (`Module.Data`) so they share its data.
-print and std/os's writes go to the stream at once, a system call
+print and platform/os's writes go to the stream at once, a system call
 each; `os.writer` (a Writer: many writes, a block at a time) appends to
 the stream's one buffer (rt.h's ak_stdio_put, the main thread's, which
 compiled code inlines: a line made for it is a stack string copied
@@ -1994,25 +2015,25 @@ starts, when the main thread's loop goes idle, and at the program's end
 (main's, os.exit, FakeOS.run's); on another thread a write goes
 through at once.
 
-**std/log** is the core's C too (core/src/std/log.c): a level that's
+**platform/log** is the core's C too (core/src/std/log.c): a level that's
 off costs an atomic load (the program's `setLevel`, else `ASUKA_LOG`'s,
 read once); a line on is formatted there, as aligned text (colored as
-std/term decides for stderr) or JSON lines, and written where the
+platform/term decides for stderr) or JSON lines, and written where the
 platform's developers look: stderr for a program and a test (through
-std/os's writes, so `FakeOS.run` keeps it), os_log on iOS and macOS,
+platform/os's writes, so `FakeOS.run` keeps it), os_log on iOS and macOS,
 `__android_log_write` on Android, the page's console through the web
 core's `log_write` import, `OutputDebugString` on Windows. A desktop
 process whose stderr goes somewhere (a terminal, a pipe: asuka dev's
 player) writes there instead, Linux's always; a phone's dev player
 writes to stderr too, which it sends to the CLI.
 
-**std/http's server** (`http.serve`) is the core's C, the same on every
+**platform/http's server** (`http.serve`) is the core's C, the same on every
 system that can listen (core/src/std/httpserver.c; the web's core says
 it can't): a thread per server runs one poll() loop (WSAPoll on
 Windows) over its listener and its non-blocking connections, reads and
 parses HTTP/1.1 (its own strict parser: framing a proxy could read
 otherwise is refused), and posts each request, read whole within the
-limits, to the main thread. There std/http's dispatch closure runs the
+limits, to the main thread. There platform/http's dispatch closure runs the
 handler as a task under the server's owner (a child of the task that
 called serve), and the reply goes back as bytes on a queue the thread
 is woken for (a pipe; a loopback UDP socket on Windows). One request at
@@ -2021,11 +2042,11 @@ reply's next piece is asked for once what's queued drops below 64 KiB;
 a client gone while its reply streams cancels the task. Closing stops
 accepting, lets requests in flight answer, then disposes the owner. An
 open connection holds the scheduler, so a test's loop waits for what
-it posts. With TLS (HTTPS), each connection has a session of std/net's
+it posts. With TLS (HTTPS), each connection has a session of platform/net's
 TLS between its socket and its buffers, on the server's thread, its
 handshake within the header timeout.
 
-**std/net** (TCP, UDP, DNS) is the core's C too (core/src/std/net.c,
+**platform/net** (TCP, UDP, DNS) is the core's C too (core/src/std/net.c,
 dns.c; the socket shims it shares with the HTTP server in sock.c): one
 thread for every socket of the process runs a poll() loop (WSAPoll),
 the main thread's operations (a connect, a read of some bytes, of n, up
@@ -2046,7 +2067,7 @@ of its own (a command, a connect, a write, a deadline), and a moment
 after for what loopback is still delivering: a test's clock moves on
 while a read waits for a peer that's idle.
 
-**TLS** (std/net's, and HTTPS's) is Mbed TLS 4.1 (TLS 1.2 and 1.3,
+**TLS** (platform/net's, and HTTPS's) is Mbed TLS 4.1 (TLS 1.2 and 1.3,
 vendored in core/third_party/mbedtls, its exported names renamed to the core's) on
 every system, one implementation, as Go's and rustls are: Apple's
 Network.framework owns its socket, SChannel and OpenSSL differ in what
@@ -2072,10 +2093,10 @@ and checked again for the name and the dates when resumed; a server
 configuration issues tickets (Mbed TLS's ticket module, its keys in
 memory, made new daily). No early data. net.c and httpserver.c reach
 TLS through a pointer tls.c sets as a configuration is made, so an app
-that never calls std/net's TLS builtins (their own table, `tls`) links
+that never calls platform/net's TLS builtins (their own table, `tls`) links
 none of it.
 
-**std/http's and std/websocket's clients' TLS settings** (`http.TLS`, a
+**platform/http's and platform/websocket's clients' TLS settings** (`http.TLS`, a
 request's `tls:`) are the platforms' own clients', not Mbed TLS's: each
 transport's `secured(tls)` gives the client of those settings, made once
 per settings, its connections and TLS sessions apart from the others'.
@@ -2118,7 +2139,7 @@ instead, where the system has them. The theme context is made again
 and the views that resolved theme colors are rebuilt, as on a dark mode
 change.
 
-**`asuka build --platform ios`** makes an `.ipa`, still without an Xcode project:
+**`asuka build --target ios`** makes an `.ipa`, still without an Xcode project:
 the host compiled optimized (no debug automation), the core with the
 app compiled to C (lang/cgen) for `arm64` devices, linked with dead
 stripping; an Info.plist with the
@@ -2132,7 +2153,7 @@ entitlements, with a wildcard app ID made the app's; `codesign` with
 the identity's SHA-1, verified. `--simulator` makes the same release build
 for the simulator.
 
-**`asuka build --platform android`** makes an `.aab` for Google Play (no
+**`asuka build --target android`** makes an `.aab` for Google Play (no
 `.apk`: Play makes each device's from it, with only that device's ABI):
 the core with the app compiled to C as a stripped `libasuka.so` for
 arm64-v8a, armeabi-v7a and x86_64,
@@ -2145,7 +2166,7 @@ release build never loads a library from the app's files, as debug
 builds do in development; cleartext HTTP (the player's assets) is
 debug-only, as is iOS's local networking exception.
 
-**`asuka publish --platform ios`** and **`--platform android`** make the release build and
+**`asuka publish --target ios`** and **`--target android`** make the release build and
 upload it, through the stores' APIs from the CLI (no altool, no Gradle
 plugin), so a release is one command, in CI too. Everything the store
 can refuse is asked first, before the build: the app (App Store Connect
@@ -2174,7 +2195,7 @@ network fails.
 **`asuka dev` runs the app in a player**: the platform's host with the
 core and no app in it (the simulator's, an emulator's or a phone's
 shell app, a desktop host, a page), built with the app's ID, name, icon
-and native packages, and built and installed again only when those
+and platform packages, and built and installed again only when those
 change. The CLI compiles the app to bytecode and sends it to the
 players that connect (internal/devserver, core/src/abi/dev.h: framed
 modules one way; hello, logs, how each reload went and errors the
@@ -2231,7 +2252,7 @@ new module, which each player loads in place:
   -allowProvisioningDeviceRegistration` make the profiles (the Xcode
   account's, or the App Store Connect key's), once a session. The
   player goes without the capabilities its team can't have.
-- **Native code**: the app's native packages' Swift, Kotlin, JavaScript
+- **Native code**: the app's platform packages' Swift, Kotlin, JavaScript
   or Go is built into its player, so a change to it rebuilds and
   relaunches the player (generating the glue first); a change to Asuka
   code reloads. `--once` builds and launches once, without watching.
@@ -2285,7 +2306,7 @@ glue, the std packages' C it imports) is `core/link/link.c`'s, compiled
 per link (`ak_link_app`, `ak_link_ffi`, `ak_link_sqlite`, which name the
 app's, the glue's and SQLite's objects so a static library's link keeps
 them). The core, the desktop hosts' C, the native registry, each std and
-sdk package's desktop C and each one's own C (its `[c]`: std/sqlite's
+sdk package's desktop C and each one's own C (its `[c]`: platform/sqlite's
 SQLite, every target's) are **units** (`cbuild.Unit`, `appbuild.Units`):
 one static library per target and configuration (dev: `-g -O1
 -DAK_DEBUG=1`; release: `-O2 -DNDEBUG`; then the unit's own flags), its
@@ -2329,7 +2350,7 @@ installers and `asuka upgrade` take, never lacks an asset, and a run
 again after a failed upload finishes it.
 
 **Swift: modules with library evolution.** The host's Swift (the module
-`Asuka`, with its compilation conditions) and each native package's
+`Asuka`, with its compilation conditions) and each platform package's
 (its one target, against the host's module) are compiled by swiftc as
 modules with `-enable-library-evolution`, each a static library and a
 module interface (`<Name>.swiftmodule/<triple>.swiftinterface`): the
@@ -2349,7 +2370,7 @@ configuration and the sources. An app with no Swift of its own then
 links only; its own packages compile against the modules' interfaces
 (swiftc's module cache is in the store). A package swiftc can't build
 alone (SwiftPM dependencies of its own, resources, settings:
-std/lottie) is built with the rest by xcodebuild, as Xcode would.
+platform/lottie) is built with the rest by xcodebuild, as Xcode would.
 Library evolution costs little on the native call path: the generated
 glue's reader and writer calls across the module boundary measured 85-90
 ns against 84-86 ns without it (in a 2M-call loop of the glue's shape).
@@ -2361,7 +2382,7 @@ modules (`dev.asuka:asuka`, `asuka-video`, `asuka-push`,
 modules: the release's (the android-aar package's `maven/`, versioned
 as the CLI), else published once by the CLI into the cache's `maven/`,
 each versioned by a hash of its sources (a package's POM depending on
-the host's version). The app's own native packages' modules compile
+the host's version). The app's own platform packages' modules compile
 with it as before; Gradle's build cache is on for what remains.
 
 ## Repository layout
@@ -2381,7 +2402,7 @@ asuka/
                      Kotlin and JavaScript codecs
   i18n/              languages, catalogs, ICU messages, CLDR's formats
                      (compiled into what the core says)
-  internal/nativegen/ asuka native's generator (Swift, Kotlin,
+  internal/nativegen/ asuka platform generate's generator (Swift, Kotlin,
                      JavaScript, C)
   platform/ios/      the Swift host and decoder
   platform/macos/    the Mac's Swift host (AppKit; the decoder iOS's),
@@ -2405,7 +2426,7 @@ asuka/
   internal/          the CLI's parts: cbuild (building the core, the
                      object cache), ccache (the build cache), prebuilt
                      (what a release carries, from npm), appbuild,
-                     devserver, pkgs (packages), boot, ...
+                     devserver, pkgs (dependencies: repositories at tags, their files' hashes, the build's graph), boot, ...
   template/          what `asuka new` copies
   examples/          apps in Asuka
   conformance/       what every host draws for the style props, measured
@@ -2511,11 +2532,12 @@ green:
   to the golden files, the UI runtime, tasks and streams); iOS, Android
   and the web on it, with `asuka dev`'s bytecode reloads keeping state;
   the desktop hosts on it (the Mac in Swift, Windows and Linux in C);
-  packages from the npm
-  registry; the standard library (`std/`).
+  packages from repositories at tags, with their files' hashes (RFC
+  0019); the standard library (`std/`, pure) and the platform SDK
+  (`platform/`).
 - **In progress** (RFC 0007's N1): what the examples still ask of the
   platforms (examples/STDLIB.md) as standard library packages (native
-  packages and `native fn`s). The Go app runtime is gone (RFC 0007's
+  packages and `platform fn`s). The Go app runtime is gone (RFC 0007's
   X): Go is the CLI's, the compiler's, the generators' and the tests'.
 
 Later, past the rewrite: what each platform still lacks is listed in
@@ -2644,7 +2666,7 @@ behavior.
   `graphemes()` (UAX #29's extended clusters, checked against every case
   of Unicode's GraphemeBreakTest), `upper()`, `lower()` and `foldCase()`
   (the full mappings in no language's way, Final_Sigma; no Turkish
-  rules), `ignoreCase:`'s comparisons over the folding, and `std/term`'s
+  rules), `ignoreCase:`'s comparisons over the folding, and `platform/term`'s
   terminal widths (wcwidth's and unicode-width's rules over East Asian
   Width, by grapheme cluster, escape codes skipped). Each code point's
   properties are a uint16 in ranges (4,187 of them, binary searched,
@@ -2780,7 +2802,7 @@ Desktop hosts run in the app's process, with no Go at run time (RFC
 0008). The Mac's executable is the Swift host linked with the core (the
 app compiled in to C for a release; under `asuka dev` the player, the
 core without an app, which connects with `asuka_dev_connect`) and the
-app's native packages' Swift: one architecture's binary (arm64, or
+app's platform packages' Swift: one architecture's binary (arm64, or
 x86_64 with --arch amd64: not universal, which is twice the size) in
 the .app, which `asuka build` signs. The host calls `asuka.h`
 directly: its callbacks are Swift functions, a batch is decoded in place
@@ -2844,7 +2866,7 @@ a file of their own, `Sources/AsukaHost`):
   go of beyond 60 points; a spinner above the content (the scroll view's
   top content inset) while it refreshes. Matched views move the old view
   into its window's content view and the frames carry the motion.
-- Native packages: their Swift is built with the host's (the module
+- Platform packages: their Swift is built with the host's (the module
   Asuka they import: NativeModules.swift, the iOS host's) into the app's
   executable, as on iOS; a package's view is an `AsukaNativeView` holding
   an `NSView`, put in the node's view and filling it. On Windows a
@@ -3521,7 +3543,7 @@ How the Linux host maps Asuka (`platform/linux`, C17):
   shows (hidden, or its GdkToplevel minimized or suspended), and as it
   quits (its last window closing, GtkApplication's `query-end` as the
   session ends, `shutdown`, or SIGTERM, SIGINT and SIGHUP, which quit it
-  as closing it does), so `std/store` writes what's pending; GLib's
+  as closing it does), so `platform/store` writes what's pending; GLib's
   memory monitor's warnings are MemoryWarning. Crash reports: the core's
   record (`asuka_crash_start`), and a fatal signal in native code caught
   on an alternate stack (crash.c), its frames written to the record's
@@ -3659,7 +3681,7 @@ menubar.c, keys.c; the Asuka API in docs/navigation.md):
 - An app may have no main window: without an app block `Window`, the
   lowering looks at what the block can show (lang/ir/mainwindow.go):
   its items, the components they call and what their slots are given,
-  an `if @platform` folded to the platform's branch; a `Window`, a
+  an `if @target` folded to the platform's branch; a `Window`, a
   `MenuBar`, an `Alert`, a registration or a component that shows
   nothing more (a tray icon's, a hotkey's) isn't a view of the main
   window's. With none, it calls `ui.main_kind` none as the app's
@@ -4065,9 +4087,9 @@ core/src/ui/lifecycle.c):
 `power`, `dock`, `appearance`):
 
 - Packages, not ops: what the system says about the computer isn't a
-  view's. `screen`, `power` and `appearance` are native packages (Swift
+  view's. `screen`, `power` and `appearance` are platform packages (Swift
   on iOS and the Mac, Kotlin, JavaScript, C on Windows and Linux in
-  their desktop/), each a `native interface` with the state now
+  their desktop/), each a `platform interface` with the state now
   (`displays()`, `current()`) and an async `watch(changed:)` that calls
   back with the state, then each change, until its task is cancelled.
   The Asuka over it is the same for all three: `now()`, `changes()` (a
@@ -4379,7 +4401,7 @@ app is in front (a launcher's panel, start and stop a recording).
 - Phones: iOS and Android have no such dialogs (no `Chooser` there).
   `open` is the document picker, through `device.pickFiles`, and gives
   its copies; `save` and `chooseFolder` throw an unsupported error.
-- `platform/shell`, a native package: `shell.reveal` shows a file
+- `platform/shell`, a platform package: `shell.reveal` shows a file
   selected in its folder: Finder
   (`activateFileViewerSelectingURLs:`), Explorer
   (`SHOpenFolderAndSelectItems`, on a thread of its own: a window already
@@ -4402,11 +4424,11 @@ app is in front (a launcher's panel, start and stop a recording).
   an unsupported error there (`open` too on phones: `preview.show`
   shows a file), `beep` does nothing.
 
-**Watching files** (`std/watch`): changes to a file or a directory,
+**Watching files** (`platform/watch`): changes to a file or a directory,
 and with `recursive` the directories in it, on the desktops. MyGo's
 `WatchFiles`, ported to Swift and C.
 
-- A native package with no host module: `watch.path(dir, ignore:,
+- A platform package with no host module: `watch.path(dir, ignore:,
   recursive:, attributes:)` opens a `Watcher` (macOS's Swift, Windows'
   and Linux's C) and returns a `Watch`: its `root` (the path resolved:
   macOS's /tmp is /private/tmp) and `events`, a `Stream<[Event]>` of
@@ -4433,7 +4455,7 @@ and with `recursive` the directories in it, on the desktops. MyGo's
   not an error; `ignore` (gitignore-style lines, `path.Match`'s
   patterns) leaves out entries, and a directory it ignores is never
   opened.
-- macOS: FSEvents (std/watch's Swift), a stream for the directory (a
+- macOS: FSEvents (platform/watch's Swift), a stream for the directory (a
   file's: its folder's) with file events and its root watched; a stream
   covers its tree, so directories below need none. Its callbacks and
   the looking again run on the watch's serial queue; dropped events
@@ -4474,7 +4496,7 @@ their commands back.
   and duration; play, pause, stop, seek and, with a `skipInterval`, the
   skips run on it unless their handlers are set, and show at once (the
   status assumed until the next read).
-- A native package: its `Center` (`set` the info, with the enabled
+- A platform package: its `Center` (`set` the info, with the enabled
   commands as bits; `clear`; `watch(command:)`, called back with each
   command and its value until its task is cancelled) is each
   platform's own code, on the main thread. A platform without it shows
@@ -4528,7 +4550,7 @@ subscriptions) and as a peripheral (advertising, a GATT server).
   `services()`, `characteristic(…)`, `read()`, `write(value)`, `mtu()`,
   `rssi()`) is `async` and throws a `BluetoothError`. `bluetooth.fake()`
   drives it in tests.
-- A native package: one `Adapter` (`native interface`) per platform,
+- A platform package: one `Adapter` (`platform interface`) per platform,
   its long-running calls async with a callback (`scan(found:)`,
   `connect(changed:)`, `subscribe(value:)`, `serve(request:)`,
   `watchRestored`) that ends with its task. The package numbers
@@ -4554,7 +4576,7 @@ inflate.c, ed25519.c; the hosts' `update` module; `internal/update` and
 `cmd/asuka/updates.go` for the CLI): a desktop app updates itself as
 Sparkle's do, from releases `asuka build` signs; MyGo's updater, ported.
 The package is Asuka, written once; the core does what Asuka shouldn't
-over files, as its `native fn`s; the host does what only it can.
+over files, as its `platform fn`s; the host does what only it can.
 
 - The format (`internal/update`, the CLI's): a manifest per target
   (`darwin-arm64`, `windows-amd64`, `linux-arm64`...),
@@ -4597,7 +4619,7 @@ over files, as its `native fn`s; the host does what only it can.
   `compareVersions`; the updater's state, the store `update.updater`
   (phase, release, downloaded, total, error, user, installing);
   `checkForUpdates()`; automatic checks and downloads, the skipped
-  version and the last check as preferences (std/storage's
+  version and the last check as preferences (platform/storage's
   `asuka.update`); `onInstalled`; `UpdateWindow` (its tasks run what's
   asked and the next background check: soon after launch, then an
   interval after the last that succeeded, waking at least hourly to
@@ -4710,7 +4732,7 @@ over files, as its `native fn`s; the host does what only it can.
   `fingerprint` and `update` (a number that grows: when it was made). The
   package's ota.asuka checks that manifest for the build's fingerprint,
   takes an update newer than both the build and what runs and not set
-  aside, downloads it with std/http into `Updates/` in the app's
+  aside, downloads it with platform/http into `Updates/` in the app's
   directory, verifies it (`verifyFile`) and writes `Updates/current`
   (version, fingerprint, file). At launch `asuka_run` (abi/ota.c) runs
   that module instead of the build's code when its fingerprint is the
@@ -4729,7 +4751,7 @@ over files, as its `native fn`s; the host does what only it can.
   (the Linux tarball is the archive; a Windows folder and a Linux prefix
   get `.asuka-files`) and the feed, key and target into asuka-app.json;
   deltas from the published manifest's versions (downloaded and
-  verified); `asuka publish --platform mac|windows|linux` uploads to the
+  verified); `asuka publish --target mac|windows|linux` uploads to the
   tag's GitHub release (`gh`) or S3 (SigV4 in Go), the manifests last.
   cmd/asuka's TestUpdatesVerifiedByCore checks that what it signs, the
   core verifies, unpacks and applies.
@@ -4738,7 +4760,7 @@ over files, as its `native fn`s; the host does what only it can.
 NSDocument and NSDocumentController, SwiftUI's DocumentGroup and MyGo's
 documents make them, built in Asuka on the pieces any app has
 (`Window`, `MenuBar`, `onOpenFiles`, `onQuit`, platform/recent,
-platform/dialog, std/fs) rather than ops of their own.
+platform/dialog, platform/fs) rather than ops of their own.
 
 - `document.open(path, read:, write:)` is a `Document<T>`, a store:
   its `content` (`T?`, none until read), `state` (`.loading`, `.saved`,
@@ -4748,12 +4770,12 @@ platform/dialog, std/fs) rather than ops of their own.
   `rename(name)`, `moveTo(dir)`, `revert()`, `discard()` and
   `settle()` are its actions. Reading the file (open, revert) sets the
   content without editing it.
-- Everything is on the main thread but the files: a `native interface
+- Everything is on the main thread but the files: a `platform interface
   Files` (`read`, `write`, `modified`) reads and writes off it, through
   NSFileCoordinator on iOS and macOS (iCloud's and other apps' writes
   coordinated), on Android's IO dispatcher (a path or a `content://`
   URI), on a thread of the call's on Windows and Linux (desktop/
-  document.c); where there's none (the web, a test), std/fs. A write is
+  document.c); where there's none (the web, a test), platform/fs. A write is
   a temporary file renamed over the file, its permissions kept. Before
   writing, the file's stamp (its modification time) is compared with
   what the document read: a changed file puts it in `.conflict`
@@ -4765,7 +4787,7 @@ platform/dialog, std/fs) rather than ops of their own.
   (`Recovery` in `fs.appDir()`); a save drops the copy.
 - `document.Documents(types) { editor: doc => … }` is a text editor's
   documents (UTF-8 `Document<string>`s) the platform's way. On a desktop
-  (`environment().platform`) it hides the main window and shows one
+  (`environment().target`) it hides the main window and shows one
   `Window` per document (`DocumentWindow`: its `title` the name, `file`
   and `edited` its props, so a Mac's `setRepresentedURL:` and
   `setDocumentEdited:`, a `*` before the title on Windows, Linux and the
@@ -4867,7 +4889,7 @@ core/src/abi/web.c is the core's side:
   last in the shader's code, since no compiler runs in the page; the
   host compiles it with WebGL 2 and sets the uniforms' lanes by their
   GLSL types.
-- Files: the core's file calls (std/fs, the crash record, what the C
+- Files: the core's file calls (platform/fs, the crash record, what the C
   library opens) are WASI's, which `wasi.js` answers from a file system
   in memory (`fs.js`, `/` preopened), at once: the app's directory
   (`/data/<name>`, the core's `appDir`) loaded from IndexedDB before the
@@ -4881,8 +4903,8 @@ core/src/abi/web.c is the core's side:
   a job carries what changed since the worker's last (but its own
   changes), and its answer what the job changed, which the page takes as
   another writer's.
-- SQLite: std/sqlite's C (SQLite and `std/sqlite/csrc/asq.c`, its
-  `[c.web]` adding `std/sqlite/csrc/asq_wasm.c` as its system:
+- SQLite: platform/sqlite's C (SQLite and `platform/sqlite/csrc/asq.c`, its
+  `[c.web]` adding `platform/sqlite/csrc/asq_wasm.c` as its system:
   `SQLITE_OS_OTHER`, one thread, a VFS, the time zone and randomness
   imported from JavaScript, no WASI imports, `-Os`), its wasm32 unit
   linked into a module of its own (`appbuild.SQLiteWasm`, a reactor
@@ -4890,11 +4912,11 @@ core/src/abi/web.c is the core's side:
   into the build cache) rather than into the app's: the page never calls
   SQLite, its worker does, and the worker needs none of the app.
   `asuka dev` and `asuka build` carry it for the apps that import
-  std/sqlite, in `lib/asqlite.wasm` of the host's files, named in the
+  platform/sqlite, in `lib/asqlite.wasm` of the host's files, named in the
   page's `sqlite` option; the page starts the worker when it has one. It runs in a worker of the
   page's (`platform/web/src/sqlite-worker.js`; `sqlite-engine.js` the
   module, `sqlite-vfs.js` its files, `sqlite-store.js` where they're
-  kept). std/sqlite's builtins (`core/src/sqlite/sqlite.c`) send each
+  kept). platform/sqlite's builtins (`core/src/sqlite/sqlite.c`) send each
   call through `sqlite.js` (`js_sqlite_send`); the worker runs it whole,
   a query's chunks gathered into one rows answer with the tables it read
   and wrote, and the answer comes back to the core (`asuka_sqlite_done`),
@@ -4923,7 +4945,7 @@ core/src/abi/web.c is the core's side:
   `crash_alive`; spawn's workers, which read the reports, are told the
   marks and where the page's record is), writes uncaught JavaScript errors
   to the inbox, and on the core's trap keeps its `.crash` file at once.
-- Native packages: each package's `web/` module, registered by import
+- Platform packages: each package's `web/` module, registered by import
   path (`native.js`), its methods decoding the core's bytes as the
   native hosts do; the host's own modules are in
   `platform/web/src/modules`. What a browser can't do answers an error
@@ -4935,12 +4957,12 @@ core/src/abi/web.c is the core's side:
   loads, unless it answers Asuka's `postMessage` protocol (docs/web.md).
 - Symbols are the Android host's Material Symbols, as SVG paths
   (`platform/web/gen_symbols.go` reads its drawables).
-- `asuka dev --platform web` serves the page, the host's files (a checkout's, so
+- `asuka dev --target web` serves the page, the host's files (a checkout's, so
   changing them reloads the page too), the build and the assets, and
   keeps a connection to the page (server-sent events): a new module
   goes to the page, which loads it keeping the app's state and views
   (`asuka_dev_reload`), a failed compile shows its errors over it, and the GUI tests' automation
-  commands go through it. `asuka build --platform web` names the files by their
+  commands go through it. `asuka build --target web` names the files by their
   content's digest, so only `index.html` and the manifest need fetching
   again.
 

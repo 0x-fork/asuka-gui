@@ -61,7 +61,7 @@ jobs:
       - name: the core builds for iOS and the simulator, and for macOS
         run: go test ./internal/cbuild -run 'IOS|Host' -v
       - name: the app builds for the simulator
-        run: go run ./cmd/asuka build --platform ios --simulator examples/counter
+        run: go run ./cmd/asuka build --target ios --simulator examples/counter
   android:
     runs-on: ubuntu-latest
     steps:
@@ -103,7 +103,7 @@ jobs:
       - name: asuka publish to S3 (RustFS, in Docker); apt and dnf install and upgrade from it
         run: xvfb-run -a dbus-run-session go test -tags e2e -timeout 30m ./e2e -run PublishLinuxS3 -v
       - name: a release builds
-        run: go run ./cmd/asuka build --platform linux examples/counter && tar -tzf examples/counter/dist/linux-amd64/counter-*.tar.gz
+        run: go run ./cmd/asuka build --target linux examples/counter && tar -tzf examples/counter/dist/linux-amd64/counter-*.tar.gz
   # GUI tests: the examples on a simulator and an emulator, driven
   # through the debug hosts' automation (e2e/).
   e2e-ios:

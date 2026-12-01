@@ -1,6 +1,6 @@
 # invalid-flag-spec
 
-`flag.parse` がコマンドラインを読み込めない型。
+`flag.parse`（と `os.flags`）がコマンドラインを読み込めない型。
 
 コンパイラーが報告するエラーです。直すまでプログラムはビルドできません。
 
@@ -15,15 +15,14 @@ std/flag は struct のフィールドからコマンドラインを読みます
 ## 誤った例
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   verbose: bool
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.verbose)
 }
 ```
@@ -31,15 +30,14 @@ fn main() {
 ## 正しい例
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   verbose: bool = false
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.verbose)
 }
 ```

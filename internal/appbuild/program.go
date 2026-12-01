@@ -304,7 +304,7 @@ type Run struct {
 // Wait waits for it to end: its exit code. Meanwhile the signals are
 // the program's: Ctrl-C reaches it from the terminal as it reaches this
 // process (they're one process group), which waits for the program to
-// end, its defers run (std/os's signals); a terminate or a hangup sent
+// end, its defers run (platform/os's signals); a terminate or a hangup sent
 // to this process alone is passed on.
 func (r *Run) Wait() (int, error) {
 	defer r.cleanup()
@@ -433,7 +433,7 @@ func ProgramExe(t cbuild.Target, m *bytecode.Module, o ProgramBuild, out string)
 	}
 	var tc *cbuild.Toolchain
 	// Linked statically (musl) unless it needs the system's libraries:
-	// the std packages' C (std/sqlite's SQLite) is its own.
+	// the std packages' C (platform/sqlite's SQLite) is its own.
 	if t.OS == "linux" && len(po.Host) == 0 && (ffi == nil || ffi.Glue == "" && len(ffi.Units) == 0 && len(ffi.Link) == 0) {
 		if z, err := cbuild.Musl(t.Arch); err == nil {
 			tc, po.Static = z, true

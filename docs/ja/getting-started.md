@@ -53,7 +53,7 @@ $ asuka doctor
 ...
 ```
 
-`!` の付いた行は任意の項目です。エミュレーターがなくても Android 向けのビルドはできます。`asuka doctor -p android` は一つのプラットフォームだけを調べ、準備ができていなければ失敗します（CI ジョブの最初のステップに使えます）。`--json` を付けると JSON で出力します。
+`!` の付いた行は任意の項目です。エミュレーターがなくても Android 向けのビルドはできます。`asuka doctor -t android` は一つのプラットフォームだけを調べ、準備ができていなければ失敗します（CI ジョブの最初のステップに使えます）。`--json` を付けると JSON で出力します。
 
 ## アプリの作成
 
@@ -69,27 +69,27 @@ cd hello
 - `AGENTS.md`：コーディングエージェント向けで、検査、テスト、エラーコードの調べ方が書いてあり、まず `asuka guide` を読むよう求めます。`asuka guide` は、インストールしたバージョンの言語を 1 ページにまとめて表示します。
 - `.gitignore`。
 
-`asuka new` が作るプロジェクトは 3 種類です。アプリ（今回のもの）、`--lib` を付けるとほかのアプリがインポートするライブラリ、`--bin` を付けるとウィンドウを持たないコマンドラインツールである[プログラム](programs.md)になります。
+`asuka new` が作るプロジェクトは 2 種類です。アプリ（今回のもの）と、`--bin` を付けたときの、ウィンドウを持たないコマンドラインツールである[プログラム](programs.md)です。ほかのアプリがインポートするパッケージは `asuka pkg new` で作ります（[パッケージ](packages.md#パッケージの作成)）。
 
 ## 実行
 
 ```sh
 asuka dev                      # このコンピューター：Mac、PC、Linux
-asuka dev --platform ios        # iOS シミュレーター
-asuka dev --platform ios --device iphone  # 接続している iPhone
-asuka dev --platform android    # Android のエミュレーターまたは実機
-asuka dev --platform web        # ブラウザー
+asuka dev --target ios          # iOS シミュレーター
+asuka dev --target ios --device iphone    # 接続している iPhone
+asuka dev --target android      # Android のエミュレーターまたは実機
+asuka dev --target web          # ブラウザー
 ```
 
 `.asuka` ファイルを保存すると、アプリは数ミリ秒でリロードされます。状態はそのまま残ります。アプリの出力とエラーは、リロードごとの報告（`asuka: reloaded in 2.1 ms, 3 states kept`）とともにターミナルに表示されます。
 
-`asuka dev` は、プラットフォームの**開発用アプリ**を一度だけビルドします。これはアプリの外側（アイコン、名前、権限）で、アプリのコードは入っていません。Asuka はこれをインストールして起動し、そこへアプリを送ります。保存するたびにコンパイルし直し、開発用アプリは新しいバージョンをその場で読み込みます。保存した内容がコンパイルできなければ、エラーがターミナルとアプリの上に表示され、アプリはそれまでのものを実行し続けます。アプリが捕捉しなかったエラーも同じようにアプリの上に表示されます（[アプリに重なるエラー表示](development.md#アプリに重なるエラー表示)）。`asuka.toml`、アセット、ネイティブコードを変更すると、開発用アプリがビルドし直されて起動します。
+`asuka dev` は、プラットフォームの**開発用アプリ**を一度だけビルドします。これはアプリの外側（アイコン、名前、権限）で、アプリのコードは入っていません。Asuka はこれをインストールして起動し、そこへアプリを送ります。保存するたびにコンパイルし直し、開発用アプリは新しいバージョンをその場で読み込みます。保存した内容がコンパイルできなければ、エラーがターミナルとアプリの上に表示され、アプリはそれまでのものを実行し続けます。アプリが捕捉しなかったエラーも同じようにアプリの上に表示されます（[アプリに重なるエラー表示](development.md#アプリに重なるエラー表示)）。`asuka.toml`、アセット、プラットフォームのコードを変更すると、開発用アプリがビルドし直されて起動します。
 
-- **コンピューターで実行する場合**（`asuka dev`、または `--platform mac`、`windows`、`linux`）、開発用アプリはウィンドウで動きます。
+- **コンピューターで実行する場合**（`asuka dev`、または `--target mac`、`windows`、`linux`）、開発用アプリはウィンドウで動きます。
 - **スマートフォンで実行する場合**、`--device` でシミュレーターか iPhone（名前か UDID、接続している 1 台なら `iphone`）、または Android デバイス（adb のシリアル番号か AVD の名前）を選べます。`--once` を付けると、監視せずにアプリを起動します。
 - **ブラウザーで実行する場合**、Asuka はアプリを `http://localhost:8790/` で配信し、ブラウザーで開きます。保存するたびに、その内容がページにその場で読み込まれます。`--lan` を付けるとネットワーク上に配信するので、スマートフォンのブラウザーで試せます。詳しくは [Web](web.md) を参照してください。
 
-iPhone の実機で動かすには、iPhone を接続してロックを解除し、「信頼」をタップして、デベロッパモード（「設定」›「プライバシーとセキュリティ」）をオンにします。さらに Xcode に Apple ID を追加します（「設定」›「アカウント」）。そのうえで `asuka dev --platform ios --device iphone` を実行すると、初回は開発用アプリにあなたのチームで署名してインストールします。iPhone はネットワーク経由で `asuka dev` に接続します。[デバイス](development.md#デバイス)を参照してください。
+iPhone の実機で動かすには、iPhone を接続してロックを解除し、「信頼」をタップして、デベロッパモード（「設定」›「プライバシーとセキュリティ」）をオンにします。さらに Xcode に Apple ID を追加します（「設定」›「アカウント」）。そのうえで `asuka dev --target ios --device iphone` を実行すると、初回は開発用アプリにあなたのチームで署名してインストールします。iPhone はネットワーク経由で `asuka dev` に接続します。[デバイス](development.md#デバイス)を参照してください。
 
 リロードで何が保たれるか、デバイス、ログ、よくある問題など、その先のことは[開発](development.md)で説明しています。
 
@@ -134,8 +134,8 @@ test "Add counts" {
 
 - `assets/`：画像などのファイル（`Image("photo.jpg")` のように使います）と、`assets/fonts` に置くフォント。
 - `locales/`：各言語でのアプリのメッセージ（[多言語対応](i18n.md)を参照）。
-- アプリ独自のパッケージ：アプリの `.asuka` ファイルの隣に置いた、`.asuka` ファイルのディレクトリです。`import ./components` のようにインポートします。依存関係は `asuka.toml` の `[dependencies]` に書きます（`asuka add @acme/charts`。[パッケージ](packages.md)を参照）。
-- ネイティブパッケージ：`native interface` や `native component` を宣言する Asuka のパッケージで、各プラットフォームがそれぞれのプロジェクト（Swift パッケージ、Gradle モジュール、JavaScript、Windows と Linux では C）で実装します。[ネイティブコード](native.md)を参照してください。
+- アプリ独自のパッケージ：アプリの `.asuka` ファイルの隣に置いた、`.asuka` ファイルのディレクトリです。`import ./components` のようにインポートします。依存関係は `asuka.toml` の `[dependencies]` に書きます（`asuka add https://github.com/acme/charts`。[パッケージ](packages.md)を参照）。
+- プラットフォームパッケージ：`platform interface` や `platform component` を宣言する Asuka のパッケージで、各ターゲットがそれぞれのプロジェクト（Swift パッケージ、Gradle モジュール、JavaScript、Windows と Linux では C）で実装します。[プラットフォームパッケージ](native.md)を参照してください。
 
 ## 次のステップ
 

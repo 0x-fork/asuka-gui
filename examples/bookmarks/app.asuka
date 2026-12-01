@@ -3,10 +3,10 @@
 // page's title, description and image read from it, a note, a
 // collection and tags. Save, and the bookmark is in the app's list.
 //
-//   asuka dev --platform ios examples/bookmarks
+//   asuka dev --target ios examples/bookmarks
 
 import platform/device
-import std/sqlite
+import platform/sqlite
 
 /// What another app shared, waiting to be edited.
 state shared: [SharedItem] = []

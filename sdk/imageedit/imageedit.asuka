@@ -95,7 +95,7 @@ fn step(a: Action) -> Step = match a {
 }
 
 /// The platform's codecs. Its work is off the main thread.
-native interface Editor {
+platform interface Editor {
   async fn edit(source: string, steps: [Step], format: Format, quality: float) -> Result
   /// The image's size, upright, without decoding it (path: "").
   async fn size(source: string) -> Result
@@ -148,4 +148,4 @@ pub async fn capture(view: Ref, format: Format = .png, quality: float = 0.9, sca
   return Result(path: path, width: s.width, height: s.height)
 }
 
-native async fn coreCapture(view: Ref?, format: Format, quality: float, scale: float) throws -> string
+platform async fn coreCapture(view: Ref?, format: Format, quality: float, scale: float) throws -> string

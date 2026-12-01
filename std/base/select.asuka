@@ -599,7 +599,7 @@ test "a select's labels, before its items show" {
 }
 
 test "a select by the keyboard" {
-  let app = mount(SelectDemo(), platform: .macOS)
+  let app = mount(SelectDemo(), target: .macOS)
   app.tab()
   expect(app.focused() == "Pick a fruit", app.focused())
   app.pressKey("down")
@@ -633,7 +633,7 @@ test "a listbox chooses several" {
 }
 
 test "a combobox filters as it's typed in, and chooses" {
-  let app = mount(SelectDemo(), platform: .macOS)
+  let app = mount(SelectDemo(), target: .macOS)
   app.type("ba", into: "City")
   app.expect("Barcelona")
   app.expectNo("Paris", "Berlin")
@@ -661,7 +661,7 @@ component ListboxWithout {
 }
 
 test "an item that goes leaves its listbox" {
-  let app = mount(ListboxWithout(), platform: .macOS)
+  let app = mount(ListboxWithout(), target: .macOS)
   app.tab()
   expect(app.focused() == "Home", app.focused())
   app.pressKey("down")

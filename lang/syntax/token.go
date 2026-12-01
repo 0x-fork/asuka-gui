@@ -437,7 +437,7 @@ var tokens = [...]string{
 	LOAD:      "load",
 	MATCH:     "match",
 	MUT:       "mut",
-	NATIVE:    "native",
+	NATIVE:    "platform",
 	NONE:      "none",
 	ON:        "on",
 	PROP:      "prop",
@@ -537,6 +537,12 @@ var keywords map[string]Token
 func init() {
 	keywords = make(map[string]Token, keywordEnd-keywordBeg)
 	for t := keywordBeg + 1; t < keywordEnd; t++ {
+		if t == NATIVE {
+			// platform: a keyword only before fn, async, interface,
+			// component or (prefix) (the parser's platformKeywords);
+			// elsewhere a name, as in import platform/camera.
+			continue
+		}
 		keywords[tokens[t]] = t
 	}
 }

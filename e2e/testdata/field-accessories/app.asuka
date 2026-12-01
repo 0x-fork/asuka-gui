@@ -4,7 +4,7 @@
 // keyboard heights the app is given while focus moves from one to
 // another.
 
-import std/time
+import platform/clock
 
 // a field's bar: Done, named for its field, so the screen tells which
 // bar is on the keyboard; tall, 16 points taller
@@ -33,7 +33,7 @@ component FieldAccessories {
 
   effect(env.keyboard) {
     if watching { seen = seen + [int(env.keyboard)] }
-    if pressed > 0 && movedAfter < 0 { movedAfter = time.monotonic().milliseconds() - pressed }
+    if pressed > 0 && movedAfter < 0 { movedAfter = clock.monotonic().milliseconds() - pressed }
   }
 
   Column {
@@ -60,7 +60,7 @@ component FieldAccessories {
       on press {
         seen = [int(env.keyboard)]
         watching = true
-        pressed = time.monotonic().milliseconds()
+        pressed = clock.monotonic().milliseconds()
         thirdField.focus()
       }
     }

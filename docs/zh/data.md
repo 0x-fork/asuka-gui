@@ -1,12 +1,12 @@
 # 数据
 
-应用的数据放在几个地方：小数据用 `std/storage`，记录用 `std/sqlite` 存进 SQLite，机密信息用 `platform/secure` 存进平台的钥匙串，用户各台设备共享的值用 `platform/icloud` 存进 iCloud，文档的文件用 `platform/document`。本页逐一介绍它们，也介绍如何用 `std/http` 访问网络、用 `std/watch` 监视文件，以及哪些工作会在主线程之外进行。
+应用的数据放在几个地方：小数据用 `platform/storage`，记录用 `platform/sqlite` 存进 SQLite，机密信息用 `platform/secure` 存进平台的钥匙串，用户各台设备共享的值用 `platform/icloud` 存进 iCloud，文档的文件用 `platform/document`。本页逐一介绍它们，也介绍如何用 `platform/http` 访问网络、用 `platform/watch` 监视文件，以及哪些工作会在主线程之外进行。
 
 ## 数据存在哪里
 
 每个包都把数据放在平台自家应用放数据的地方：
 
-| | `std/storage`（以及 `std/store`） | `std/sqlite` 用普通名字打开的数据库 |
+| | `platform/storage`（以及 `platform/store`） | `platform/sqlite` 用普通名字打开的数据库 |
 |---|---|---|
 | iOS | UserDefaults | 应用容器里的 Application Support |
 | Apple TV | UserDefaults | 应用的缓存目录，tvOS 可能会在应用没有运行时清掉它（[电视](tv.md#apple-tv)） |
@@ -20,12 +20,12 @@
 
 在 `asuka dev` 下，桌面应用的数据目录是 `asuka dev` 自己的一个目录（在用户的缓存目录里，每个应用一个），所以开发时试过的东西永远不会和已安装版本的数据混在一起。
 
-## 小数据：std/storage
+## 小数据：platform/storage
 
-`std/storage` 用来在多次启动之间保存小数据：设置、已登录用户的名字、上次打开的标签页。`storage.Value` 是一个 [store](language/stores.md#store)，它的 `value` 会被保存下来：一开始是上次保存的值，第一次则是默认值；之后每次给它赋值都会被保存。和任何状态一样，读取它会被跟踪，写入它会立刻显示出来：
+`platform/storage` 用来在多次启动之间保存小数据：设置、已登录用户的名字、上次打开的标签页。`storage.Value` 是一个 [store](language/stores.md#store)，它的 `value` 会被保存下来：一开始是上次保存的值，第一次则是默认值；之后每次给它赋值都会被保存。和任何状态一样，读取它会被跟踪，写入它会立刻显示出来：
 
 ```asuka
-import std/storage
+import platform/storage
 
 let wifiOnly = storage.Value("wifiOnly", false)
 
@@ -54,18 +54,18 @@ fn signIn(a: Account) {
 
 保存的内容放进平台的偏好设置：iOS 和 macOS 上是 UserDefaults，Android 上是 SharedPreferences，Web 上是 `localStorage`，Windows 和 Linux 上是一个文件 `store.json`，改动后稍等片刻才写入。`storage.flush()` 会立即写入，适合在应用可能被结束之前调用（比如后台任务的最后一步）。`value.reset()` 会忘掉保存的值。保存的值在 store 创建时读取：如果它已经不能解码成这个类型（类型改了），得到的就是默认值。
 
-`std/store` 做的是同样的事，只是不包成 store：`store.read(key, default)`、`store.write(key, value)` 和 `store.remove(key)`，适合在你自己选定的时机保存某个值的代码。
+`platform/store` 做的是同样的事，只是不包成 store：`store.read(key, default)`、`store.write(key, value)` 和 `store.remove(key)`，适合在你自己选定的时机保存某个值的代码。
 
 它不是数据库：记录很多或很大时，用 SQLite。
 
-## 记录：std/sqlite
+## 记录：platform/sqlite
 
-`std/sqlite` 是应用的 SQLite 数据库。它就是 SQLite 本身，同一个版本在每个平台上用同样的方式构建，并编译进应用：导入这个包就行，不需要另外安装任何东西。Asuka 每次执行一整条语句，在主线程之外运行，并把返回的行直接解码成你要的类型。[`examples/notes`](../../examples/notes) 用的就是它。
+`platform/sqlite` 是应用的 SQLite 数据库。它就是 SQLite 本身，同一个版本在每个平台上用同样的方式构建，并编译进应用：导入这个包就行，不需要另外安装任何东西。Asuka 每次执行一整条语句，在主线程之外运行，并把返回的行直接解码成你要的类型。[`examples/notes`](../../examples/notes) 用的就是它。
 
 ### 打开与迁移
 
 ```asuka
-import std/sqlite
+import platform/sqlite
 
 struct Note {
   id: int
@@ -177,7 +177,7 @@ async fn signUp(email: string) -> string {
 
 ### 库文件
 
-SQLite 在每个平台上都是 3.54.1 版，内置 FTS5、R*Tree、Geopoly、数学函数、`dbstat`、`STAT4` 和 `soundex`，不支持可加载扩展，临时表放在内存里。在每个平台上，它都和应用的其余部分一样，编译进每个导入了 `std/sqlite` 的应用：不需要在应用旁边安装、下载或附带任何库；没有导入 `std/sqlite` 的应用也不会带上它。`asuka dev`、`asuka test` 和 `asuka run` 里同样有它。它自己的符号只留在应用内部，所以即使另一个库把系统的 SQLite 加载进了同一个进程（比如 Linux 上的 GTK），两者也互不干扰。在 Web 上，它是同一个库编译成的 WebAssembly，运行在页面的一个 worker 里（见 [Web 上的 SQLite](web.md#sqlite)）。
+SQLite 在每个平台上都是 3.54.1 版，内置 FTS5、R*Tree、Geopoly、数学函数、`dbstat`、`STAT4` 和 `soundex`，不支持可加载扩展，临时表放在内存里。在每个平台上，它都和应用的其余部分一样，编译进每个导入了 `platform/sqlite` 的应用：不需要在应用旁边安装、下载或附带任何库；没有导入 `platform/sqlite` 的应用也不会带上它。`asuka dev`、`asuka test` 和 `asuka run` 里同样有它。它自己的符号只留在应用内部，所以即使另一个库把系统的 SQLite 加载进了同一个进程（比如 Linux 上的 GTK），两者也互不干扰。在 Web 上，它是同一个库编译成的 WebAssembly，运行在页面的一个 worker 里（见 [Web 上的 SQLite](web.md#sqlite)）。
 
 ## 机密信息：platform/secure
 
@@ -278,12 +278,12 @@ component Editor(path: string) {
 }
 ```
 
-## 网络：std/http
+## 网络：platform/http
 
-`std/http` 通过平台自己的客户端发送请求，所以代理、受信任的证书、缓存和 cookie 都和系统的行为一致。请求需要等待，所以它是 `async` 的：
+`platform/http` 通过平台自己的客户端发送请求，所以代理、受信任的证书、缓存和 cookie 都和系统的行为一致。请求需要等待，所以它是 `async` 的：
 
 ```asuka
-import std/http
+import platform/http
 
 struct Release {
   name: string
@@ -324,8 +324,8 @@ component LatestRelease {
 较大的响应（视频、压缩包）可以边收边写进文件：`http.download(url, path, progress:)` 先写到路径旁边的文件里，全部收完后再重命名到位，每秒几次以已收到的字节数和总字节数（服务器没说时为 -1）调用 `progress`。它的 `timeout` 是等待后续数据的最长时间，而不是整个下载的时间；取消它所在的 task 就会停止下载，不留下文件。iOS 和 macOS 上用 URLSession，Android 上用 `HttpURLConnection`，Windows 和 Linux 上用 WinHTTP 和 libsoup，都是直接流式写入文件；在浏览器里，则从 fetch 的流中读出，写进应用的文件。
 
 ```asuka
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 component Download(url: string) {
   state got = 0
@@ -356,7 +356,7 @@ component Download(url: string) {
 桌面应用的 OAuth 登录会重定向到应用自己在回环接口上的服务器（RFC 8252）：`http.loopback(path:, page:)` 在系统挑选的端口上监听，它的 `url` 就是要提供的重定向 URI；`next()` 等待浏览器回来，用 `page` 应答（"可以关闭这个窗口了"），并给出浏览器访问的 URL，其中的查询参数就是授权码；`close()` 停止监听。Android 和 iOS 在应用运行期间也可以监听；浏览器不行（在那里会抛出错误）：Web 应用的登录应重定向到它自己的站点。
 
 ```asuka
-import std/http
+import platform/http
 import platform/device
 
 async fn signInBack(authorize: string) throws -> string {
@@ -380,7 +380,7 @@ async fn signInBack(authorize: string) throws -> string {
 `progress` 每秒会被调用几次，参数是已发送的字节数和总字节数（流没有说明长度时总数为 -1），全部发送完时还会再调用一次。方法默认是 `POST`，可以用 `method:` 指定别的；请求体的类型就是 `Content-Type`，除非 `headers:` 另外指定。`timeout` 是等待网络收下更多数据、以及之后等待响应的最长时间；取消 task 就会停止上传。网络故障会抛出错误；无论响应的状态码是什么都会正常返回，响应体也已读取完毕。
 
 ```asuka check
-import std/http
+import platform/http
 
 component VideoUpload(path: string) {
   state sent = 0
@@ -430,7 +430,7 @@ app {
 随时间陆续到达的响应体（语言模型逐字写出的回复、日志、信息流）可以边发边读。`http.stream(url, method:, headers:, body:)` 在响应头一到就返回：带有 `status`、`url`、`headers`，以及 `body`——一个按网络送达顺序给出各个片段的流。`lines()` 把它读成一行行文本，`events()` 读成服务器发送事件（`text/event-stream`，读法和浏览器的 `EventSource` 一样：每个都是带 `event`、`data` 和 `id` 的 `Event`），`text()` 读出整个响应体。`http.events(url, …)` 把这两步合在一起：它请求事件（也可以用 `POST`，语言模型的 API 就是这样流式返回回复的），状态码不是成功时抛出 `HTTPError.status`；加上 `reconnect: true`，就会像 `EventSource` 那样按服务器给的 `retry` 重新连接，并带上最后一个事件的 ID。离开循环或任务结束都会停止请求；`timeout` 是等待响应头、之后等待每个片段的最长时间。
 
 ```asuka
-import std/http
+import platform/http
 import std/json
 
 struct Prompt {
@@ -460,12 +460,12 @@ screen Ask {
 
 每个平台都用自己的客户端来流式读取：URLSession、`HttpURLConnection`、`fetch` 的响应体流、WinHTTP 和 libsoup。行和事件的解析在各处都完全一样。在 iOS 和 macOS 上，响应头会和响应体的第一批字节一起到达：URLSession 不会更早给出它。
 
-## 双向连接：std/websocket
+## 双向连接：platform/websocket
 
-`std/websocket` 保持一条双向的连接（RFC 6455）：`websocket.connect(url, headers:, protocols:)` 在服务器接受连接后返回一个 `WebSocket`。`send(text)` 和 `sendBinary(data)` 发送消息；`messages` 是收到的消息流（`.text` 或 `.binary`），服务器正常关闭连接时结束，以其他方式关闭时抛出 `WebSocketError.closed(code, reason)`；`close(code:, reason:)` 关闭连接。连接由各平台自己的客户端承载：URLSession、OkHttp、浏览器的 `WebSocket`、WinHTTP 和 libsoup；浏览器不会发送应用自己的请求头。
+`platform/websocket` 保持一条双向的连接（RFC 6455）：`websocket.connect(url, headers:, protocols:)` 在服务器接受连接后返回一个 `WebSocket`。`send(text)` 和 `sendBinary(data)` 发送消息；`messages` 是收到的消息流（`.text` 或 `.binary`），服务器正常关闭连接时结束，以其他方式关闭时抛出 `WebSocketError.closed(code, reason)`；`close(code:, reason:)` 关闭连接。连接由各平台自己的客户端承载：URLSession、OkHttp、浏览器的 `WebSocket`、WinHTTP 和 libsoup；浏览器不会发送应用自己的请求头。
 
 ```asuka
-import std/websocket
+import platform/websocket
 
 screen Chat {
   state lines: [string] = []
@@ -495,12 +495,12 @@ screen Chat {
 }
 ```
 
-## 监视文件：std/watch
+## 监视文件：platform/watch
 
 `watch.path(dir)` 跟踪一个文件夹（或文件）的变化：应用显示的文件夹、编辑器里打开的项目、另一个程序会写入的设置文件。它的 `events` 是一个按批到来的变化流：
 
 ```asuka
-import std/watch
+import platform/watch
 
 component Folder(dir: string) {
   state changes: [string] = []
@@ -533,6 +533,6 @@ component Folder(dir: string) {
 界面运行在主线程上，在主线程上等待的工作会让界面卡住。对数据来说：
 
 - **在主线程之外，用 await 等待**：`db.exec`、`db.query` 和实时查询的每次查询；`icloud` 的调用；`document` 的读写；`http` 的请求。它们的 `await` 让界面可以继续运行。
-- **在主线程上，很快完成**：`sqlite.open` 和 `db.migrate`（在应用启动时）；`storage.Value` 和 `std/store`，它们读写的是平台的偏好设置（在 Windows 和 Linux 上是内存：文件稍后才写）。
+- **在主线程上，很快完成**：`sqlite.open` 和 `db.migrate`（在应用启动时）；`storage.Value` 和 `platform/store`，它们读写的是平台的偏好设置（在 Windows 和 Linux 上是内存：文件稍后才写）。
 
 你自己的、会拖住主线程的工作（解析大文件、缩放图片）放进 `spawn { … }`，它会在另一个线程上运行（[异步](language/async.md#异步)）。

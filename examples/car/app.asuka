@@ -3,8 +3,8 @@
 // tracks, mark the one playing and open the player, whose controls are
 // platform/nowplaying's, as the lock screen's are.
 //
-//   asuka dev --platform ios examples/car      # the simulator's I/O › External Displays › CarPlay
-//   asuka dev --platform android examples/car  # Android Auto's Desktop Head Unit
+//   asuka dev --target ios examples/car      # the simulator's I/O › External Displays › CarPlay
+//   asuka dev --target android examples/car  # Android Auto's Desktop Head Unit
 
 import platform/audio
 import platform/car

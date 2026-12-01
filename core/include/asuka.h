@@ -145,13 +145,13 @@ ASUKA_API int asuka_quit_request(int ending);
 // Sets an environment variable for the Go code (os.Setenv), which copied
 // the process's as it loaded.
 ASUKA_API void asuka_setenv(const char *key, const char *value);
-// Sets the app's own directory, where it keeps its files (std/fs's
+// Sets the app's own directory, where it keeps its files (platform/fs's
 // appDir: Application Support on Apple platforms, the app's files
 // directory on Android, its data directory on desktops). Before
 // asuka_start; without it the core reads ASUKA_DATA, else guesses.
 ASUKA_API void asuka_set_app_dir(const char *path);
 // Sets one of the app's directories, ASUKA_DIR_*: where it keeps its
-// settings (std/fs's configDir), what it can make again (cacheDir), its
+// settings (platform/fs's configDir), what it can make again (cacheDir), its
 // logs (logDir); ASUKA_DIR_APP is asuka_set_app_dir's. Before asuka_start;
 // without it the core reads ASUKA_CONFIG, ASUKA_CACHE or ASUKA_LOGS, else
 // puts it in the platform's place for it.

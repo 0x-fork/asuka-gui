@@ -40,8 +40,8 @@ func cmdTest(args []string) error {
 		"timed with --bench. With --gui, it runs the app's flows (flows/*.flow: tap Add, see Count: 1)\n" +
 		"on a platform's player instead: the simulator, an emulator, headless Chrome or this computer."
 	fs.String(&pattern, "run", 0, "", "run only the tests (and benches) whose names contain `text`")
-	platformFlag(fs, &platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb},
-		"the `platform` the tests are compiled for (its packages' files for it, @platform) and the fake host says it is: ios (the default), android, mac, windows, linux or web")
+	targetFlag(fs, &platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb},
+		"the `target` the tests are compiled for (its packages' files for it, @target) and the fake host says it is: ios (the default), android, mac, windows, linux or web")
 	fs.Bool(&release, "release", 0, "compile the tests as a release build is: @debug is false (it's true by default, as under asuka dev)")
 	fs.Bool(&tr.bench, "bench", 0, "time the benches (bench \"name\" { … }) instead of running the tests: compiled to C, as a release build is (@debug false); each's time, allocations and bytes per iteration")
 	fs.String(&benchtime, "benchtime", 0, "1s", "how long each bench's samples take together (`time`: 500ms, 2s), or how many iterations each runs (100x)")
@@ -52,12 +52,13 @@ func cmdTest(args []string) error {
 	fs.Bool(&tr.fuzz, "fuzz", 0, "fuzz the property tests instead of running the tests: new inputs until --fuzztime, those that reach new code kept and changed; a failing one is shrunk and saved in testdata/fuzz, which every run then tries")
 	fs.String(&fuzztime, "fuzztime", 0, "10s", "how long to fuzz each property test (`time`), or how many inputs (10000x)")
 	fs.Bool(&appbuild.PreviewTests, "previews", 0, "run the package's previews (preview \"name\" { … }) as tests too: each is mounted and what it shows compared with its snapshot, in testdata/snapshots, as expectSnapshot's")
+	fs.Bool(&tr.noCache, "no-cache", 0, "run every test, even those whose code and inputs passed before (asuka test keeps passed results, and runs a test again only when what it runs changed)")
 	fs.Bool(&tr.update, "update", 'u', "write the snapshots that differ from what the tests show, and remove those no test takes; with --gui, record the flows' screenshots (expect screenshot) anew")
 	fs.String(&tr.junit, "junit", 0, "", "write the tests' results (with --gui, the flows') to `file` as JUnit XML, for CI")
 	fs.Bool(&tr.cover, "cover", 0, "measure the lines and branches of the package's code the tests run: a summary per file")
 	fs.String(&tr.lcov, "cover-lcov", 0, "", "write the coverage to `file` in lcov's format, for editors and CI (--cover)")
 	fs.String(&tr.html, "cover-html", 0, "", "write the coverage to `file` as a page: the source, what ran and what didn't (--cover)")
-	fs.Bool(&guiTests, "gui", 0, "run the app's flows (flows/*.flow) on the --platform's player, as asuka dev runs it (default: this computer; ios: the simulator, android: an emulator, web: headless Chrome), instead of its test blocks")
+	fs.Bool(&guiTests, "gui", 0, "run the app's flows (flows/*.flow) on the --target's player, as asuka dev runs it (default: this computer; ios: the simulator, android: an emulator, web: headless Chrome), instead of its test blocks")
 	fs.String(&device, "device", 'd', "", "--gui: the simulator, emulator or device to run on, as asuka dev's --device")
 	fs.String(&timeout, "timeout", 0, "10s", "--gui: how long a step is tried before its flow fails (`time`)")
 	fs.String(&artifacts, "artifacts", 0, "", "--gui: where the flows' screenshots, and a failed comparison's screen and diff, are written (`dir`; default: the app's dist/flows), a folder a platform")
@@ -227,7 +228,7 @@ func hasSources(dir string) bool {
 	return len(m) > 0
 }
 
-// testPlatform is the fake host's name for a --platform.
+// testPlatform is the fake host's name for a --target.
 func testPlatform(p string) string {
 	if p == platformMac {
 		return "macos"

@@ -1943,8 +1943,8 @@ const ak_lib_entry ak_std_archive[] = {
 	{"archive.encodeFiles", encode_fn},
 	{"archive.createFile", create_fn},
 	{"archive.failed", failed_fn},
-	{"archive.failureKind", ak_cz_failure_kind},
-	{"archive.failureReason", ak_cz_failure_reason},
-	{"archive.failurePath", ak_cz_failure_path},
+	{"archive.archiveFailureKind", ak_cz_failure_kind},
+	{"archive.archiveFailureReason", ak_cz_failure_reason},
+	{"archive.archiveFailurePath", ak_cz_failure_path},
 	{NULL, NULL},
 };

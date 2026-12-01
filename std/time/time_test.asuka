@@ -13,8 +13,7 @@ test "a zone by name, in any case, older names kept" {
   expect(tzdataVersion() == "2026f")
 }
 
-test "the local zone's name" {
-  expect(Zone.local.name() == "UTC")
+test "a zone's name" {
   expect(Zone.utc.name() == "UTC")
   expect(Zone.fixed(seconds: 3600).name() == none)
   // One made by hand that the database lacks is UTC.
@@ -134,7 +133,6 @@ test "zones in formats" {
   // Where the database has no abbreviation that's a name, GMT's form.
   expect(t.inZone(try zone("Asia/Dubai")).format("z") == "GMT+4")
   expect(t.inZone(try zone("Asia/Kathmandu")).format("XXX zzzz") == "+05:45 GMT+05:45")
-  expect(t.local().format("z VV") == "UTC UTC")
 }
 
 test "parsing a time with its zone" {

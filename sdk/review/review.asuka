@@ -12,7 +12,7 @@
 // there.
 
 /// The store's prompt.
-native interface Store {
+platform interface Store {
   /// Asks the store to show its prompt; returns once it's been handled
   /// (shown, rated, dismissed, or not shown).
   async fn request()

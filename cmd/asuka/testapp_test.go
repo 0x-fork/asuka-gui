@@ -28,14 +28,14 @@ func useCounter(t *testing.T, label string) {
 	t.Cleanup(func() { appbuild.Compile = old })
 }
 
-// useSQLiteCounter is useCounter for an app that imports std/sqlite
+// useSQLiteCounter is useCounter for an app that imports platform/sqlite
 // (sqliteTestApp): the module says so (its C's Std), as the compiler's
 // does, so a build links SQLite.
 func useSQLiteCounter(t *testing.T, label string) {
 	t.Helper()
-	dir, ok := std.Package("std/sqlite")
+	dir, ok := std.Package("platform/sqlite")
 	if !ok {
-		t.Fatal("no std/sqlite")
+		t.Fatal("no platform/sqlite")
 	}
 	old := appbuild.Compile
 	appbuild.Compile = func(string, map[string]string, target.Platform, bool) (*bytecode.Module, *appbuild.Uses, []check.Diagnostic, error) {
@@ -79,13 +79,13 @@ func projectAppErr(dir string, deps map[string]string) (*asukaApp, error) {
 }
 
 // sqliteDeps are testdata/sqliteapp's dependencies: this checkout's
-// std/sqlite.
+// platform/sqlite.
 func sqliteDeps() map[string]string {
-	d, _ := filepath.Abs(filepath.Join("..", "..", "std", "sqlite"))
-	return map[string]string{"std/sqlite": d}
+	d, _ := filepath.Abs(filepath.Join("..", "..", "sdk", "sqlite"))
+	return map[string]string{"platform/sqlite": d}
 }
 
-// sqliteTestApp is testdata/sqliteapp, an app that uses std/sqlite.
+// sqliteTestApp is testdata/sqliteapp, an app that uses platform/sqlite.
 func sqliteTestApp(t *testing.T) *asukaApp {
 	t.Helper()
 	return projectApp(t, filepath.Join("testdata", "sqliteapp"), sqliteDeps())

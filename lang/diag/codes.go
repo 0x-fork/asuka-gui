@@ -132,7 +132,7 @@ asuka.toml names. A path that's none of them, or a package that was
 renamed, can't be read.`,
 		Fix:   "Fix the path, add the dependency (`asuka add`), or use the package's new name.",
 		Wrong: "import std/clock\n\nlet started = clock.now()\n",
-		Right: "import std/time\n\nlet started = time.now()\n",
+		Right: "import platform/clock\n\nlet started = clock.now()\n",
 	})
 
 	NotPub = def(Code{
@@ -343,6 +343,31 @@ start from. A style that applies itself would never end.`,
 		Fix:   "Break the cycle: compute one from values that don't read it back.",
 		Wrong: "let width = height * 2\nlet height = width / 2\n",
 		Right: "let width = 200\nlet height = width / 2\n",
+	})
+
+	ConstantThrows = def(Code{
+		Name:    "constant-throws",
+		Summary: "a value made at build time throws",
+		Why: `A file's ` + "`let`" + ` computed from nothing the app changes as it runs (no state,
+no files, no clock, no network) is made when the program is built, and
+the app starts with it made. It would throw the same way every time the
+app started, so the build says so, where it's written.`,
+		Fix: `Fix the value (a pattern, a format, a number in text), or handle the
+failure where the value is made: ` + "`try?`" + ` with a fallback (` + "`??`" + `).`,
+		Wrong: "import std/regex\n\nlet word = regex.must(\"[a-z\")\n\nfn isWord(s: string) -> bool = word.matches(s)\n",
+		Right: "import std/regex\n\nlet word = regex.must(\"[a-z]+\")\n\nfn isWord(s: string) -> bool = word.matches(s)\n",
+	})
+
+	UndeclaredError = def(Code{
+		Name:    "undeclared-error",
+		Summary: "a function throws an error its throws(…) doesn't name",
+		Why: `A function's ` + "`throws(MailError)`" + ` says which errors its callers have to
+handle: a catch chain that takes those takes everything. An error its
+body throws beyond them would reach callers that were told it can't.`,
+		Fix: `Name it in ` + "`throws(…)`" + `, catch it in the function, or leave the parentheses
+out (` + "`throws`" + `), so the set is what the body throws.`,
+		Wrong: "enum MailError: Error {\n  offline\n}\n\nstruct ParseError: Error {\n  line: int\n}\n\nfn send(online: bool, text: string) throws(MailError) {\n  if !online { throw MailError.offline }\n  if text.isEmpty() { throw ParseError(line: 1) }\n}\n",
+		Right: "enum MailError: Error {\n  offline\n}\n\nstruct ParseError: Error {\n  line: int\n}\n\nfn send(online: bool, text: string) throws(MailError, ParseError) {\n  if !online { throw MailError.offline }\n  if text.isEmpty() { throw ParseError(line: 1) }\n}\n",
 	})
 
 	MissingType = def(Code{
@@ -616,7 +641,7 @@ its ` + "`else`" + ` can't go on to it: it leaves (` + "`return`" + `, ` + "`thr
 		Name:    "local-fn",
 		Summary: "a function in a block declared with what only a file's functions have",
 		Why: `A function declared in a block is a helper of that block: it isn't
-` + "`pub`" + `, generic, native or extern, and it takes its arguments in order,
+` + "`pub`" + `, generic, platform or extern, and it takes its arguments in order,
 without defaults.`,
 		Fix:   "Declare it at the top of the file for any of those.",
 		Wrong: "fn pair() -> int {\n  fn both<T>(x: T) -> [T] = [x, x]\n  return both(1).count()\n}\n",
@@ -667,9 +692,9 @@ function isn't generic, async or throwing, and a test or a preview isn't
 	FnBody = def(Code{
 		Name:    "fn-body",
 		Summary: "a function without its body, or with one it can't have",
-		Why: `A function has a body, unless the platform implements it: a native
-interface's methods, a native fn and an extern fn (C's) have none.`,
-		Fix:   "Write the body (`{ … }` or `= expression`), or drop it from a native or extern declaration.",
+		Why: `A function has a body, unless the platform implements it: a platform
+interface's methods, a platform fn and an extern fn (C's) have none.`,
+		Fix:   "Write the body (`{ … }` or `= expression`), or drop it from a platform or extern declaration.",
 		Wrong: "fn greeting() -> string\n",
 		Right: "fn greeting() -> string = \"Hello\"\n",
 	})
@@ -703,7 +728,7 @@ signature, so a ` + "`Shape`" + ` can be called through without knowing the type
 		Name:    "invalid-conformance",
 		Summary: "a type declares, or a type parameter needs, what isn't an interface",
 		Why: `After ` + "`:`" + `, a type names interfaces: ` + "`Error`" + `, ` + "`Equatable`" + `,
-` + "`Comparable`" + `, ` + "`Hashable`" + ` or one the program declares. A native interface
+` + "`Comparable`" + `, ` + "`Hashable`" + ` or one the program declares. A platform interface
 is the platform's to implement, not a type's.`,
 		Fix:   "Name an interface there, or drop it.",
 		Wrong: "struct Score: int {\n  points: int\n}\n",
@@ -760,9 +785,9 @@ style's name alone in a block was the old form.`,
 		Why: `A program starts at ` + "`fn main()`" + `: it takes no parameters (the
 arguments are ` + "`os.args()`" + `), returns nothing (` + "`os.exit(code)`" + ` ends with a
 code), isn't generic, and a package is an app or a program, not both.`,
-		Fix:   "Declare `fn main() { … }`, and read the arguments with std/os.",
+		Fix:   "Declare `fn main() { … }`, and read the arguments with platform/os.",
 		Wrong: "fn main(args: [string]) {\n  print(args)\n}\n",
-		Right: "import std/os\n\nfn main() {\n  print(os.args())\n}\n",
+		Right: "import platform/os\n\nfn main() {\n  print(os.args())\n}\n",
 	})
 )
 
@@ -772,10 +797,10 @@ var (
 		Name:    "write-in-binding",
 		Summary: "state written where the UI follows it",
 		Why: `A binding, a ` + "`let`" + ` and a component's body say what stays true; they
-run again whenever what they read changes. A write there would run on
-every change it causes.`,
-		Fix: `Write state in a handler (` + "`on press { … }`" + `), a fn, a task or an effect. A
-value computed from state is a ` + "`let`" + `.`,
+run again whenever what they read changes. A write there, or in a
+function they call, would run on every change it causes.`,
+		Fix: `Write state in a handler (` + "`on press { … }`" + `), a fn, a task or an effect, and call
+what writes it from there too. A value computed from state is a ` + "`let`" + `.`,
 		Wrong: "component Counter {\n  state n = 0\n  let shown = if n > 9 {\n    n = 0\n    0\n  } else {\n    n\n  }\n  Button(\"{shown}\") { on press { n += 1 } }\n}\n",
 		Right: "component Counter {\n  state n = 0\n  Button(\"{n}\") { on press { n = if n >= 9 { 0 } else { n + 1 } } }\n}\n",
 	})
@@ -1212,12 +1237,12 @@ layout, with nothing to declare.`,
 
 	NativeType = def(Code{
 		Name:    "native-type",
-		Summary: "a native component's prop or event of a type the platform's view can't take",
-		Why: `A native component's props and events cross to Swift, Kotlin, C and
+		Summary: "a platform component's prop or event of a type the platform's view can't take",
+		Why: `A platform component's props and events cross to Swift, Kotlin, C and
 JavaScript as values. A closure or a store doesn't cross.`,
 		Fix:   "Use data the platform's code can read; report what happens with an event.",
-		Wrong: "native component Dial {\n  prop format: fn(int) -> string\n}\n",
-		Right: "native component Dial {\n  prop value: int\n  event change(value: int)\n}\n",
+		Wrong: "platform component Dial {\n  prop format: fn(int) -> string\n}\n",
+		Right: "platform component Dial {\n  prop value: int\n  event change(value: int)\n}\n",
 	})
 
 	EmbedFile = def(Code{
@@ -1295,8 +1320,8 @@ catalog says.`,
 		Why: `The catalogs are the app's: a library can't know what messages the apps
 that use it have.`,
 		Fix:   "Take the text as a parameter, and let the app pass `tr.key()`.",
-		Wrong: "-- asuka.toml --\nname = \"home\"\n\n[dependencies]\n\"@acme/ui\" = \"file:./ui\"\n-- app.asuka --\nimport @acme/ui\n\ncomponent Home {\n  ui.Header()\n}\n-- ui/asuka.toml --\nname = \"@acme/ui\"\nversion = \"1.0.0\"\n-- ui/ui.asuka --\npub component Header {\n  Text(tr.title())\n}\n-- locales/en.json --\n{\"title\": \"Home\"}\n",
-		Right: "-- asuka.toml --\nname = \"home\"\n\n[dependencies]\n\"@acme/ui\" = \"file:./ui\"\n-- app.asuka --\nimport @acme/ui\n\ncomponent Home {\n  ui.Header(tr.title())\n}\n-- ui/asuka.toml --\nname = \"@acme/ui\"\nversion = \"1.0.0\"\n-- ui/ui.asuka --\npub component Header(title: string) {\n  Text(title)\n}\n-- locales/en.json --\n{\"title\": \"Home\"}\n",
+		Wrong: "-- asuka.toml --\nname = \"home\"\n\n[dependencies]\nui = \"./ui\"\n-- app.asuka --\nimport ui\n\ncomponent Home {\n  ui.Header()\n}\n-- ui/asuka.toml --\nname = \"ui\"\nversion = \"1.0.0\"\n-- ui/ui.asuka --\npub component Header {\n  Text(tr.title())\n}\n-- locales/en.json --\n{\"title\": \"Home\"}\n",
+		Right: "-- asuka.toml --\nname = \"home\"\n\n[dependencies]\nui = \"./ui\"\n-- app.asuka --\nimport ui\n\ncomponent Home {\n  ui.Header(tr.title())\n}\n-- ui/asuka.toml --\nname = \"ui\"\nversion = \"1.0.0\"\n-- ui/ui.asuka --\npub component Header(title: string) {\n  Text(title)\n}\n-- locales/en.json --\n{\"title\": \"Home\"}\n",
 	})
 
 	ImportCycle = def(Code{
@@ -1357,13 +1382,13 @@ one it lacks falls back to ` + "`other`" + `.`,
 
 	InvalidFlagSpec = def(Code{
 		Name:    "invalid-flag-spec",
-		Summary: "a type `flag.parse` can't read a command line into",
+		Summary: "a type `flag.parse` (and `os.flags`) can't read a command line into",
 		Why: `std/flag reads a command line from a struct's fields: one with a default
 is an option, one without an argument; a ` + "`bool`" + ` is a switch, so it has a
 default.`,
 		Fix:   "Give each switch a default (`verbose: bool = false`), and options the types the message lists.",
-		Wrong: "import std/flag\nimport std/os\n\nstruct Options {\n  verbose: bool\n}\n\nfn main() {\n  let o = flag.parse<Options>(os.args())\n  print(o.verbose)\n}\n",
-		Right: "import std/flag\nimport std/os\n\nstruct Options {\n  verbose: bool = false\n}\n\nfn main() {\n  let o = flag.parse<Options>(os.args())\n  print(o.verbose)\n}\n",
+		Wrong: "import platform/os\n\nstruct Options {\n  verbose: bool\n}\n\nfn main() {\n  let o = os.flags<Options>()\n  print(o.verbose)\n}\n",
+		Right: "import platform/os\n\nstruct Options {\n  verbose: bool = false\n}\n\nfn main() {\n  let o = os.flags<Options>()\n  print(o.verbose)\n}\n",
 	})
 
 	InvalidConstant = def(Code{

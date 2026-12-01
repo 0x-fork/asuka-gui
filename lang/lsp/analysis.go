@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/asuka/internal/pkgs"
 	"github.com/egoist/asuka/lang/check"
@@ -76,7 +77,7 @@ func (s *server) check(dir string) *pkgState {
 	old := s.pkgs[dir]
 	ov := s.overlay()
 	resolve := s.resolver(dir)
-	st := s.checkFor(dir, target.Default, ov, resolve)
+	st := s.checkWith(dir, target.Default, ov, resolve, s.buildTimeValues())
 	if old != nil {
 		st.published = old.published
 	}
@@ -111,11 +112,17 @@ func (s *server) check(dir string) *pkgState {
 // checkFor checks the package in dir for platform. It reads the server's
 // state, not writes it: the platforms' checks run at once.
 func (s *server) checkFor(dir string, platform target.Platform, ov map[string][]byte, resolve func(from, path string) (string, string, error)) *pkgState {
+	return s.checkWith(dir, platform, ov, resolve, nil)
+}
+
+// checkWith is checkFor, computing what the package makes at build time
+// with bt (nil: not).
+func (s *server) checkWith(dir string, platform target.Platform, ov map[string][]byte, resolve func(from, path string) (string, string, error), bt *compile.BuildTime) *pkgState {
 	st := &pkgState{dir: dir, platform: platform, gens: map[string]int{dir: s.gens[dir]}, files: map[string]*syntax.SourceFile{}, pkgOf: map[*syntax.SourceFile]*check.Package{}, srcs: map[string][]byte{}}
 	var res *compile.Result
 	var err error
 	if !s.safely("checking "+dir, func() {
-		res, err = compile.Dir(dir, &compile.Options{Platform: platform, Overlay: ov, CheckOnly: true, Resolve: resolve})
+		res, err = compile.Dir(dir, &compile.Options{Platform: platform, Overlay: ov, CheckOnly: true, Resolve: resolve, BuildTime: bt})
 	}) {
 		res, err = nil, errors.New("the checker failed on this package (see the server's log)")
 	}
@@ -142,6 +149,61 @@ func (s *server) checkFor(dir string, platform target.Platform, ov map[string][]
 		}
 	}
 	return st
+}
+
+// buildTimeValues is what computes a package's values made at build time
+// as the editor checks it (rfcs/0018: constant-throws), quickly: the
+// runner the CLI builds, once it's there. Until then the first check
+// starts building it, off the main loop, and checks every package again
+// once it's built; nothing waits for it. Without a C compiler, nothing
+// is made at build time, as asuka check says.
+func (s *server) buildTimeValues() *compile.BuildTime {
+	if s.buildTime == nil {
+		s.buildTime = &compile.BuildTime{Runner: s.runnerReady, Cache: compile.DefaultBuildTime().Cache, Timeout: time.Second}
+	}
+	return s.buildTime
+}
+
+// runnerReady is the runner's path once it's built; until then an error,
+// the first call starting its build.
+func (s *server) runnerReady() (string, error) {
+	s.runner.Lock()
+	defer s.runner.Unlock()
+	if s.runner.path != "" {
+		return s.runner.path, nil
+	}
+	if !s.runner.building {
+		s.runner.building = true
+		go func() {
+			path, err := buildRunner()
+			if err != nil {
+				s.logf("values made at build time aren't checked: %v", err)
+				return // building stays set: not tried again
+			}
+			s.runner.Lock()
+			s.runner.path = path
+			s.runner.Unlock()
+			select {
+			case s.events <- s.recheckAll:
+			case <-s.done:
+			}
+		}()
+	}
+	return "", errRunnerBuilding
+}
+
+var errRunnerBuilding = errors.New("the runner is being built")
+
+// buildRunner builds the VM runner (once per computer: the build cache
+// keeps it); a test replaces it, to have none or a slow one.
+var buildRunner = func() (string, error) { return compile.Runner(false) }
+
+// recheckAll checks every package again, and publishes what it finds.
+func (s *server) recheckAll() {
+	for dir := range s.pkgs {
+		s.changed(dir)
+	}
+	s.flush()
 }
 
 // resolver resolves dependencies through the asuka.lock of the project

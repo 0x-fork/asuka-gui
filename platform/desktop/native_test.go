@@ -22,7 +22,7 @@ var pantry = filepath.Join("..", "..", "internal", "nativegen", "testdata", "pan
 
 // The registry and a package's C, run with no Go: an Asuka app compiled
 // to bytecode, loaded by a test host of asuka_desktop.h (test/host.c) on
-// the core, with the pantry's C behind its native interface and its view.
+// the core, with the pantry's C behind its platform interface and its view.
 // What the app gets back it shows as its step; what the C gets, it says.
 func TestPantry(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -118,12 +118,12 @@ func checkProbe(t *testing.T, cmd *exec.Cmd) string {
 		t.Fatalf("%v", err)
 	}
 	for _, want := range []string{
-		"host: native view @asuka/pantry#Dial",
+		"host: native view pantry#Dial",
 		"pantry: dial made for view",
 		"pantry: dial label Heat",
 		"pantry: dial value 0.5",
 		"pantry: dial item knob weight=1.5 level=0 tags=a,b notes=k:v next=none data=xyz took=250ms count=4 fresh=1",
-		"host: measured @asuka/pantry#Dial 120x32",
+		"host: measured pantry#Dial 120x32",
 		"host: name Larder",
 		"host: items fig-1/1/high/dry+cool/top/raw/1500 jam/2/lid",
 		"pantry: add fig-1 weight=2.5 level=1 tags=dry,cool notes=shelf:top next=none data=raw took=1500ms count=1 fresh=1",

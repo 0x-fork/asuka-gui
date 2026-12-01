@@ -72,19 +72,33 @@ func (c *Checker) SetCatalog(cat *Catalog) {
 	}
 }
 
-// trackedNative reports whether the standard library's native fn name of
+// trackedNative reports whether the standard library's platform fn name of
 // package path reads what the runtime tracks (the language shown, the
 // regional formats): a binding that calls it follows them, and spawn
 // can't call it (they're the main thread's).
 func trackedNative(path, name string) bool {
-	if path != "std/i18n" {
-		return false
-	}
-	switch name {
-	case "locale", "preferred_languages", "is_rtl", "region", "format_locale", "format_number", "format_decimal", "format_int", "format_date", "languages", "autonym":
-		return true
+	switch path {
+	case "std/i18n":
+		switch name {
+		case "locale", "is_rtl", "format_locale", "format_number", "format_decimal", "format_int", "format_date", "format_fields", "format_relative", "languages", "autonym":
+			return true
+		}
+	case "platform/locale":
+		// The user's languages and formats: they change as the app runs,
+		// and a saved language comes first.
+		switch name {
+		case "preferred", "region":
+			return true
+		}
 	}
 	return false
+}
+
+// DependencyPath reports whether path is a dependency's (a package
+// asuka.toml names, imported by its name: charts): not the root's, a
+// directory's beside it (./components) or the standard library's.
+func DependencyPath(path string) bool {
+	return path != "" && path != "prelude" && !strings.HasPrefix(path, ".") && !StdPath(path)
 }
 
 // trCall checks tr.key(name: value, ...).
@@ -96,7 +110,7 @@ func (c *Checker) trCall(e *syntax.CallExpr, fn *syntax.MemberExpr, tr *TrName) 
 		// the language where a binding calls it (and spawn can't).
 		c.ctx.readsState = true
 	}
-	if c.pkg != nil && (StdPath(c.pkg.Path) || strings.HasPrefix(c.pkg.Path, "@")) {
+	if c.pkg != nil && (StdPath(c.pkg.Path) || DependencyPath(c.pkg.Path)) {
 		c.errorf(fn.X, diag.TrInPackage, "tr is the app's catalogs: a package can't say their messages (take the text as a parameter)")
 	}
 	if e.Block != nil {
@@ -179,7 +193,7 @@ func (c *Checker) trArg(x syntax.Expr, p *CatalogParam, key string) {
 		if IsInvalid(t) || t == Int || isTime(t) {
 			return
 		}
-		c.errorf(x, diag.TypeMismatch, "%s is a date: a Time (time.now()), or nanoseconds since 1970, not %s", what, aType(t))
+		c.errorf(x, diag.TypeMismatch, "%s is a date: a Time (clock.now()), or nanoseconds since 1970, not %s", what, aType(t))
 	default: // String, Object
 		c.assign(x, String, what)
 	}
@@ -204,6 +218,21 @@ func TimeInstant(t Type) int {
 	}
 	for i, f := range n.Obj.Fields {
 		if f.Name == "instant" && f.Type == Int {
+			return i
+		}
+	}
+	return -1
+}
+
+// TimeOffset is the index of t's field offset, an int (std/time's
+// Time's: seconds east of UTC), or -1.
+func TimeOffset(t Type) int {
+	n, ok := t.(*Named)
+	if !ok || TimeInstant(t) < 0 {
+		return -1
+	}
+	for i, f := range n.Obj.Fields {
+		if f.Name == "offset" && f.Type == Int {
 			return i
 		}
 	}

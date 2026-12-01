@@ -167,29 +167,29 @@ fn tally(words: [string]) -> ([string: int], [int: [string]]) {
 }
 ```
 
-## Code for one platform
+## Code for one target
 
-`@platform` is the platform the app is built for, a `Platform`:
+`@target` is the target the app is built for, a `Target`:
 `.iOS`, `.android`, `.macOS`, `.windows`, `.linux` or `.web`. It's a
 constant, known as the app compiles: it isn't tracked, and it goes
 wherever a value does, a file's top level and a component's body
-included. A branch it decides that a platform doesn't take is no part
-of that platform's build: not its code, not its strings, not its
+included. A branch it decides that a target doesn't take is no part
+of that target's build: not its code, not its strings, not its
 views.
 
 ```asuka check
 import platform/device
 
-let saveKey = if @platform == .macOS { "⌘S" } else { "Ctrl+S" }
+let saveKey = if @target == .macOS { "⌘S" } else { "Ctrl+S" }
 
 component Toolbar {
   prop link: string
 
   Row {
-    if @platform == .iOS || @platform == .android {
+    if @target == .iOS || @target == .android {
       Button("Share") { on press { device.share(link) } }
     }
-    match @platform {
+    match @target {
       .macOS | .windows | .linux => Text("Save with {saveKey}")
       _ => Text("Saved as you go")
     }
@@ -197,20 +197,20 @@ component Toolbar {
 }
 ```
 
-That's so of an `if` and its `else if`s, of a `match @platform` (which
+That's so of an `if` and its `else if`s, of a `match @target` (which
 needn't cover `.unknown`: it's never that), of `&&`, `||` and `!` over
-`@platform`'s comparisons, and of an `if` among views, whose other
+`@target`'s comparisons, and of an `if` among views, whose other
 branch's views never exist. Every branch is still checked, whichever
-platform the app is built for: a platform's APIs are the same
-declarations on every platform, so a mistake in the Linux branch is an
-error when you build for iOS too. For declarations of a platform's
+target the app is built for: a package's APIs are the same
+declarations for every target, so a mistake in the Linux branch is an
+error when you build for iOS too. For declarations of a target's
 own, a file of its own is often clearer: see [Files for one
-platform](packages.md#files-for-one-platform).
+target](packages.md#files-for-one-target).
 
-`environment().platform` is the platform a view runs on, as the system
-says it (and as a test's `mount(…, platform:)` does): it's tracked, for
-views. What to build for a platform is `@platform`'s. An Apple TV app
-is built from the iOS app (`@platform` is `.iOS` there): a TV is
+`environment().target` is the target a view runs on, as the system
+says it (and as a test's `mount(…, target:)` does): it's tracked, for
+views. What to build for a target is `@target`'s. An Apple TV app
+is built from the iOS app (`@target` is `.iOS` there): a TV is
 `environment().tv`'s to tell ([TVs](../tv.md)); an Apple Watch app
 too, and a watch is `environment().watch`'s ([Apple
 Watch](../watch.md)).
@@ -220,7 +220,7 @@ Watch](../watch.md)).
 `@debug` is whether the app is a development build, a `bool`: true
 under `asuka dev`, `asuka run` and `asuka test`, false in what `asuka
 build` and `asuka publish` make. It's a constant too, folded as
-`@platform` is: what a release doesn't take, a debug menu, a staging
+`@target` is: what a release doesn't take, a debug menu, a staging
 server's address, logging you need only while you work, is no part of
 it.
 
@@ -232,17 +232,17 @@ component About {
 
   Column {
     Text("Version {version}")
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Development build, talking to {server}")
     }
   }
 }
 ```
 
-`!@debug` folds as well, and so do `&&` and `||` of it with `@platform`'s
+`!@debug` folds as well, and so do `&&` and `||` of it with `@target`'s
 comparisons. What follows a branch that's taken and returns is left out
 too: after `if !@debug { return cached }`, the rest of the block isn't
-in a release. That's so of `@platform`'s branches as well. Both branches are checked in every build, so the release
+in a release. That's so of `@target`'s branches as well. Both branches are checked in every build, so the release
 branch can't break unseen while you develop in the other one.
 
 Tests are a development build, as `asuka dev`'s is: `asuka test

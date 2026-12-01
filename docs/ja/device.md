@@ -49,7 +49,7 @@ Asuka のパッケージを使うと、ビューの外にあるデバイスの�
 
 `platform/device`、`platform/audio`、`platform/splash`、`platform/imageedit`、`platform/widget`、`platform/js`、`platform/secure`、`platform/preview`、`platform/print` は何も必要としません。
 
-リリースビルドでエンタイトルメントを使うには、アプリの App ID（developer.apple.com の Identifiers）でそのケイパビリティを有効にしておく必要があります。そうすれば、プロビジョニングプロファイルにもそのケイパビリティが含まれます。プロファイルに足りないケイパビリティがあると、`asuka build --platform ios` は何が足りないかを示して止まります。シミュレーター向けのビルドにはすべてが含まれます。
+リリースビルドでエンタイトルメントを使うには、アプリの App ID（developer.apple.com の Identifiers）でそのケイパビリティを有効にしておく必要があります。そうすれば、プロビジョニングプロファイルにもそのケイパビリティが含まれます。プロファイルに足りないケイパビリティがあると、`asuka build --target ios` は何が足りないかを示して止まります。シミュレーター向けのビルドにはすべてが含まれます。
 
 Asuka が書き込む利用目的の説明文は汎用的なもの（"To take a photo."）です。iOS と macOS はユーザーに許可を求めるときにこの文を表示するので、`asuka.toml` の `ios.usage` に独自の文を書いておきましょう。
 
@@ -99,7 +99,7 @@ macOS でも各パッケージは iOS と同じフレームワーク（AVFoundat
 
 ## Windows の場合
 
-Windows アプリは何も宣言しません。`asuka build --platform windows` はケイパビリティを書き込まず、Windows はデスクトップアプリに権限を求めません。ただし「設定」の「プライバシーとセキュリティ」にあるスイッチは、カメラ、マイク、位置情報に対して有効です。オフになっていると、カメラと録音はそれぞれの `notAllowed` エラーを、位置情報は `LocationError.denied` を投げます。
+Windows アプリは何も宣言しません。`asuka build --target windows` はケイパビリティを書き込まず、Windows はデスクトップアプリに権限を求めません。ただし「設定」の「プライバシーとセキュリティ」にあるスイッチは、カメラ、マイク、位置情報に対して有効です。オフになっていると、カメラと録音はそれぞれの `notAllowed` エラーを、位置情報は `LocationError.denied` を投げます。
 
 Windows では、各パッケージは Windows 自身のサービス（Media Foundation、WIC、WinRT、Windows Hello、SAPI、資格情報マネージャー）を通じて動きます。Windows で異なる点は次のとおりです。Windows に対応する機能がない場合、パッケージはその機能を持たないデバイスと同じように振る舞います。
 
@@ -145,7 +145,7 @@ Windows では、各パッケージは Windows 自身のサービス（Media Fou
 
 ## Linux の場合
 
-Linux アプリも何も宣言しません。Asuka が XDG デスクトップポータルを通す機能（ファイル、カメラ、位置情報、通知、メール、印刷、ファイルやリンクを開く、システムをスリープさせない）では、ポータルがいつもどおりユーザーに確認します。これは Flatpak のサンドボックスの中でも外でも同じように動きます。`asuka build --platform linux` が書き出す Flatpak マニフェストで、アプリがアクセスできるのはディスプレイ、GPU、ネットワーク、ポータルだけです。音を再生または録音するアプリ（`Video`、`platform/audio`、`platform/record`、`platform/transcribe` を使うもの）は、サウンドサーバーにもアクセスできます。パッケージが開くライブラリのうち GNOME ランタイムにないもの（`platform/pdf` の Poppler、`platform/transcribe` の PocketSphinx）は、マニフェストが一緒にビルドします。Asuka がポータルを通さずに使うサービス（Speech Dispatcher、連絡先とカレンダーの Evolution Data Server、接続の種類を調べる NetworkManager、iio-sensor-proxy、Video4Linux のカメラ）を使うには、それらへのアクセスを開く `finish-args` をマニフェストに追加する必要があります。追加しない場合、パッケージはそのサービスがないシステムと同じように振る舞います。後で届く通知にはサンドボックスの外の systemd が必要です。Flatpak の中では、アプリの実行中にしか表示されません（[プラットフォームごとの動作](#プラットフォームごとの動作)を参照）。
+Linux アプリも何も宣言しません。Asuka が XDG デスクトップポータルを通す機能（ファイル、カメラ、位置情報、通知、メール、印刷、ファイルやリンクを開く、システムをスリープさせない）では、ポータルがいつもどおりユーザーに確認します。これは Flatpak のサンドボックスの中でも外でも同じように動きます。`asuka build --target linux` が書き出す Flatpak マニフェストで、アプリがアクセスできるのはディスプレイ、GPU、ネットワーク、ポータルだけです。音を再生または録音するアプリ（`Video`、`platform/audio`、`platform/record`、`platform/transcribe` を使うもの）は、サウンドサーバーにもアクセスできます。パッケージが開くライブラリのうち GNOME ランタイムにないもの（`platform/pdf` の Poppler、`platform/transcribe` の PocketSphinx）は、マニフェストが一緒にビルドします。Asuka がポータルを通さずに使うサービス（Speech Dispatcher、連絡先とカレンダーの Evolution Data Server、接続の種類を調べる NetworkManager、iio-sensor-proxy、Video4Linux のカメラ）を使うには、それらへのアクセスを開く `finish-args` をマニフェストに追加する必要があります。追加しない場合、パッケージはそのサービスがないシステムと同じように振る舞います。後で届く通知にはサンドボックスの外の systemd が必要です。Flatpak の中では、アプリの実行中にしか表示されません（[プラットフォームごとの動作](#プラットフォームごとの動作)を参照）。
 
 Linux では、Asuka はポータルがあればポータルを通じて、ほかに GLib と GTK、そしてデスクトップにあるライブラリを通じて、デスクトップのサービスを使います。各ライブラリは初めて使うときに読み込まれます。ライブラリがないシステムでは、足りないものを示すエラーになります。
 
@@ -185,7 +185,7 @@ Linux では、Asuka はポータルがあればポータルを通じて、ほ�
 
 ## ブラウザーの場合
 
-ページは何も宣言しません。パッケージが初めてカメラ、マイク、位置情報、通知を必要としたときに、ブラウザーがユーザーに確認します。これらの API の多くは安全なページ、つまり `https` か `localhost` から配信されるページでしか使えません（`asuka dev --platform web` のアドレスは該当しますが、`--lan` のアドレスは該当しません）。各パッケージは Web の API を呼び出します。詳しくは [Web](web.md) を参照してください。通知と Web Push のための Service Worker についてもそこで説明しています。
+ページは何も宣言しません。パッケージが初めてカメラ、マイク、位置情報、通知を必要としたときに、ブラウザーがユーザーに確認します。これらの API の多くは安全なページ、つまり `https` か `localhost` から配信されるページでしか使えません（`asuka dev --target web` のアドレスは該当しますが、`--lan` のアドレスは該当しません）。各パッケージは Web の API を呼び出します。詳しくは [Web](web.md) を参照してください。通知と Web Push のための Service Worker についてもそこで説明しています。
 
 | パッケージ | ブラウザーの場合 |
 | --- | --- |
@@ -390,7 +390,7 @@ component Reader {
 }
 ```
 
-フレームは画像であり、カメラのピクセルバッファーではありません。1 秒に数枚で済む処理（ページやラベル、顔を読み取るなど）のためのもので、カメラ本来のフレームレートでフレームごとに行う処理は、ネイティブパッケージのコードで書くべきものです。
+フレームは画像であり、カメラのピクセルバッファーではありません。1 秒に数枚で済む処理（ページやラベル、顔を読み取るなど）のためのもので、カメラ本来のフレームレートでフレームごとに行う処理は、プラットフォームパッケージのコードで書くべきものです。
 
 ## ビデオの録画：platform/record
 
@@ -1571,7 +1571,7 @@ component Shared {
 
 `asuka dev` では、アプリの `shareTarget` にかかわらず、開発用アプリがあらゆる共有を受け取ります。
 
-リンクの先が何か（ページ、画像、動画）を調べるのはアプリの役目で、`std/http` を使います。expo-sharing の「resolved」ペイロードに当たる処理を、Asuka で書くことになります。
+リンクの先が何か（ページ、画像、動画）を調べるのはアプリの役目で、`platform/http` を使います。expo-sharing の「resolved」ペイロードに当たる処理を、Asuka で書くことになります。
 
 ### アプリ独自の共有シート：platform/sharesheet
 
@@ -1636,7 +1636,7 @@ app {
 
 シートは独立したルートで、iOS が共有拡張機能を動かすのと同じく、独立したプロセスで動きます。**iOS** ではアプリの共有拡張機能で、iOS がシートとして表示し、アプリと共有するフレームワークにあるアプリのコードを動かします。**Android** では `:share` プロセスの Activity で、共有元のアプリの上に Material のボトムシートとして表示されます（下にドラッグする、外側をタップする、戻るのいずれでもキャンセルになります）。シートが閉じるとプロセスも終わります。ファイルの `path` はシートが閉じるまでしか使えないので、アプリで残すものはコピーしてください。
 
-アプリが保存しているものは、シートからも同じように使えます。アプリのファイル（`std/fs` のアプリ用ディレクトリと、そこにある SQLite のデータベース）、`std/storage` の値、`platform/secure` です。Android では二つのプロセスがアプリのファイルを共有します。iOS では、アプリのファイルと値は、シート付きで初めて起動したときに一度だけ App Group（`group.<app ID>`）に移され、キーチェーンのアクセスグループも拡張機能と共有されます。実機向けビルドのプロビジョニングプロファイルには App Groups の機能が必要です（[配布](shipping.md#ios)を参照）。アプリの実行中にシートが書き込んだ内容は、アプリには通知されません。アプリが前面に戻ったときに読み直してください。
+アプリが保存しているものは、シートからも同じように使えます。アプリのファイル（`platform/fs` のアプリ用ディレクトリと、そこにある SQLite のデータベース）、`platform/storage` の値、`platform/secure` です。Android では二つのプロセスがアプリのファイルを共有します。iOS では、アプリのファイルと値は、シート付きで初めて起動したときに一度だけ App Group（`group.<app ID>`）に移され、キーチェーンのアクセスグループも拡張機能と共有されます。実機向けビルドのプロビジョニングプロファイルには App Groups の機能が必要です（[配布](shipping.md#ios)を参照）。アプリの実行中にシートが書き込んだ内容は、アプリには通知されません。アプリが前面に戻ったときに読み直してください。
 
 アプリが `sharesheet.active` を使っていると、Asuka はアプリを開くだけの拡張機能の代わりにシートをビルドします。このとき iOS では、アプリのコードがフレームワークになり、Xcode が拡張機能とコードを共有するのと同じように、アプリと拡張機能の両方がそれを読み込みます。シートがあってもアプリのサイズは増えません。デスクトップとブラウザーでは、アプリはほかのアプリの共有メニューに出てこないので、`active()` は false です。
 
@@ -1798,7 +1798,7 @@ app { Root() }
 
 `f` は表示するプッシュ通知を返します。`none` を返したり、エラーを投げたりすると、プッシュ通知は届いたまま表示されます。書き換えは、届いた順に一つずつ行われます。`image` はダウンロードして添付されます。`from` は、`notify.Notification` の `from` と同じように、通知を会話のメッセージにします。`push.stopRewriting()` を呼ぶと、また届いたまま表示されるようになります。
 
-**iOS** では、Notification Service Extension で書き換えます。`asuka build` は、`push.rewrite` を使うアプリにこの拡張機能を作ります。iOS は、`aps` に `"mutable-content": 1`（と、書き換えに失敗したときに表示される `alert`）を持つプッシュ通知ごとに拡張機能を起動します。拡張機能は、バックグラウンドでの起動と同じように画面なしでアプリを動かし、アプリが `push.rewrite` を呼んだ時点で書き換えが走ります。そのため、ルートが起動時に行う処理は軽くしておくか、拡張機能でのルートを `rewrite` を呼ぶだけのものにしてください（拡張機能の中では `push.inExtension()` が true です：`if push.inExtension() { Rewrites() } else { Root() }`）。iOS が与える時間はおよそ 30 秒、メモリは 24 MB で、時間切れになるとプッシュ通知は届いたまま表示されます。アプリが保存しているものは拡張機能でも同じです。ファイルと `std/storage` の値は両者が共有する App Group に、キーチェーンの項目（`platform/secure`）はアプリのアクセスグループにあります。リリースビルドには、拡張機能の Bundle ID（アプリの ID に `.notification` を付けたもの）用のプロビジョニングプロファイルが必要で、App Groups の機能とアプリの App Group を含んでいなければなりません（`asuka.toml` の `ios.notificationProfile` で指定できます。省略時はインストール済みのものから最も合うものを選びます）。iOS では、書き換えでプッシュ通知を非表示にすることはできません。シミュレーターがこの拡張機能を動かすのは APNs から届いたプッシュ通知だけで、`xcrun simctl push` で送ったものには動きません。
+**iOS** では、Notification Service Extension で書き換えます。`asuka build` は、`push.rewrite` を使うアプリにこの拡張機能を作ります。iOS は、`aps` に `"mutable-content": 1`（と、書き換えに失敗したときに表示される `alert`）を持つプッシュ通知ごとに拡張機能を起動します。拡張機能は、バックグラウンドでの起動と同じように画面なしでアプリを動かし、アプリが `push.rewrite` を呼んだ時点で書き換えが走ります。そのため、ルートが起動時に行う処理は軽くしておくか、拡張機能でのルートを `rewrite` を呼ぶだけのものにしてください（拡張機能の中では `push.inExtension()` が true です：`if push.inExtension() { Rewrites() } else { Root() }`）。iOS が与える時間はおよそ 30 秒、メモリは 24 MB で、時間切れになるとプッシュ通知は届いたまま表示されます。アプリが保存しているものは拡張機能でも同じです。ファイルと `platform/storage` の値は両者が共有する App Group に、キーチェーンの項目（`platform/secure`）はアプリのアクセスグループにあります。リリースビルドには、拡張機能の Bundle ID（アプリの ID に `.notification` を付けたもの）用のプロビジョニングプロファイルが必要で、App Groups の機能とアプリの App Group を含んでいなければなりません（`asuka.toml` の `ios.notificationProfile` で指定できます。省略時はインストール済みのものから最も合うものを選びます）。iOS では、書き換えでプッシュ通知を非表示にすることはできません。シミュレーターがこの拡張機能を動かすのは APNs から届いたプッシュ通知だけで、`xcrun simctl push` で送ったものには動きません。
 
 **Android** では、FCM のデータメッセージをアプリのプロセスで書き換えます。アプリが動いていなければ画面なしで起動し、10 秒ほどのうちに書き換えてから通知を表示します。書き換えたあとにタイトルも本文もないデータメッセージは表示されません。アプリがバックグラウンドにあるときに届いた通知メッセージは、書き換えずに Firebase が表示します。書き換えたい場合はデータメッセージを送ってください。
 
@@ -2072,7 +2072,7 @@ Linux には持ち主を確認するシステムのプロンプトがありま�
 パスキーを使うと、ユーザーはパスワードなしでサインインできます。デバイスがアプリのサーバー用に作る鍵ペアで、Face ID、指紋、デバイスのロックで解除し、ユーザーのパスワードマネージャー（iCloud キーチェーン、Google パスワードマネージャー、ユーザーが選んだほかのもの）が同期します。中身は Web と同じ WebAuthn です。サーバーがオプションを作り、返ってきたものを検証します。そのため、サイト向けにパスキーを提供しているサーバーは、同じコードのままアプリにもパスキーを提供できます。
 
 ```asuka check
-import std/http
+import platform/http
 import platform/passkey
 
 let server = "https://example.com"
@@ -2155,7 +2155,7 @@ component Memo {
 ```asuka check
 import platform/webrtc
 import std/json
-import std/websocket
+import platform/websocket
 
 screen Call(room: string) {
   let peer = webrtc.Peer(webrtc.Config(iceServers: [
@@ -2758,7 +2758,7 @@ component Level {
 
 - `sensors.accelerometer(every:)`、`gyroscope(every:)`、`magnetometer(every:)` は、ほぼ指定した間隔ごとに `Vector`（`x`、`y`、`z`、`time`）を返します。単位は、加速度が g、回転が毎秒のラジアン、磁場がマイクロテスラ（キャリブレーション済み）です。
 - `sensors.motion(every:)` は、複数のセンサーを統合したデバイスの動きです。`gravity` とユーザーによる `acceleration`（g 単位）、`rotation`、そして `attitude` を返します。`attitude` は、デバイスの軸を東・北・上（East-North-Up）の座標に変換する `matrix`、`heading`（磁北からの角度。磁気センサーがなければ -1）、`pitch` と `roll` を持ちます。
-- `sensors.pressure(every:)` は気圧計（ヘクトパスカルと、高度の変化）、`sensors.light(every:)` は周囲の明るさ（ルクス。Android、Linux）、`sensors.stepUpdates()` は監視を始めてからの歩数です。`sensors.steps(from:, to:)`（時刻は `time.now()` が返す形式）は iOS の歩数の履歴（1 週間分）を読みます。ほかのプラットフォームでは `SensorError.notAvailable` を投げます。
+- `sensors.pressure(every:)` は気圧計（ヘクトパスカルと、高度の変化）、`sensors.light(every:)` は周囲の明るさ（ルクス。Android、Linux）、`sensors.stepUpdates()` は監視を始めてからの歩数です。`sensors.steps(from:, to:)`（時刻は `clock.now()` が返す形式）は iOS の歩数の履歴（1 週間分）を読みます。ほかのプラットフォームでは `SensorError.notAvailable` を投げます。
 - `sensors.available(sensor)` は、デバイスにそのセンサーがあるかどうかを返します（`Sensor.all` ですべてのセンサーを列挙できます）。シミュレーターやエミュレーターには、センサーがほとんどありません。Mac と PC にはセンサーがありません。Linux では、2-in-1 やタブレットで光センサーと、加速度センサーによる向きが使えます（iio-sensor-proxy）。ブラウザーでは Generic Sensor API かデバイスモーションイベントが使えますが、気圧計と歩数計はありません。デバイスにないセンサーのストリームは `notAvailable` を投げます。
 - `sensors.simulate(json)` は、モーションセンサーのない iOS シミュレーターに、Core Motion の形式で読み取り値を送ります（`kind` は 0 が加速度センサー、3 がモーション。ほかに `acceleration`、`gravity`、`user`、`rotation`、`field`）。
 
@@ -2781,7 +2781,7 @@ test "lying face up" {
 
 ```asuka check
 import platform/health
-import std/time
+import platform/clock
 
 component Steps {
   state steps = 0.0
@@ -2800,7 +2800,7 @@ component Steps {
     }
     do {
       if try await health.request(read: [.steps]) {
-        steps = try await health.total(.steps, from: time.now().startOfDay(), to: time.now())
+        steps = try await health.total(.steps, from: clock.now().startOfDay(), to: clock.now())
       }
     } catch e {
       note = e.message
@@ -3118,9 +3118,10 @@ fn showToday(meeting: time.Time) {
 `Entry` の `layout` を使うと、テンプレートの代わりにアプリが決めたレイアウトでウィジェットを描きます。ウィジェットに表示できる部品のツリーで、プラットフォームがレイアウトして描画します（iOS の拡張では SwiftUI のビュー、Android では App Widget のビュー）。ウィジェットは動いているアプリが描くのではなく、アプリが最後に設定した内容をホーム画面が描くからです。`sizes` で、サイズごとに専用のレイアウトを指定できます。
 
 ```asuka check
-import std/fs
+import platform/fs
 import std/time
 import platform/widget
+import platform/clock
 
 fn energy(now: time.Time) -> widget.Layout = widget.row([
   widget.image("cover").frame(width: 56, height: 56).background(.clear, radius: 12),
@@ -3134,7 +3135,7 @@ fn energy(now: time.Time) -> widget.Layout = widget.row([
 
 async fn showEnergy() throws {
   widget.setImage("cover", try await fs.readAsset("cover.png"))
-  let now = time.now()
+  let now = clock.now()
   widget.set("energy", widget.Entry(url: "myapp://energy", layout: energy(now), sizes: [
     .small: widget.column([
       widget.text("Energy", font: .caption.bold()),
@@ -3154,7 +3155,7 @@ async fn showEnergy() throws {
 
 ```asuka check
 import platform/widget
-import std/store
+import platform/store
 
 fn showLights() {
   let on: bool = store.read("lights", false)
@@ -3463,7 +3464,7 @@ app { Root() }
 
 レポートの `text` は、プラットフォームが渡す内容そのもの（Asuka のクラッシュ出力、スタックトレース、tombstone、ANR のトレース）です。`threads` は、それらのスタックをフレームに分解したもので、クラッシュしたスレッドが先頭に来ます。Asuka のフレームは `function`、`file`、`line` を持ちます。ネイティブのフレームは、`binary`、バイナリの UUID（Mach-O）またはビルド ID（ELF）である `binaryId`、`address`、バイナリ内の `offset` を持ちます。サービスがビルドのシンボルを使ってシンボル化するには、これらの情報が必要です（[配布](shipping.md#クラッシュレポート用のシンボル)を参照）。
 
-**Sentry や Crashlytics への送信。** Sentry には、各レポートからイベントを作って送ります（送り先はエンベロープのエンドポイント `https://<host>/api/<project>/envelope/` で、DSN のキーを付けます）。`exception.values[0]` の `type` に `kind`、`value` に `message`、`stacktrace.frames` にクラッシュしたスレッドのフレームを入れます。フレームは外側から順に並べ（Sentry の順序で、`Thread` とは逆です）、それぞれ `function`、`filename`、`lineno` を、ネイティブのフレームなら `instruction_addr` と `package` を持たせます。また `debug_meta.images` には、フレームに出てくる各バイナリを `{"type": "macho", "debug_id": binaryId, "image_addr": address - offset}`（Android では `"elf"`）として入れます。こうすると、`sentry-cli` でアップロードした dSYM やシンボルが適用されます。`context` は `contexts`、`tags`、`breadcrumbs` に入れます。Crashlytics には、送信先となる公開のエンドポイントがありません。レポートを自分のサーバーに送るか、独自のネイティブパッケージ（[ネイティブコード](native.md)）から Crashlytics の SDK に致命的でないエラーとして記録してください。どちらの場合も、App Store の審査ではクラッシュデータについて尋ねられます。送信するなら、そのことを申告してください（`asuka.toml` の `ios.collected` に `{type = "CrashData", purposes = ["AppFunctionality"]}`）。
+**Sentry や Crashlytics への送信。** Sentry には、各レポートからイベントを作って送ります（送り先はエンベロープのエンドポイント `https://<host>/api/<project>/envelope/` で、DSN のキーを付けます）。`exception.values[0]` の `type` に `kind`、`value` に `message`、`stacktrace.frames` にクラッシュしたスレッドのフレームを入れます。フレームは外側から順に並べ（Sentry の順序で、`Thread` とは逆です）、それぞれ `function`、`filename`、`lineno` を、ネイティブのフレームなら `instruction_addr` と `package` を持たせます。また `debug_meta.images` には、フレームに出てくる各バイナリを `{"type": "macho", "debug_id": binaryId, "image_addr": address - offset}`（Android では `"elf"`）として入れます。こうすると、`sentry-cli` でアップロードした dSYM やシンボルが適用されます。`context` は `contexts`、`tags`、`breadcrumbs` に入れます。Crashlytics には、送信先となる公開のエンドポイントがありません。レポートを自分のサーバーに送るか、独自のプラットフォームパッケージ（[プラットフォームパッケージ](native.md)）から Crashlytics の SDK に致命的でないエラーとして記録してください。どちらの場合も、App Store の審査ではクラッシュデータについて尋ねられます。送信するなら、そのことを申告してください（`asuka.toml` の `ios.collected` に `{type = "CrashData", purposes = ["AppFunctionality"]}`）。
 
 **プラットフォームごとの違い。** iOS では、レポートを読むアプリにだけ MetricKit をリンクし、MetricKit は診断情報を共有拡張機能ではなくアプリに届けます。MetricKit は iOS 17 以降ではクラッシュのプロセス ID を持っているので、その実行のコンテキストと結び付けられます。それより前のバージョンでは、クラッシュの直前の実行と結び付けます。シミュレーターでは MetricKit は診断情報を届けません。Android では追加の設定は要りませんが、Android 11 より前にはネイティブクラッシュと ANR の記録がありません。macOS では、MetricKit は macOS 12 から使えます。アプリを終了させた、捕捉されない Objective-C の例外は、MetricKit のクラッシュとして報告されます（メインスレッドの例外は AppKit が捕捉してログに出力します）。Windows エラー報告は、これまでどおり記録を残します。ブラウザーでは、記録はアプリのファイル（IndexedDB）に置かれ、次の起動時に読まれます。捕捉されなかった JavaScript のエラー（Asuka のものでも、アプリの `web/*.js` のものでも）は、その場で `"exception"` レポートになります。致命的なエラーとしては扱われず（ページは動き続けます）、その実行のコンテキストが付きます。1 回の実行につき最大 20 件で、同じエラーは一度だけです。ページはオリジンの `localStorage` に自分の実行が生きていることを記録するので、同じアプリのほかの開いているページがその記録に手を出すことはありません。`asuka test` では記録は残らず、`reports()` は何も渡さずに終わり、ほかの関数は何もしません。
 

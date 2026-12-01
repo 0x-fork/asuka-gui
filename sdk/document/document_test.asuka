@@ -1,4 +1,4 @@
-import std/fs
+import platform/fs
 import std/time
 
 fn textDoc(path: string) -> Document<string> = open(path, read: data => data.string(), write: text => text.bytes())

@@ -1,8 +1,8 @@
-// std/sqlite's runtime (std/sqlite: its native fns are these builtins).
-// SQLite is std/sqlite's C (its asuka.toml's [c]: the SQLite amalgamation
-// and std/sqlite/csrc/asq.c), linked statically into the apps that import
-// std/sqlite (core/link: ak_link_sqlite) and called a whole statement at
-// a time through its one entry point, asq_call (std/sqlite/csrc/asq.h).
+// platform/sqlite's runtime (platform/sqlite: its native fns are these builtins).
+// SQLite is platform/sqlite's C (its asuka.toml's [c]: the SQLite amalgamation
+// and platform/sqlite/csrc/asq.c), linked statically into the apps that import
+// platform/sqlite (core/link: ak_link_sqlite) and called a whole statement at
+// a time through its one entry point, asq_call (platform/sqlite/csrc/asq.h).
 // Statements run on a thread of their own, one after another (so a write
 // is seen by the query after it), and their rows come back as one buffer,
 // which rows() decodes on the main thread straight into the program's
@@ -27,9 +27,9 @@
 // written, and the same for the tables read.
 //
 // On the web (no threads) SQLite is the page's: its SQLite worker
-// (platform/web/src/sqlite-worker.js) runs std/sqlite's C built to a
+// (platform/web/src/sqlite-worker.js) runs platform/sqlite's C built to a
 // WebAssembly module of its own (asqlite.wasm, which the CLI builds for
-// the apps that import std/sqlite), and the calls here go to it
+// the apps that import platform/sqlite), and the calls here go to it
 // (js_sqlite_send) and come back as the same answers (asuka_sqlite_done),
 // the rows decoded here as on the other platforms. The page's main thread
 // can't wait for the worker, so what runs on the main thread elsewhere
@@ -106,7 +106,7 @@ static void stmt_in(ak_buf *in, uint8_t flags, const ak_str *sql, const ak_bytes
 // NULL (with the error thrown) in a build without it.
 static asq_fn lib(bool throw_) {
 	asq_fn f = ak_link_sqlite;
-	if (!f && throw_) ak_throw_msg("sqlite: this build has no SQLite: it's linked into the apps that import std/sqlite");
+	if (!f && throw_) ak_throw_msg("sqlite: this build has no SQLite: it's linked into the apps that import platform/sqlite");
 	return f;
 }
 

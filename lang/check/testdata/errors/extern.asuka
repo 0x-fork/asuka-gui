@@ -83,7 +83,7 @@ fn crosses(db: Db) {
 // type's, a native object), a C pointer. They're the main thread's, and
 // on the web a spawn's worker has its own memory and no host.
 extern fn make_ptr() -> Pointer
-native interface Thing {
+platform interface Thing {
   fn f() -> int
 }
 let theDb = db_open("x")

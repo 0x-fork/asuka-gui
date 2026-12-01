@@ -1506,7 +1506,7 @@ component Clock {
   bar app does.
 
 Whether there's a main window is decided as the app compiles, by what
-its code can show on the platform it's built for (an `if @platform`
+its code can show on the platform it's built for (an `if @target`
 takes that platform's branch), not by what its state shows: a block
 that may show a view has a main window, empty while it shows none. On
 the web the tab is the main window, which shows nothing then; on a

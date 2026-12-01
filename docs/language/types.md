@@ -71,7 +71,7 @@ let table = row("asuka", 12500, 0.4) // asuka     12,500   40.0%
 ```
 
 A width counts characters (code points), not how wide a terminal draws
-them: `std/term`'s `textWidth`, `padEnd` and `fit` count its columns
+them: `std/text`'s `width`, `padEnd` and `fit` count its columns
 (Chinese, Japanese and Korean characters and emoji take two),
 [Programs](../programs.md#an-aligned-table).
 

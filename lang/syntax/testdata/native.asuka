@@ -1,10 +1,10 @@
 /// Taps the user feels.
-pub native interface Haptics {
+pub platform interface Haptics {
   fn impact(style: Impact)
   async fn prepare() throws -> bool
 }
 
-pub native component MapView(region: Region) {
+pub platform component MapView(region: Region) {
   prop pins: [Pin] = []
   event regionChanged(region: Region)
 }

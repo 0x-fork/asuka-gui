@@ -1,5 +1,5 @@
-// tls.h: std/net's TLS (tls.c), as the threads that own sockets call it:
-// std/net's net thread (net.c) and each HTTP server's (httpserver.c). A
+// tls.h: platform/net's TLS (tls.c), as the threads that own sockets call it:
+// platform/net's net thread (net.c) and each HTTP server's (httpserver.c). A
 // session sits between a connection's socket and its buffers: it reads
 // and writes the socket itself (non-blocking), and what's above it reads
 // and writes plaintext.
@@ -108,10 +108,10 @@ extern int64_t ak_tls_clock_shift;
 int ak_tls_cached(int64_t config);
 #endif
 
-// ak_net_tls_start upgrades connection h (std/net's) to TLS on the net
+// ak_net_tls_start upgrades connection h (platform/net's) to TLS on the net
 // thread, with configuration config as the client (verifying
 // server_name) or the server, and returns the future of its handshake
-// (timeout_ns > 0: given up past it): what it agreed, as std/net's Asuka
+// (timeout_ns > 0: given up past it): what it agreed, as platform/net's Asuka
 // reads it (tls.c's tls.upgrade). config 0: h is TLS already (a TLS
 // listener's): its handshake's. tls.c's builtins call it; it's net.c's.
 struct ak_future *ak_net_tls_start(int64_t h, int64_t config, const char *server_name, bool server, int64_t timeout_ns);

@@ -19,7 +19,7 @@ import (
 	"github.com/egoist/asuka/std"
 )
 
-// std/http's streamed bodies, std/websocket and their TLS settings on
+// platform/http's streamed bodies, platform/websocket and their TLS settings on
 // Windows (their desktop/'s C: WinHTTP), as platform/desktop's
 // TestStdLinux runs them on Linux: its testdata/streams apps against
 // internal/testserver (over HTTPS too, a test authority's certificate),

@@ -226,8 +226,8 @@ func TestParseExpr(t *testing.T) {
 		{"x.y ** 2", "(** (. x y) 2)"},
 		{"try f() ** 2", "(try (** (call f) 2))"},
 		// Compile-time constants.
-		{"@platform == .linux", "(== @platform .linux)"},
-		{"!(@platform == .web) && x", "(&& (! (paren (== @platform .web))) x)"},
+		{"@target == .linux", "(== @target .linux)"},
+		{"!(@target == .web) && x", "(&& (! (paren (== @target .web))) x)"},
 		{"@ platform", "BAD"},
 		{`@define("API", 3) + 1`, `(+ (@define (str "API") 3) 1)`},
 		{`@define ("API")`, `(call @define (str "API"))`},
@@ -437,7 +437,7 @@ func TestParseItems(t *testing.T) {
 
 func TestParseDecls(t *testing.T) {
 	tests := []struct{ src, want string }{
-		{"import std/http", "*syntax.ImportDecl"},
+		{"import platform/http", "*syntax.ImportDecl"},
 		{"import ./components.{Row, Card} as c", "*syntax.ImportDecl"},
 		{"component Row<T>(item: T, n: int = 0) { }", "*syntax.ComponentDecl"},
 		{"pub screen Inbox(mailbox: Mailbox) { title: \"Inbox\" }", "*syntax.ScreenDecl"},
@@ -451,8 +451,8 @@ func TestParseDecls(t *testing.T) {
 		{"style card { padding: 16 }", "*syntax.StyleDecl"},
 		{"state theme: Theme = .system", "*syntax.StateDecl"},
 		{"let total = items.count", "*syntax.LetDecl"},
-		{"native interface Haptics { fn impact(style: Impact) }", "*syntax.InterfaceDecl"},
-		{"native component MapView(region: Region) { prop pins: [Pin] = []; event moved(r: Region) }", "*syntax.ComponentDecl"},
+		{"platform interface Haptics { fn impact(style: Impact) }", "*syntax.InterfaceDecl"},
+		{"platform component MapView(region: Region) { prop pins: [Pin] = []; event moved(r: Region) }", "*syntax.ComponentDecl"},
 		{"app { Counter() }", "*syntax.AppDecl"},
 		{"test \"counts\" { await idle() }", "*syntax.TestDecl"},
 		{"test \"reverses\" (xs: [int], s: string) { expect(xs == xs) }", "*syntax.TestDecl"},
@@ -476,14 +476,14 @@ func TestParseDecls(t *testing.T) {
 	if d := f.Imports[0]; !d.Relative || d.PathString() != "./a/b" || len(d.Names) != 2 || d.Alias.Name != "z" {
 		t.Errorf("import: %+v", d)
 	}
-	f = parseOK(t, "import @acme/line-charts as lc\nimport @acme/charts.v2\nimport charts2")
-	for i, want := range []string{"@acme/line-charts", "@acme/charts.v2", "charts2"} {
+	f = parseOK(t, "import ./line-charts as lc\nimport ./charts.v2\nimport charts2")
+	for i, want := range []string{"./line-charts", "./charts.v2", "charts2"} {
 		if got := f.Imports[i].PathString(); got != want {
 			t.Errorf("import %d: %q, want %q", i, got, want)
 		}
 	}
 	if f.Imports[0].Alias == nil || f.Imports[0].Alias.Name != "lc" {
-		t.Errorf("scoped import's alias: %+v", f.Imports[0])
+		t.Errorf("a directory's import's alias: %+v", f.Imports[0])
 	}
 	f = parseOK(t, "enum E: Error { a, b(int), c(code: int, String)\n fn f() { } }")
 	if e := f.Decls[0].(*EnumDecl); len(e.Cases) != 3 || len(e.Members) != 1 || e.Cases[2].Params.List[0].Label.Name != "code" || e.Cases[2].Params.List[1].Label != nil {
@@ -498,9 +498,9 @@ func TestParseDecls(t *testing.T) {
 	if e := f.Decls[1].(*EnumDecl); len(e.Members) != 1 {
 		t.Errorf("enum constants: %s", printed(e))
 	}
-	f = parseOK(t, "native component MapView(region: Region) { prop pins: [Pin] = []; event moved(r: Region) }")
+	f = parseOK(t, "platform component MapView(region: Region) { prop pins: [Pin] = []; event moved(r: Region) }")
 	if c := f.Decls[0].(*ComponentDecl); !c.Native.IsValid() || len(c.Body.Items) != 2 {
-		t.Errorf("native component: %s", printed(c))
+		t.Errorf("platform component: %s", printed(c))
 	}
 	f = parseOK(t, "/// Doc one.\n/// Doc two.\npub fn f() {}")
 	if d := f.Decls[0].(*FuncDecl); d.Doc() != "Doc one.\nDoc two." || !d.Pub.IsValid() {

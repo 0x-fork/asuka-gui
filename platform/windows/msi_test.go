@@ -132,7 +132,7 @@ $c.Thumbprint`)
 	msi := map[string]string{}
 	for _, v := range []string{"1.0.0", "1.1.0"} {
 		out := filepath.Join(local, v)
-		c := exec.Command("go", "run", "./cmd/asuka", "build", "--platform", "windows", "--arch", w.arch, "--version", v, "--package", "msi", "-o", out, app)
+		c := exec.Command("go", "run", "./cmd/asuka", "build", "--target", "windows", "--arch", w.arch, "--version", v, "--package", "msi", "-o", out, app)
 		c.Dir = root
 		signWith := ""
 		if v == "1.1.0" {

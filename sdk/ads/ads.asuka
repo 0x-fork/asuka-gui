@@ -228,7 +228,7 @@ pub struct FullScreenAd {
 /// A banner ad from the ad unit: Google's adaptive banner by default, as
 /// wide as it's laid out. Place it at the top or the bottom of a screen,
 /// clear of what the user taps.
-pub native component Banner(unit: string) {
+pub platform component Banner(unit: string) {
   prop size: BannerSize = .adaptive
   prop request: Request = Request()
   /// An ad is shown (each one, as it refreshes).
@@ -249,7 +249,7 @@ pub native component Banner(unit: string) {
 // The platform's
 
 /// Google's Mobile Ads SDK and its User Messaging Platform.
-native interface Mobile {
+platform interface Mobile {
   /// Starts the SDK, once: later calls return at once.
   async fn start()
   fn configure(settings: Settings)
@@ -266,7 +266,7 @@ native interface Mobile {
 }
 
 /// A full-screen ad, loaded.
-native interface Loaded {
+platform interface Loaded {
   /// Shows it; once it's closed, the reward it gave (none: none earned).
   async fn show() -> Reward?
   fn close()
@@ -413,7 +413,7 @@ pub async fn appOpen(unit: string, request: Request = Request()) throws -> FullS
 /// while developing, with Google's sample app ID in asuka.toml's [ads],
 /// and the app's own units in a release.
 pub fn testUnit(format: Format) -> string {
-  if @platform == .android {
+  if @target == .android {
     return match format {
       .banner => "ca-app-pub-3940256099942544/9214589741"
       .interstitial => "ca-app-pub-3940256099942544/1033173712"

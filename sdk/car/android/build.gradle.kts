@@ -1,5 +1,5 @@
 // The car package's Kotlin for Android: a library module the Asuka CLI
-// builds into the apps that import the package (asuka native). Android
+// builds into the apps that import the package (asuka platform generate). Android
 // Auto's templates are the Car App Library's (androidx.car.app 1.7, built
 // with Kotlin 1.8, which the host's Kotlin reads).
 plugins {

@@ -1,4 +1,4 @@
-// A native interface without its platform's code: making one throws.
+// A platform interface without its platform's code: making one throws.
 
 enum KitchenError: Error {
   /// kitchen: busy
@@ -8,7 +8,7 @@ enum KitchenError: Error {
   fn message() -> string = "kitchen: busy"
 }
 
-native interface Oven {
+platform interface Oven {
   fn heat(to: int) -> int
   async fn bake(minutes: int)
 }

@@ -90,7 +90,7 @@ func runWebNode(t *testing.T, src string, opts *compile.Options, extra ...string
 }
 
 // A release build's app on the web: compiled to C (lang/cgen) into the
-// core's WebAssembly, as asuka build --platform web makes it, where a
+// core's WebAssembly, as asuka build --target web makes it, where a
 // pointer is 4 bytes and a value 8: arrays of structs mapped, filtered and
 // sorted whole (a map gave one element of three once).
 func TestWebRelease(t *testing.T) {
@@ -198,7 +198,7 @@ done
 	}
 }
 
-// asqliteWasm is std/sqlite's C for the web, its SQLite worker's module
+// asqliteWasm is platform/sqlite's C for the web, its SQLite worker's module
 // (appbuild.SQLiteWasm: built into the cache, with Zig).
 func asqliteWasm(t *testing.T) string {
 	t.Helper()
@@ -209,7 +209,7 @@ func asqliteWasm(t *testing.T) string {
 	return p
 }
 
-// std/sqlite on the web: the core's calls go to the page's SQLite
+// platform/sqlite on the web: the core's calls go to the page's SQLite
 // worker and come back decoded; open and migrate run before what follows
 // them, and a failed migration fails the next statement; a live query
 // follows the writes; spawn's workers open the app's database at init
@@ -250,7 +250,7 @@ done
 	}
 }
 
-// std/log on the web: an app's lines to the console by level (debug and
+// platform/log on the web: an app's lines to the console by level (debug and
 // info on Node's stdout; warn on its stderr), each its message and its
 // fields; and to the page's log (asuka dev's terminal; run.mjs's here),
 // with their level.

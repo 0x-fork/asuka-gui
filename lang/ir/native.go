@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/asuka/lang/syntax"
 )
 
-// Native packages (LOWERING.md "Native packages"): a native interface's
+// Native packages (LOWERING.md "Native packages"): a platform interface's
 // objects are the runtime's, made and called through the native.*
 // builtins, with the package's errors and the values' descriptors.
 
@@ -81,7 +81,7 @@ func (b *fb) nativeMethodCall(e *syntax.CallExpr, call *check.Call, recv *int, d
 	return r
 }
 
-// ifaceOf is the native interface a receiver's type is.
+// ifaceOf is the platform interface a receiver's type is.
 func (l *Lowerer) ifaceOf(t check.Type) *check.TypeName {
 	if n, ok := check.Unopt(t).(*check.Named); ok {
 		return n.Obj
@@ -181,13 +181,13 @@ func (l *Lowerer) finishNativeErrors() {
 	l.pendingNative = nil
 }
 
-// nativeBody is a native fn's body: a call of the runtime's builtin
+// nativeBody is a platform fn's body: a call of the runtime's builtin
 // <package>.<name> (a method's: <package>.<Type>.<name>, its receiver
 // first), awaited when it's async.
 func (b *fb) nativeBody(f *check.Function, params []int) {
 	name := f.Pkg.Name + "." + f.Name()
 	if pre := f.Decl.NativePrefix; pre != nil {
-		// native(prefix) fn: a table of its own (LOWERING.md).
+		// platform(prefix) fn: a table of its own (LOWERING.md).
 		name = pre.Name + "." + f.Name()
 	}
 	args := params
@@ -196,6 +196,12 @@ func (b *fb) nativeBody(f *check.Function, params []int) {
 		if s := b.ctx.Self; s != nil {
 			args = append([]int{b.vars[s]}, params...)
 		}
+	}
+	// What a value made at build time may call (consts.go).
+	if f.Decl.Pure.IsValid() {
+		b.l.pureNatives[name] = true
+	} else {
+		b.l.nativeNames[name] = true
 	}
 	// A generic one gets each type argument's descriptor after its
 	// parameters (core/src/rt/json.h's; "-" for what JSON can't say).

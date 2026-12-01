@@ -151,7 +151,7 @@ coordinate with iCloud's own reads and writes (NSFileCoordinator), so a
 sync never sees half a file, and the app never reads one iCloud is
 replacing. `readFile` downloads a file that isn't on the device first,
 and waits for it. `writeFile` writes the whole file at once and makes
-its directories, and iCloud uploads it. `std/fs`'s functions work on a
+its directories, and iCloud uploads it. `platform/fs`'s functions work on a
 downloaded file too, but may race with a sync.
 
 `icloud.download(path)` starts downloading a file, and its `File` shows

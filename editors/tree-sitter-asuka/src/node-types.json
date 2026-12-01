@@ -2108,9 +2108,13 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "_type",
+          "named": true
+        },
         {
           "type": "visibility",
           "named": true
@@ -5507,15 +5511,15 @@
     "named": false
   },
   {
-    "type": "native",
-    "named": false
-  },
-  {
     "type": "none",
     "named": false
   },
   {
     "type": "on",
+    "named": false
+  },
+  {
+    "type": "platform",
     "named": false
   },
   {
@@ -5536,6 +5540,10 @@
   },
   {
     "type": "pub",
+    "named": false
+  },
+  {
+    "type": "pure",
     "named": false
   },
   {

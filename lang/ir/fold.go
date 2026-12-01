@@ -8,13 +8,13 @@ import (
 	"github.com/egoist/asuka/lang/target"
 )
 
-// Folding: @platform is a constant, the platform the program is
+// Folding: @target is a constant, the platform the program is
 // compiled for (Options.Platform), @debug another, whether it's a
 // development build (Options.Debug), and a bool @define a third, the
 // build's (the checker's Info.Defines). A condition they decide is folded
-// (@platform == .linux, @debug, !, && and || of such, true and false),
+// (@target == .linux, @debug, !, && and || of such, true and false),
 // and only the branch it takes is lowered: an if's, an else if's, a
-// match's arm of @platform, a view's if. The other branches were
+// match's arm of @target, a view's if. The other branches were
 // checked, but nothing of them is in the module: no code, no strings,
 // no builtins.
 
@@ -34,11 +34,11 @@ type effect struct {
 	then []effect
 }
 
-// platform is the case of the prelude's Platform @platform is.
+// platform is the case of the prelude's Platform @target is.
 func (l *Lowerer) platform() string { return target.Platform(l.opts.Platform).Or().Case() }
 
 // platformCase is the case of Platform e is, when it's known as the
-// program compiles: @platform, or a case written out (.linux,
+// program compiles: @target, or a case written out (.linux,
 // Platform.linux).
 func (l *Lowerer) platformCase(e syntax.Expr) (string, bool) {
 	e = unparen(e)
@@ -60,10 +60,10 @@ func (l *Lowerer) platformCase(e syntax.Expr) (string, bool) {
 // isPlatform reports whether t is the prelude's Platform.
 func isPlatform(t check.Type) bool {
 	n, ok := t.(*check.Named)
-	return ok && n.Obj.Pkg != nil && n.Obj.Pkg.Prelude && n.Obj.Name() == "Platform"
+	return ok && n.Obj.Pkg != nil && n.Obj.Pkg.Prelude && n.Obj.Name() == "Target"
 }
 
-// fold folds the bool e, as far as @platform decides it.
+// fold folds the bool e, as far as @target decides it.
 func (l *Lowerer) fold(e syntax.Expr) folded {
 	switch x := e.(type) {
 	case *syntax.ParenExpr:
@@ -122,7 +122,7 @@ func (l *Lowerer) fold(e syntax.Expr) folded {
 }
 
 // foldCond folds an if's condition: a bool, or a chain of them and lets
-// (if @platform == .linux, let x = y), as far as its clauses before the
+// (if @target == .linux, let x = y), as far as its clauses before the
 // first let decide it.
 func (l *Lowerer) foldCond(c syntax.Expr) folded {
 	list, ok := c.(*syntax.CondList)
@@ -266,7 +266,7 @@ func (b *fb) constBool(v bool, dst int) int {
 	return r
 }
 
-// platformArms are the arms of a match of @platform that may run: those
+// platformArms are the arms of a match of @target that may run: those
 // up to the first that matches it without a guard, without those that
 // can't. Another match's arms are all.
 func (l *Lowerer) platformArms(subject syntax.Expr, arms []*syntax.MatchArm) []*syntax.MatchArm {
@@ -306,7 +306,7 @@ func (l *Lowerer) mayMatchCase(p syntax.Pattern, name string) bool {
 	return true
 }
 
-// atValue is a compile-time constant as a value: @platform's case,
+// atValue is a compile-time constant as a value: @target's case,
 // @debug's bool, or a @define's value (the checker's: the build's, or
 // its default).
 func (b *fb) atValue(e *syntax.AtExpr, dst int) int {
@@ -336,7 +336,7 @@ func (b *fb) atValue(e *syntax.AtExpr, dst int) int {
 	return b.platformValue(e, dst)
 }
 
-// platformValue is @platform as a value: the case of Platform the
+// platformValue is @target as a value: the case of Platform the
 // program is compiled for.
 func (b *fb) platformValue(e *syntax.AtExpr, dst int) int {
 	t := b.l.info.Types[e]

@@ -1,16 +1,16 @@
 // The WASI calls (preview 1) the core's C library makes, answered by the
 // page (or a spawn worker, spawn-worker.js): the clock, randomness, the
 // console, and files: the app's file system in memory (fs.js), "/"
-// preopened as the core's one directory, so std/fs, the core's crash
+// preopened as the core's one directory, so platform/fs, the core's crash
 // record and anything else that opens a path reach it.
 //
 //	const imports = { wasi_snapshot_preview1: wasi(() => instance.exports.memory, log) };
 
 import { fsys, clean, fsError } from "./fs.js";
 
-/** The levels of std/log's lines (core/src/std/log.c), and the console's method for each. */
+/** The levels of platform/log's lines (core/src/std/log.c), and the console's method for each. */
 export const logLevels = ["debug", "info", "warn", "error"];
-/** logLine writes one of std/log's lines with the console's method for its level. */
+/** logLine writes one of platform/log's lines with the console's method for its level. */
 export const logLine = (level, line) => (console[logLevels[level]] ?? console.log)(line);
 
 // WASI's errno values.

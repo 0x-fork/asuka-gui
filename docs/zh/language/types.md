@@ -32,7 +32,7 @@ let title = "{"Total":*^11}"         // ***Total***
 let table = row("asuka", 12500, 0.4) // asuka     12,500   40.0%
 ```
 
-宽度按字符（码位）计算，而不是按终端里显示的宽度。要按终端的列数算（中日韩文字和 emoji 占两列），用 `std/term` 的 `textWidth`、`padEnd` 和 `fit`，见[程序](../programs.md#对齐的表格)。
+宽度按字符（码位）计算，而不是按终端里显示的宽度。要按终端的列数算（中日韩文字和 emoji 占两列），用 `std/text` 的 `width`、`padEnd` 和 `fit`，见[程序](../programs.md#对齐的表格)。
 
 `print(a, b, c)` 把各个值按插值显示的样子写成标准输出（应用的日志）上的一行，值之间用空格隔开；`eprint` 则写到标准错误。和 Swift 的 `print` 一样，值后面可以加 `separator:`（值之间写什么）和 `terminator:`（最后写什么，默认是换行）：`print(x, y, separator: ", ")`、`print("Saving…", terminator: "")`。
 

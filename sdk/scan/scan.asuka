@@ -17,7 +17,7 @@ pub struct Code {
 }
 
 /// The platform's reader.
-native interface Reader {
+platform interface Reader {
   /// The codes of the kinds given (none: every kind) in the image at path.
   async fn file(path: string, kinds: [string]) -> [Code]
 }

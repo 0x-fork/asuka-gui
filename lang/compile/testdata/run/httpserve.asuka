@@ -1,14 +1,14 @@
-// std/http's server over real sockets, on the VM and compiled to C: a
+// platform/http's server over real sockets, on the VM and compiled to C: a
 // JSON API through a Router, what a handler that throws answers, a
 // streamed reply and server-sent events, HEAD, and closing the server,
 // which cancels the handlers still running (their defers run). curl is
-// the client: the tests' fake host has no std/http client of its own.
+// the client: the tests' fake host has no platform/http client of its own.
 //
 // The tests' clock is manual and doesn't move while a program (curl)
 // runs, so no handler here sleeps.
 
-import std/command
-import std/http
+import platform/command
+import platform/http
 
 struct Note {
   id: int

@@ -10,12 +10,12 @@
 // time.
 //
 //   asuka dev examples/textedit
-//   asuka dev --platform ios examples/textedit
+//   asuka dev --target ios examples/textedit
 
 import platform/dialog
 import platform/document
-import std/fs
-import std/i18n
+import platform/fs
+import platform/locale
 
 let types = [
   document.Type(name: "Plain Text", extensions: ["txt", "text"], mimeTypes: ["text/plain"]),
@@ -81,18 +81,18 @@ component Editor(doc: document.Document<string>) {
 }
 
 test "a phone's documents" {
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .iOS)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .iOS)
   app.expect("Documents", "New")
 }
 
 test "a desktop's File menu" {
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .macOS)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .macOS)
   let menu = app.menuBar()
   expect(menu.contains("File > New") && menu.contains("File > Open…"), menu)
 }
 
 test "a desktop's untitled document: its recovery copy, and the question as it closes" {
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .macOS)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .macOS)
   await app.idle()
   expect(app.windows().contains("Untitled"), app.windows())
   app.type("Draft", into: "Start typing")
@@ -111,7 +111,7 @@ test "Save As, Duplicate, Rename and Move To" {
   let dialogs = dialog.fake()
   let dir = fs.join([fs.appDir(), "saved"])
   try fs.mkdirAll(fs.join([dir, "moved"]))
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .macOS)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .macOS)
   await app.idle()
   app.type("Hello", into: "Start typing")
   dialogs.saveTo = fs.join([dir, "Hello.txt"])
@@ -147,7 +147,7 @@ test "the last run's unsaved documents open again" {
   try fs.mkdirAll(dir)
   try fs.writeText(fs.join([dir, "7.data"]), "Kept from the crash")
   try fs.writeText(fs.join([dir, "7.json"]), "\{\"file\": \"\", \"name\": \"Untitled 3\", \"known\": 0\}")
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .linux)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .linux)
   await app.idle()
   expect(app.windows().contains("Untitled 3"), app.windows())
   app.expect("Kept from the crash")
@@ -160,11 +160,11 @@ test "the last run's unsaved documents open again" {
 }
 
 test "Windows' and Linux's File menu, in the app's language" {
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .windows)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .windows)
   await app.idle()
   let menu = app.menuBar()
   expect(menu.contains("File > Save As…") && menu.contains("File > Open Recent") && menu.contains("File > Revert") && !menu.contains("Duplicate"), menu)
-  i18n.setLanguages(["en", "ja"])
+  locale.setLanguages(["en", "ja"])
   app.setLanguages("ja")
   await app.idle()
   let ja = app.menuBar()
@@ -172,7 +172,7 @@ test "Windows' and Linux's File menu, in the app's language" {
 }
 
 test "a phone's documents: duplicate, rename, delete" {
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .iOS)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .iOS)
   app.tap("New")
   await app.idle()
   app.back()
@@ -200,7 +200,7 @@ test "a file another app changed: the question as it closes, and Revert" {
   let path = fs.join([dir, "Notes.txt"])
   try fs.writeText(path, "Theirs")
   dialogs.opens = [path]
-  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, platform: .macOS)
+  let app = mount(document.Documents(types) { editor: doc => Editor(doc) }, target: .macOS)
   await app.idle()
   app.chooseMenuItem("File > Open…")
   await app.idle()

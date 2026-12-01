@@ -20,7 +20,7 @@ func root() string {
 	return filepath.Join(filepath.Dir(f), "..", "..")
 }
 
-var packages = []string{"examples/counter", "std/base", "std/template", "examples/usage", "examples/gallery", "std/net"}
+var packages = []string{"examples/counter", "std/base", "std/template", "examples/usage", "examples/gallery", "platform/net"}
 
 func BenchmarkCheck(b *testing.B) {
 	for _, p := range packages {

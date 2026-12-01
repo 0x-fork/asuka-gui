@@ -18,7 +18,7 @@ public final class AsukaWatchDelegate: NSObject, WKApplicationDelegate {
     }
 
     /// The system's background tasks: a package's background URLSession's
-    /// events (std/http's uploads) go to it, the session's identifier
+    /// events (platform/http's uploads) go to it, the session's identifier
     /// naming it (BackgroundSessions.swift); the others are done at once,
     /// as WatchKit does them for a delegate without this.
     public func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {

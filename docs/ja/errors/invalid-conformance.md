@@ -6,7 +6,7 @@
 
 ## 理由
 
-型が `:` のあとに書くのは interface です。`Error`、`Equatable`、`Comparable`、`Hashable`、またはプログラムが宣言したものです。native interface はプラットフォームが実装するもので、型が宣言するものではありません。
+型が `:` のあとに書くのは interface です。`Error`、`Equatable`、`Comparable`、`Hashable`、またはプログラムが宣言したものです。platform interface はプラットフォームが実装するもので、型が宣言するものではありません。
 
 ## 直し方
 

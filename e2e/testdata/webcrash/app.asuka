@@ -6,7 +6,7 @@ import platform/crash
 import platform/maps
 
 /// A native view with no platform code: nothing shows in its place.
-native component Missing {
+platform component Missing {
   prop value: int = 0
 }
 

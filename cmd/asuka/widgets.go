@@ -923,7 +923,7 @@ func (t *iosToolchain) intentsMetadata(dir, module string, srcs []string, consts
 	}
 	family := "iOS"
 	if err := t.run(dir, nil, "xcrun", "appintentsmetadataprocessor", "--output", out, "--toolchain-dir", toolchain,
-		"--module-name", module, "--sdk-root", t.sdk, "--xcode-version", build, "--platform-family", family,
+		"--module-name", module, "--sdk-root", t.sdk, "--xcode-version", build, "--target-family", family,
 		"--deployment-target", iosMin, "--target-triple", t.target, "--source-file-list", sources,
 		"--swift-const-vals-list", constList, "--force"); err != nil {
 		return err

@@ -104,21 +104,21 @@ func (e doctorEnv) doctorIOS() []doctorCheck {
 	sims, err := e.output("xcrun", "simctl", "list", "devices", "available")
 	n := strings.Count(sims, "iPhone")
 	if err != nil || n == 0 {
-		cs = append(cs, doctorCheck{Name: "a simulator", Optional: true, Fix: "add an iOS simulator runtime in Xcode › Settings › Components (asuka dev --platform ios runs on one)"})
+		cs = append(cs, doctorCheck{Name: "a simulator", Optional: true, Fix: "add an iOS simulator runtime in Xcode › Settings › Components (asuka dev --target ios runs on one)"})
 	} else {
 		cs = append(cs, doctorCheck{Name: "a simulator", OK: true, Detail: fmt.Sprintf("%d iPhone simulators", n), Optional: true})
 	}
-	// Apple TV (asuka dev --platform tvos): tvOS's SDK, and a simulator runtime.
+	// Apple TV (asuka dev --target tvos): tvOS's SDK, and a simulator runtime.
 	if _, err := e.output("xcrun", "--sdk", "appletvsimulator", "--show-sdk-path"); err != nil || !strings.Contains(sims, "Apple TV") {
-		cs = append(cs, doctorCheck{Name: "Apple TV", Optional: true, Fix: "install Xcode's tvOS platform (Xcode › Settings › Components, or xcodebuild -downloadPlatform tvOS) for asuka dev --platform tvos"})
+		cs = append(cs, doctorCheck{Name: "Apple TV", Optional: true, Fix: "install Xcode's tvOS platform (Xcode › Settings › Components, or xcodebuild -downloadPlatform tvOS) for asuka dev --target tvos"})
 	} else {
 		cs = append(cs, doctorCheck{Name: "Apple TV", OK: true, Detail: "tvOS's SDK and simulator", Optional: true})
 	}
-	// Apple Watch (asuka dev --platform watchos): watchOS's SDK, and its
+	// Apple Watch (asuka dev --target watchos): watchOS's SDK, and its
 	// simulator's runtime (asuka dev makes a watch of it when there's none).
 	runtimes, _ := e.output("xcrun", "simctl", "list", "runtimes")
 	if _, err := e.output("xcrun", "--sdk", "watchsimulator", "--show-sdk-path"); err != nil || !strings.Contains(runtimes, "watchOS") {
-		cs = append(cs, doctorCheck{Name: "Apple Watch", Optional: true, Fix: "install Xcode's watchOS platform (Xcode › Settings › Components, or xcodebuild -downloadPlatform watchOS) for asuka dev --platform watchos"})
+		cs = append(cs, doctorCheck{Name: "Apple Watch", Optional: true, Fix: "install Xcode's watchOS platform (Xcode › Settings › Components, or xcodebuild -downloadPlatform watchOS) for asuka dev --target watchos"})
 	} else {
 		cs = append(cs, doctorCheck{Name: "Apple Watch", OK: true, Detail: "watchOS's SDK and simulator", Optional: true})
 	}
@@ -241,8 +241,8 @@ func cmdDoctor(args []string) error {
 	var platform string
 	var asJSON bool
 	fs := newFlagSet("doctor", "")
-	fs.about = "Says what this computer can build and run for each platform, and what to install for the rest."
-	platformFlag(fs, &platform, doctorPlatforms, "check this `platform` alone; asuka doctor fails if it isn't ready (for CI)")
+	fs.about = "Says what this computer can build and run for each target, and what to install for the rest."
+	targetFlag(fs, &platform, doctorPlatforms, "check this `target` alone; asuka doctor fails if it isn't ready (for CI)")
 	fs.Bool(&asJSON, "json", 0, "the report as JSON")
 	if err := fs.parse(args); err != nil {
 		return err

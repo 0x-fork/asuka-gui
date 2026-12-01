@@ -766,7 +766,7 @@ static ak_val native_app(ak_closure *c, ak_val *a, uint32_t n) {
 	return (ak_val){.p = v};
 }
 
-// A native component's view: its type, then its listening, then its
+// A platform component's view: its type, then its listening, then its
 // props, encoded as the native codec has them; a prop is sent again only
 // as it changes; its events are decoded for their handlers.
 TEST(native_view) {

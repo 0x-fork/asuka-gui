@@ -119,7 +119,7 @@ pub fn stream<T>(lines: Stream<string>, separator: string = ",", comment: string
 })
 
 // The runtime's side (core/src/std/csv.c).
-native fn read<T>(text: string, separator: string, comment: string, trim: bool, lazy: bool, flexible: bool, line: int, header: [string], fields: int) throws -> [T]
-native fn incomplete(text: string, separator: string, trim: bool, lazy: bool) -> bool
-native fn write<T>(rows: [T], separator: string, header: bool, crlf: bool) throws -> string
-native fn isStruct<T>() -> bool
+pure platform fn read<T>(text: string, separator: string, comment: string, trim: bool, lazy: bool, flexible: bool, line: int, header: [string], fields: int) throws -> [T]
+pure platform fn incomplete(text: string, separator: string, trim: bool, lazy: bool) -> bool
+pure platform fn write<T>(rows: [T], separator: string, header: bool, crlf: bool) throws -> string
+pure platform fn isStruct<T>() -> bool

@@ -280,10 +280,13 @@ TEST(rsa) {
 	}
 	ak_bytes *cut = keep(ak_bytes_new(s256->data, s256->len - 1));
 	CHECK_EQ_INT(verify(spki, PKCS1, AK_HASH_SHA256, msg, cut), 0);
-	// PSS signs with a fresh salt, so each signature differs, and verifies.
+	// PSS signs with a salt made from the key and the message (as RFC 6979
+	// makes ECDSA's nonce): the same message signs alike, another
+	// differently, and each verifies.
 	ak_bytes *p1 = sign(pk8, PSS, AK_HASH_SHA256, msg), *p2 = sign(pk8, PSS, AK_HASH_SHA256, msg);
 	REQUIRE(p1 && p2 && p1->len == 256);
-	CHECK(!same(p1, p2));
+	CHECK(same(p1, p2));
+	CHECK(!same(p1, sign(pk8, PSS, AK_HASH_SHA256, text("another message"))));
 	CHECK_EQ_INT(verify(spki, PSS, AK_HASH_SHA256, msg, p1), 1);
 	CHECK_EQ_INT(verify(spki, PSS, AK_HASH_SHA512, msg, sign(pk8, PSS, AK_HASH_SHA512, msg)), 1);
 	CHECK_EQ_INT(verify(spki, PKCS1, AK_HASH_SHA1, msg, sign(pk8, PKCS1, AK_HASH_SHA1, msg)), 1);
@@ -319,19 +322,24 @@ TEST(ecdsa) {
 }
 
 TEST(new_keys) {
-	// Each kind made signs what its public key verifies; RSA isn't made.
+	// Each kind made signs what its public key verifies; the same random
+	// bytes make the same key, others another; RSA isn't made, nor a key
+	// from fewer than 32 bytes.
 	int kinds[] = {KIND_P256, KIND_P384, KIND_P521, KIND_ED25519};
 	int schemes[] = {ECDSA, ECDSA_DER, ECDSA, ED25519};
 	int bits[] = {256, 384, 521, 256};
 	ak_bytes *msg = text("a new key");
+	ak_bytes *r1 = text("thirty-two random bytes, or more"), *r2 = text("thirty-two other random bytes...");
 	for (size_t i = 0; i < AK_LEN(kinds); i++) {
-		ak_bytes *k = keep(fn("crypto_pk.generateKey")((ak_val[]){{.i = kinds[i]}}, 1).p);
+		ak_bytes *k = keep(fn("crypto_pk.generateKey")((ak_val[]){{.i = kinds[i]}, {.p = r1}}, 2).p);
 		REQUIRE(k);
 		CHECK_EQ_INT(info(k, true), kinds[i] * 10000 + bits[i]);
 		ak_bytes *pub = public_of(k), *sig = sign(k, schemes[i], AK_HASH_SHA512, msg);
 		CHECK_EQ_INT(verify(pub, schemes[i], AK_HASH_SHA512, msg, sig), 1);
-		ak_bytes *again = keep(fn("crypto_pk.generateKey")((ak_val[]){{.i = kinds[i]}}, 1).p);
-		CHECK(!same(k, again));
+		ak_bytes *again = keep(fn("crypto_pk.generateKey")((ak_val[]){{.i = kinds[i]}, {.p = r1}}, 2).p);
+		CHECK(same(k, again));
+		ak_bytes *other = keep(fn("crypto_pk.generateKey")((ak_val[]){{.i = kinds[i]}, {.p = r2}}, 2).p);
+		CHECK(!same(k, other));
 		// Its PEM reads back to it.
 		ak_str *label = ak_str_c("PRIVATE KEY");
 		ak_str *pem = fn("crypto_pk.pemOf")((ak_val[]){{.p = k}, {.p = label}}, 2).p;
@@ -339,8 +347,10 @@ TEST(new_keys) {
 		CHECK(same(read_private(pemb, true), k));
 		ak_release(label), ak_release(pem);
 	}
-	CHECK(!fn("crypto_pk.generateKey")((ak_val[]){{.i = KIND_RSA}}, 1).p);
+	CHECK(!fn("crypto_pk.generateKey")((ak_val[]){{.i = KIND_RSA}, {.p = r1}}, 2).p);
 	CHECK(strstr(failure(), "RSA") != NULL);
+	CHECK(!fn("crypto_pk.generateKey")((ak_val[]){{.i = KIND_P256}, {.p = text("too few")}}, 2).p);
+	CHECK(strstr(failure(), "32") != NULL);
 	drop();
 }
 

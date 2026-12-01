@@ -36,7 +36,7 @@ lang/compile  the driver: a package and its imports -> one module
 A program is compiled whole: the app's packages, their dependencies and
 the prelude (lang/prelude: types.asuka, enums.asuka, elements.asuka, and
 the built-in functions and methods) into one module, for one platform
-(lang/target): each package's files for it, and `@platform` its case.
+(lang/target): each package's files for it, and `@target` its case.
 
 ## Optimization
 
@@ -159,9 +159,9 @@ which no path reads before, moves to the function's start, and the
 registers are renumbered into as few as the code still names (in order:
 a block of them stays one).
 
-## @platform and @debug
+## @target and @debug
 
-`@platform` (syntax.AtExpr) is checked as the prelude's `Platform`, the
+`@target` (syntax.AtExpr) is checked as the prelude's `Platform`, the
 same on every platform, and lowered as the constant case of the
 compile's platform (ir.Options.Platform; KSMALL, an int enum). `@debug`
 is checked as a `bool` and lowered as the compile's ir.Options.Debug
@@ -176,15 +176,15 @@ as that constant (KSTR, an int, KFLOAT, KSMALL); a bool's folds as
 
 | Source | Lowered |
 |---|---|
-| `@platform == .linux`, `!=`, `@debug`, `!`, and `&&`, `\|\|` of them, `true`, `false` | KSMALL 0 or 1; a side that doesn't decide the whole drops out (`true && x` is `x`); `f() && false` still runs `f()` |
+| `@target == .linux`, `!=`, `@debug`, `!`, and `&&`, `\|\|` of them, `true`, `false` | KSMALL 0 or 1; a side that doesn't decide the whole drops out (`true && x` is `x`); `f() && false` still runs `f()` |
 | `if c { A } else if d { B } else { C }`, as a statement or a value | only the branch taken; a chain's clauses before its first `let` likewise |
-| `match @platform { … }` (statement, value, view) | the arms up to the first that matches without a guard, without those whose case can't; in a view, one arm with no names is built once, without `ui.switch` |
+| `match @target { … }` (statement, value, view) | the arms up to the first that matches without a guard, without those whose case can't; in a view, one arm with no names is built once, without `ui.switch` |
 | `if c { A } else { B }` among views | the taken branch's builder called once (CALLC), without `ui.show`: the other's views never exist |
 | what follows, in its block, a statement that leaves (`return`, `break`, `continue`, `throw`, a `never` value; an `if` or `match` whose every branch that may run leaves, a folded one's taken branch only) | nothing (Lowerer.leaves): `if !@debug { return x }` and the rest of a release's block isn't in it |
 
 What's left out is never lowered: its functions, strings, constants and
 builtins aren't in the module. The checker doesn't fold: reachability,
-exhaustiveness (but for `.unknown`, which `@platform` never is) and
+exhaustiveness (but for `.unknown`, which `@target` never is) and
 every branch's types are the same on every platform.
 
 ## Types to kinds
@@ -243,7 +243,7 @@ ak_val_eq compares): ints (and what's stored as one: bools, payloadless
 enums, durations, colors), strings, and the structs, enums, tuples and
 optionals made of them (references: hashed by their parts). The VM
 makes every map of reference keys flagged AK_MAP_STRKEYS; what reads
-keys as strings (std/sqlite's arguments) goes by the type's descriptor.
+keys as strings (platform/sqlite's arguments) goes by the type's descriptor.
 
 ## Registers
 
@@ -619,7 +619,7 @@ the C is written, from the bytecode's kinds.
   map's lookup by it (MGET, MGETJ), an INTERP's part, and the builtins
   that only read (byteCount, count, equals, compare, contains,
   hasPrefix, hasSuffix, find, isEmpty, toInt, toFloat, hash, print, and
-  std/os's Writer.write, os.put: an intrinsic, rt.h's ak_stdio_put, a
+  platform/os's Writer.write, os.put: an intrinsic, rt.h's ak_stdio_put, a
   copy into the stream's buffer). Anything else (a return, a store, a
   capture, a call, a throw, a mut fn's receiver, which goes back to its
   caller) is an escape, and the string is made on the heap; so is one
@@ -1255,7 +1255,7 @@ r, b, l]` are Edges; a number where a `Length` is expected is points;
 
 A component that shows one element (check's `TakesStyle`: its body's
 views are one call, of an element that takes the style, a package's
-native component, or a component that takes it) takes the style props
+platform component, or a component that takes it) takes the style props
 from its caller. They're set on the view the component's function
 returns, after it returns: `ui.set_outer(v, key, x)`, or
 `ui.bind_outer(v, key, thunk)` when x reads what changes. The view keeps
@@ -1504,7 +1504,7 @@ holds (see "Refs"):
 | `try await web.eval(js)` | `ui.web_eval_result(v, js)`: AWAIT on the future |
 | `field.insert(s)`, `.format(.bold, on)`, `.toggleFormat(.bold)`, `.setLink(url)` | `ui.insert_text`, `ui.format(v, f, on)`, `ui.toggle_format(v, f)`, `ui.set_link` |
 | `field.focus()`, `.blur()`, `scroll.scrollTo(x, y, animated: true)` | `ui.focus`, `ui.blur`, `ui.scroll_to` |
-| platform/device's `share(text)`, `shareFiles(paths, mime:, uti:, title:, from: ref)`, `haptic(.success)`, `copy(text)`, `openURL(url)`; platform/accessibility's `announce(text)`, `focus(ref)`; platform/webview's `cookies(url)`; platform/appearance's `setColorScheme(s)` | the packages' `native fn`s (below): `device.share`, `device.coreShareFiles` (from: the Ref, its view read by the builtin), `imageedit.coreCapture` (the Ref's view, drawn by the host: a future of the file's path), `device.haptic`, `device.copy`, `device.openURL`, `accessibility.announce`, `accessibility.focus` (nothing while the Ref holds none), `webview.cookies` (a future), `appearance.setColorScheme`; std/markdown's and std/base's own (`markdown.openLink`, `base.say`) are the same builtins, so the standard library needs no platform package |
+| platform/device's `share(text)`, `shareFiles(paths, mime:, uti:, title:, from: ref)`, `haptic(.success)`, `copy(text)`, `openURL(url)`; platform/accessibility's `announce(text)`, `focus(ref)`; platform/webview's `cookies(url)`; platform/appearance's `setColorScheme(s)` | the packages' `platform fn`s (below): `device.share`, `device.coreShareFiles` (from: the Ref, its view read by the builtin), `imageedit.coreCapture` (the Ref's view, drawn by the host: a future of the file's path), `device.haptic`, `device.copy`, `device.openURL`, `accessibility.announce`, `accessibility.focus` (nothing while the Ref holds none), `webview.cookies` (a future), `appearance.setColorScheme`; std/markdown's and std/base's own (`markdown.openLink`, `base.say`) are the same builtins, so the standard library needs no platform package |
 | `useKeys([…])`, `onOpenURL(u => …)`, `onOpenFiles(ps => …)`, `onShare(items => …)` | `ui.use_keys`, `ui.on_open_url`, `ui.on_open_files`, `ui.on_share`: items of a component's body (or the app's block), called in its function before its views, so they hold while it lives |
 | the app's `on openURL(url) { }`, `on files(paths) { }`, `on share(items) { }`, `on quit(e) { }`, `on secondInstance(args, dir) { }` | `ui.on_open_url`, `ui.on_open_files`, `ui.on_share`, `ui.on_quit`, `ui.on_second_instance` of the handler, in the app's function (check.AppEvents) |
 
@@ -1518,7 +1518,7 @@ method, args)`, a future of the answer's bytes.
 
 ## Native components
 
-A `native component X(…) { prop …; event … }` of a native package
+A `platform component X(…) { prop …; event … }` of a platform package
 (docs/native.md) lowers as a component whose body is one native view:
 
 | Source | Lowered |
@@ -1565,7 +1565,7 @@ formats and no messages, and no `tr`.
 | Source | Lowered |
 |---|---|
 | `tr.inboxTitle(unread: n)` | `i18n.say(catalog, key, (n,), none)`, key the index of `inboxTitle`; the tuple of the arguments in the key's order, of their own kinds: an int or a float for number, plural and selectordinal arguments, an int (nanoseconds since 1970; a `Time`'s instant) for a date, a string otherwise; none without arguments |
-| `i18n.locale()`, `i18n.setLocale(tag)`, `i18n.languages()`, `i18n.isRTL()`, ... (std/i18n) | the package's `native fn`s: `i18n.locale`, `i18n.set_locale`, `i18n.languages`, `i18n.is_rtl`, `i18n.region`, `i18n.format_locale`, `i18n.format_number`, `i18n.format_decimal`, `i18n.format_int`, `i18n.format_date`, `i18n.autonym` |
+| `i18n.locale()`, `i18n.languages()`, `i18n.isRTL()`, ... (std/i18n); `locale.set(tag)`, `locale.region()`, ... (platform/locale) | the packages' `platform fn`s: `i18n.locale`, `i18n.languages`, `i18n.is_rtl`, `i18n.format_locale`, `locale.set`, `locale.setLanguages`, `locale.preferred`, `locale.region`, `i18n.format_number`, `i18n.format_decimal`, `i18n.format_int`, `i18n.format_date`, `i18n.autonym` |
 
 `i18n.say` reads the language shown, tracked: a binding that says a
 message follows the language as it follows its arguments, and the
@@ -1884,9 +1884,9 @@ It's NULL in a build without std/bigint, so lowering a BigInt's
 descriptor names one of the package's builtins (`bigint.bigText`): a
 program that only decodes one links its C too.
 
-## Native packages
+## Platform packages
 
-A `native interface X { fn m(a: A) -> R }` (docs/native.md) lowers to an
+A `platform interface X { fn m(a: A) -> R }` (docs/native.md) lowers to an
 object type (a reference: the runtime's ak_native_obj) and its methods:
 
 - `X()` (making one) is CALLB `native.new(cls, iface, errors)`: cls is
@@ -1909,7 +1909,7 @@ object type (a reference: the runtime's ak_native_obj) and its methods:
 - Every method `throws` (the platform's side may fail); the checker
   requires `try` at calls.
 
-A package's `native component X(p: P) { prop q: Q = d; event e(a: A) }`
+A package's `platform component X(p: P) { prop q: Q = d; event e(a: A) }`
 (the prelude's are the runtime's elements) lowers to the Native kind of
 view:
 
@@ -1928,14 +1928,14 @@ view:
   handler is set. The fake host shows the view by its component's name,
   and a test's tap on it is its `Press` event.
 
-A native interface can't be generic, has methods only, and no struct
+A platform interface can't be generic, has methods only, and no struct
 declares it. The class is the package's name as internal/nativegen
 names it: asuka.toml's `name`, else its directory's. The errors array is
 a global init.strings makes: every enum declared `: Error` in the
 package, its cases in order (a case with values stands as an error of
 its name).
 
-A package's `native component V(p: P) { prop q: Q = d; event e(x: X) }`
+A package's `platform component V(p: P) { prop q: Q = d; event e(x: X) }`
 used as an element is a view the platform's generated code makes:
 
 - `ui.native(kind)`: a Native view (ops' kind) of kind `<class>#V`,
@@ -1954,7 +1954,7 @@ used as an element is a view the platform's generated code makes:
   `qChange(value: Q)`, which the checker requires, writing s.
 - The style keys are `ui.set`/`ui.bind`, as any element's.
 
-`asuka native generate` writes each platform's side (Swift on iOS and macOS, Kotlin,
+`asuka platform generate` writes each platform's side (Swift on iOS and macOS, Kotlin,
 JavaScript, Go on Windows and Linux, whose hosts are Go) from the same declarations, in
 native/codec.go's wire format.
 
@@ -1986,18 +1986,49 @@ ak_ffi_cb_call; and asuka_ffi_register. A core built with the glue
 module loads, so the bytecode's CALLBs and lang/cgen's C (which calls
 builtins as the VM does) find the wrappers by name.
 
+## Values made at build time
+
+A file's or a type's `let` whose type is data (rt/consts.h: numbers,
+bools, strings, chars, bytes, durations, colors, lengths, and arrays,
+sets, maps, tuples, optionals, structs and enums of them), whose
+dependencies are such lets, and whose initializer isn't a literal, is
+made at build time (rfcs/0018, ir/consts.go). The compiler lowers the
+program a first time with Options.ConstEval: a module whose init makes
+only those lets (and the literal ones they read), deps first, each in a
+handler of its own (catchAll: any error, the cancellation too), then
+CALLB `const.dump(value, desc, i)`, its descriptor JSON's (a tuple's `(`
+with its shape's name in the bytes); an error, CALLB `const.fail(e, i)`;
+a let whose dependency failed is skipped (JF of the dependency's made
+flag). In that module, what isn't pure stops the let as a cancellation,
+which no catch in it takes (trapImpure, after the lowering): a builtin
+that isn't a function of its arguments is renamed `const.trap` in the
+module's builtin table (the language's value operations are pure, and a
+platform fn is when it's declared `pure platform fn`: nativeBody records
+which); `panic`, `const.panic`, which reports the let's error; GGET,
+GTAKE and GSET of a global that's neither one of those lets nor a
+constant init.strings made, and CELL, CELLK, FOLLOWK, MEMO, EFFECT,
+RENDER, CLEANUP, TASK, AWAIT, YIELD, BATCH and CALLU, CALLB
+`const.trap`. asuka-run `-consts` runs it (core/runner/consts.c) and
+writes a line of JSON a let (its bytes as hex, `data: false`, an error
+with its trace, or `impure`); lang/compile/consts.go keeps the lines by
+the module's hash. A let that threw is `constant-throws`; a value is
+Options.Consts (at most 1 MiB of bytes; a bigger one is made as the
+program starts), and the program's init reads it back, CALLB
+`const.load(hex, desc)` (vm/consts_lib.c, rt/consts.c), frozen as
+before, instead of computing it.
+
 ## The standard library's native fns
 
 In a standard library or platform SDK package (`std/<name>` in std/,
-`platform/<name>` in sdk/), `native fn f(…) ->
+`platform/<name>` in sdk/), `platform fn f(…) ->
 R` has no body: the runtime implements it as the builtin `<name>.f` (a
-method's `native fn` in `struct T`: `<name>.T.f`, the receiver first;
-`native(prefix) fn f`: `prefix.f`, a table of its own, which a build
+method's `platform fn` in `struct T`: `<name>.T.f`, the receiver first;
+`platform(prefix) fn f`: `prefix.f`, a table of its own, which a build
 links only when its app calls one of the table's builtins, for what costs
 more than the rest of its package: std/crypto's `crypto_pk.verifySignature`). Its
 function's body is CALLB of that builtin with the parameters (AWAIT of
 the future it returns when it's `async`), so it's called, passed and
-compiled as any function. A generic one (`native fn rows<T>(a: bytes) ->
+compiled as any function. A generic one (`platform fn rows<T>(a: bytes) ->
 [T]`) passes, after the parameters, each type argument's descriptor
 (rt/json.h's; `-` for a type JSON can't say), as a string constant of
 its instantiation; std/flag's `spec<T>()` gets, instead, what
@@ -2011,9 +2042,9 @@ registered with the rest); the package's Asuka writes the rest of its
 API on them. A builtin makes only what C can without the module's
 shapes: scalars, strings, bytes, and arrays of those (or optionals of
 them); the Asuka side builds its structs (std/time's `Time` from an
-instant and an offset, std/fs's `Entry` from a name and `[isDir,
+instant and an offset, platform/fs's `Entry` from a name and `[isDir,
 size, modified]`). A failure is a runtime error, or for typed errors a
-status the Asuka side reads and throws as its own enum (std/fs's
+status the Asuka side reads and throws as its own enum (platform/fs's
 `FsError`, from the thread's last failure). Builtins may run on spawn's
 threads, so they keep no state that isn't per thread.
 
@@ -2228,7 +2259,9 @@ string or bytes LEN and a test of 0,
 `(index, element)` tuples (and `for (i, x) in xs.enumerated()` makes
 none: it's a loop over the indexes), and an array's `map`, `filter`,
 `compactMap`, `reduce`, `count(where:)`, `any`, `all`, `find` and
-`index(where:)` loops over it (lang/ir/seqfuse.go), the closure made
+`index(where:)` loops over it (lang/ir/seqfuse.go; `flatMap`,
+`grouped(by:)` and a map's methods stay the runtime's calls, which
+measured as fast: rfcs/0018), the closure made
 once and called in the loop (inlined by the optimizer), the result
 appended to with `arr.append` (push without recording a change: no
 state holds it; `arr.reserve` makes map's room once, and a map whose

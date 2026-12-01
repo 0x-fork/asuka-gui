@@ -1,4 +1,4 @@
-import std/os
+import platform/os
 
 enum Size { small, large }
 

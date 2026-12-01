@@ -1,5 +1,5 @@
 // psa/crypto_config.h: Asuka's TF-PSA-Crypto configuration (in place of
-// the release's): what TLS 1.2 and 1.3 need, for std/net's TLS and
+// the release's): what TLS 1.2 and 1.3 need, for platform/net's TLS and
 // nothing else. Written by internal/mbedtlsgen; edit it there.
 //
 // Key exchange: ECDHE over X25519, P-256, P-384 and P-521. Signatures:
@@ -52,7 +52,7 @@
 #define MBEDTLS_PLATFORM_C
 
 // The PSA store, the RNG and the key slots are shared by the threads
-// that speak TLS (std/net's, each HTTP server's): their locks are the
+// that speak TLS (platform/net's, each HTTP server's): their locks are the
 // core's (std/tls.c).
 #define MBEDTLS_THREADING_C
 #define MBEDTLS_THREADING_ALT

@@ -1,0 +1,3 @@
+name = "platform/term"
+version = "0.1.0"
+description = "The terminal a program runs in: styled text, prompts, its size"

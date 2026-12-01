@@ -700,45 +700,43 @@ static ak_val from_parts(ak_val *args, uint32_t n) {
 	return out;
 }
 
-// A PRNG over the system's randomness, for BearSSL's key generation.
-static void rng_init(const br_prng_class **ctx, const void *params, const void *seed, size_t n) {
-	AK_UNUSED(ctx), AK_UNUSED(params), AK_UNUSED(seed), AK_UNUSED(n);
-}
-static void rng_generate(const br_prng_class **ctx, void *out, size_t n) {
-	AK_UNUSED(ctx);
-	if (!ak_os_random(out, n)) ak_panic("crypto: the system has no randomness to give");
-}
-static void rng_update(const br_prng_class **ctx, const void *seed, size_t n) { AK_UNUSED(ctx), AK_UNUSED(seed), AK_UNUSED(n); }
-static const br_prng_class rng_class = {sizeof(const br_prng_class *), rng_init, rng_generate, rng_update};
-
-// generateKey(kind): a new private key (ECDSA's, Ed25519's) from the system's
-// randomness, as PKCS#8; none for RSA (failure).
+// generateKey(kind, random): a new private key (ECDSA's, Ed25519's) made
+// from random (32 random bytes or more, the caller's, which seed an
+// HMAC-DRBG: the same bytes make the same key), as PKCS#8; none for RSA,
+// or random too short (failure).
 static ak_val new_key(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
 	int64_t kind = args[0].i;
+	const ak_bytes *random = BYTES(1);
+	if (len(random) < 32) return fail("a key is made from 32 random bytes or more"), (ak_val){.p = NULL};
+	br_hmac_drbg_context drbg;
+	br_hmac_drbg_init(&drbg, &br_sha256_vtable, data(random), len(random));
 	key k = {0};
 	uint8_t x[BR_EC_KBUF_PRIV_MAX_SIZE], seed[32];
 	if (kind >= KIND_P256 && kind <= KIND_P521) {
-		const br_prng_class *rng = &rng_class;
 		br_ec_private_key sk;
 		br_ec_public_key pk;
 		k.curve = kind_curve((int)kind);
-		if (!br_ec_keygen(&rng, &br_ec_prime_i31, &sk, x, k.curve) || !br_ec_compute_pub(&br_ec_prime_i31, &pk, k.made, &sk))
+		if (!br_ec_keygen(&drbg.vtable, &br_ec_prime_i31, &sk, x, k.curve) || !br_ec_compute_pub(&br_ec_prime_i31, &pk, k.made, &sk)) {
+			ak_wipe(&drbg, sizeof drbg);
 			return fail("the key couldn't be made"), (ak_val){.p = NULL};
+		}
 		k.kind = (int)kind;
 		k.priv = (span){sk.x, sk.xlen};
 		k.point = (span){k.made, pk.qlen};
 	} else if (kind == KIND_ED25519) {
-		if (!ak_os_random(seed, sizeof seed)) ak_panic("crypto: the system has no randomness to give");
+		br_hmac_drbg_generate(&drbg, seed, sizeof seed);
 		k.kind = KIND_ED25519;
 		k.priv = (span){seed, 32};
 		ak_ed25519_public(seed, k.made);
 		k.point = (span){k.made, 32};
 	} else {
+		ak_wipe(&drbg, sizeof drbg);
 		return fail("RSA keys aren't made here (it takes long, and ECDSA's or Ed25519's are smaller and quicker): make one with openssl genpkey -algorithm RSA"),
 		       (ak_val){.p = NULL};
 	}
 	ak_val out = {.p = private_der(&k)};
+	ak_wipe(&drbg, sizeof drbg);
 	ak_wipe(x, sizeof x);
 	ak_wipe(seed, sizeof seed);
 	ak_wipe(&k, sizeof k);
@@ -846,13 +844,11 @@ static bool pss_verify(int hash, const uint8_t *digest, uint8_t *x, size_t k, si
 	return memcmp(want, h, hn) == 0;
 }
 
-// pss_encode writes EMSA-PSS's encoding of digest (a salt as long as the
-// hash, from the system's randomness) into x (k bytes).
-static bool pss_encode(int hash, const uint8_t *digest, uint8_t *x, size_t k, size_t bits) {
+// pss_encode writes EMSA-PSS's encoding of digest, with salt (as long as
+// the hash), into x (k bytes).
+static bool pss_encode(int hash, const uint8_t *digest, const uint8_t *salt, uint8_t *x, size_t k, size_t bits) {
 	size_t hn = ak_hash_size(hash), embits = bits - 1, emlen = (embits + 7) / 8;
 	if (emlen < 2 * hn + 2) return fail("the RSA key is too small for PSS with this hash");
-	uint8_t salt[64];
-	if (!ak_os_random(salt, hn)) return fail("the system gave no randomness");
 	memset(x, 0, k);
 	uint8_t *em = x + (k - emlen), *db = em, *h = em + emlen - hn - 1;
 	size_t dblen = emlen - hn - 1;
@@ -950,8 +946,9 @@ static ak_val verify(ak_val *args, uint32_t n) {
 	return (ak_val){.i = br_ecdsa_i31_vrfy_raw(&br_ec_prime_i31, digest, ak_hash_size((int)hash), &pk, raw, rn) == 1};
 }
 
-// signMessage(pkcs8, scheme, hash, message): the signature; none (failure says
-// why) when the key isn't one or doesn't sign with scheme.
+// signMessage(pkcs8, scheme, hash, message): the signature, the same for the
+// same key and message (ECDSA's nonce by RFC 6979, PSS's salt likewise);
+// none (failure says why) when the key isn't one or doesn't sign with scheme.
 static ak_val sign(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
 	int64_t scheme = args[1].i, hash = args[2].i;
@@ -973,7 +970,13 @@ static ak_val sign(ak_val *args, uint32_t n) {
 	if (k.kind == KIND_RSA) {
 		size_t kn = k.n.n, bits = bitlen(k.n);
 		uint8_t x[RSA_MAX], em[RSA_MAX];
-		bool ok = scheme == SCHEME_PSS ? pss_encode((int)hash, digest, em, kn, bits)
+		// PSS's salt, made from the key and the message as RFC 6979 makes
+		// ECDSA's nonce (an HMAC keyed with a secret: the prime p), so a
+		// signature is the same for the same key and message, and no
+		// randomness is needed (RFC 8017 lets the salt be any bytes).
+		uint8_t salt[64];
+		if (scheme == SCHEME_PSS) ak_hmac((int)hash, k.p.p, k.p.n, digest, ak_hash_size((int)hash), salt);
+		bool ok = scheme == SCHEME_PSS ? pss_encode((int)hash, digest, salt, em, kn, bits)
 					       : pkcs1_em((int)hash, digest, em, kn) || fail("the RSA key is too small for this hash");
 		if (!ok) return ak_wipe(&k, sizeof k), none;
 		memcpy(x, em, kn);

@@ -5,7 +5,7 @@
 //
 // - attach: connects to that port (`port`, `host`).
 // - launch: runs `asuka dev --debug-port <a free port>` as a task (the
-//   app's directory, `platform`, `device`, `args`), in a terminal of its
+//   app's directory, `target`, `device`, `args`), in a terminal of its
 //   own that stays with what it printed once it ends; attaches once the
 //   port answers, and stops `asuka dev` (Ctrl-C in its terminal) when
 //   the session ends.
@@ -216,7 +216,7 @@ function register(context, asukaCommand) {
       // still running (another session's) stops, and one a session
       // that ended (a restart's) ends, first: its player goes before
       // the new one comes.
-      const key = { app: config.app, platform: config.platform || "", device: config.device || "" };
+      const key = { app: config.app, target: config.target || "", device: config.device || "" };
       for (const d of launched.values()) {
         if (d.key === JSON.stringify(key)) {
           stopDev(d);
@@ -225,8 +225,8 @@ function register(context, asukaCommand) {
       await Promise.all([...stopping].map((d) => Promise.race([d.ended, sleep(15000)])));
       const port = config.port || (await freePort());
       const args = ["dev", "--debug-port", String(port)];
-      if (config.platform) {
-        args.push("--platform", config.platform);
+      if (config.target) {
+        args.push("--target", config.target);
       }
       if (config.device) {
         args.push("--device", config.device);

@@ -23,18 +23,18 @@
 // app runs (images, fonts, sounds), use assets/ instead.
 
 /// The text of the file at path (UTF-8).
-pub native fn text(path: string) -> string
+pub platform fn text(path: string) -> string
 /// The bytes of the file at path.
-pub native fn bytes(path: string) -> bytes
+pub platform fn bytes(path: string) -> bytes
 /// The file at path read as JSON into a T, as json.decode reads it: T
 /// comes from what's expected of the call (let config: Config =
 /// embed.json("config.json")) or is given (embed.json<Config>(path)). The
 /// file is checked against T as the app compiles, so it can't fail as
 /// it runs.
-pub native fn json<T>(path: string) -> T
+pub platform fn json<T>(path: string) -> T
 /// The text of each file the glob names, by its path in the package
 /// ("posts/hello.md"), in order of path.
-pub native fn texts(glob: string) -> [string: string]
+pub platform fn texts(glob: string) -> [string: string]
 /// The bytes of each file the glob names, by its path in the package, in
 /// order of path.
-pub native fn files(glob: string) -> [string: bytes]
+pub platform fn files(glob: string) -> [string: bytes]

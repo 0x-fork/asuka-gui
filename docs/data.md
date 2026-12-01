@@ -1,18 +1,18 @@
 # Data
 
 An app keeps its data in a few places: small values in
-`std/storage`, records in SQLite with `std/sqlite`, secrets in the
+`platform/storage`, records in SQLite with `platform/sqlite`, secrets in the
 platform's keychain with `platform/secure`, values the user's devices
 share in iCloud with `platform/icloud`, and a document's file with
 `platform/document`. This page covers each, the network through
-`std/http`, watching files with `std/watch`, and what runs off the
+`platform/http`, watching files with `platform/watch`, and what runs off the
 main thread.
 
 ## Where data lives
 
 Each package keeps its data where the platform's own apps keep theirs:
 
-| | `std/storage` (and `std/store`) | `std/sqlite`'s databases, by a plain name |
+| | `platform/storage` (and `platform/store`) | `platform/sqlite`'s databases, by a plain name |
 |---|---|---|
 | iOS | UserDefaults | Application Support, in the app's container |
 | Apple TV | UserDefaults | the app's caches, which tvOS may clear while the app isn't running ([TVs](tv.md#apple-tv)) |
@@ -30,16 +30,16 @@ Under `asuka dev`, a desktop app's data directory is one of `asuka
 dev`'s own (in the user's cache directory, one for each app), so what
 you try while developing never mixes with an installed build's data.
 
-## Small values: std/storage
+## Small values: platform/storage
 
-`std/storage` keeps small values across launches: settings, a
+`platform/storage` keeps small values across launches: settings, a
 signed-in user's name, the tab last open. A `storage.Value` is a
 [store](language/stores.md#stores) whose `value` is kept: it starts with what
 was kept, or the default the first time, and each value it's set to is
 kept. Reading it is tracked, as any state's is, and writing it shows:
 
 ```asuka
-import std/storage
+import platform/storage
 
 let wifiOnly = storage.Value("wifiOnly", false)
 
@@ -75,15 +75,15 @@ task's last step). `value.reset()` forgets what's kept. What's kept is
 read when the store is made: a value that no longer decodes as the type
 (the type changed) gives the default.
 
-`std/store` is the same without a store: `store.read(key, default)`,
+`platform/store` is the same without a store: `store.read(key, default)`,
 `store.write(key, value)` and `store.remove(key)`, for code that keeps a
 value at a moment of its choosing.
 
 It's not a database: for many or large records, use SQLite.
 
-## Records: std/sqlite
+## Records: platform/sqlite
 
-`std/sqlite` is the app's SQLite database. It's SQLite itself, one
+`platform/sqlite` is the app's SQLite database. It's SQLite itself, one
 release built the same way for every platform and compiled into the
 app: import the package, and there's nothing to install. Asuka runs
 each statement whole, off the main thread, and decodes the rows it
@@ -92,7 +92,7 @@ answers straight into the type asked for. [`examples/notes`](../examples/notes) 
 ### Open and migrate
 
 ```asuka
-import std/sqlite
+import platform/sqlite
 
 struct Note {
   id: int
@@ -247,9 +247,9 @@ async fn signUp(email: string) -> string {
 SQLite is release 3.54.1 on every platform, with FTS5, R*Tree, Geopoly,
 the math functions, `dbstat`, `STAT4` and `soundex` built in, loadable
 extensions left out, and temporary tables kept in memory. It's compiled
-into each app that imports `std/sqlite`, on every platform, as the rest
+into each app that imports `platform/sqlite`, on every platform, as the rest
 of the app is: there's no library to install, download or ship beside
-it, and an app that doesn't import `std/sqlite` doesn't carry it.
+it, and an app that doesn't import `platform/sqlite` doesn't carry it.
 `asuka dev`, `asuka test` and `asuka run` have it too. Its own names
 stay inside the app, so a system SQLite that another library loads into
 the same process (GTK's, on Linux) doesn't mind it. On the web it's the
@@ -396,14 +396,14 @@ component Editor(path: string) {
 }
 ```
 
-## The network: std/http
+## The network: platform/http
 
-`std/http` sends requests through the platform's own client, so
+`platform/http` sends requests through the platform's own client, so
 proxies, trusted certificates, caches and cookies work as the system's
 do. A request waits, so it's `async`:
 
 ```asuka
-import std/http
+import platform/http
 
 struct Release {
   name: string
@@ -463,8 +463,8 @@ Windows and Linux stream it to the file; in a browser it's read from
 fetch's stream into the app's files.
 
 ```asuka
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 component Download(url: string) {
   state got = 0
@@ -502,7 +502,7 @@ app runs; a browser can't (it throws there): a web app's sign-in
 redirects to its own site.
 
 ```asuka
-import std/http
+import platform/http
 import platform/device
 
 async fn signInBack(authorize: string) throws -> string {
@@ -542,7 +542,7 @@ the answer; cancelling the task stops it. A network failure throws; an
 answer of any status returns, its body read.
 
 ```asuka check
-import std/http
+import platform/http
 
 component VideoUpload(path: string) {
   state sent = 0
@@ -625,7 +625,7 @@ the task going, stops the request; `timeout` is the longest wait for
 the head and then for each piece.
 
 ```asuka
-import std/http
+import platform/http
 import std/json
 
 struct Prompt {
@@ -658,9 +658,9 @@ Each platform's own client streams it: URLSession, `HttpURLConnection`,
 read the same everywhere. On iOS and macOS the head comes with the
 body's first bytes: URLSession gives it no sooner.
 
-## Live connections: std/websocket
+## Live connections: platform/websocket
 
-`std/websocket` keeps a connection open both ways (RFC 6455):
+`platform/websocket` keeps a connection open both ways (RFC 6455):
 `websocket.connect(url, headers:, protocols:)` answers once the server
 accepted it, with a `WebSocket`. `send(text)` and `sendBinary(data)`
 send, `messages` is a stream of what comes (`.text` or `.binary`),
@@ -671,7 +671,7 @@ it: URLSession, OkHttp, the browser's `WebSocket`, WinHTTP and libsoup;
 a browser sends no headers of the app's.
 
 ```asuka
-import std/websocket
+import platform/websocket
 
 screen Chat {
   state lines: [string] = []
@@ -701,14 +701,14 @@ screen Chat {
 }
 ```
 
-## Watching files: std/watch
+## Watching files: platform/watch
 
 `watch.path(dir)` follows changes to a folder (or a file): a folder the
 app shows, a project open in an editor, a settings file another program
 writes. Its `events` is a stream of batches of changes:
 
 ```asuka
-import std/watch
+import platform/watch
 
 component Folder(dir: string) {
   state changes: [string] = []
@@ -761,7 +761,7 @@ freeze it. For data:
   query's fetches; `icloud`'s calls; `document`'s reads and writes;
   `http`'s requests. Their `await` lets the interface go on.
 - **On the main thread, quick**: `sqlite.open` and `db.migrate` (as the
-  app starts); `storage.Value` and `std/store`, which read and write
+  app starts); `storage.Value` and `platform/store`, which read and write
   the platform's preferences (on Windows and Linux, memory: the file is
   written a moment later).
 

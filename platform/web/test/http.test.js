@@ -1,11 +1,11 @@
-// std/http's web client (std/http/web/http.js): a download read as it
+// platform/http's web client (platform/http/web/http.js): a download read as it
 // comes, its progress reported, written into the app's files; its
 // timeout the longest wait for more (TimeoutError past it, not a cancel):
 // node --test platform/web.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { makeTransport } from "../../../std/http/web/http.js";
+import { makeTransport } from "../../../sdk/http/web/http.js";
 
 function serve(handler) {
   return new Promise((resolve) => {

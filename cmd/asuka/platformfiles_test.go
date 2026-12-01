@@ -28,7 +28,7 @@ func platformApp(t *testing.T) string {
 	os.MkdirAll(dir, 0o755)
 	files := map[string]string{
 		"asuka.toml":          "name = \"Plat\"\nid = \"dev.asuka.plat\"\n",
-		"app.asuka":           "app { Text(label()) }\n\ntest \"the label\" {\n  expect(label().hasPrefix(\"Linux\"), label())\n  expect(@platform == .linux)\n  mount(Text(label())).expect(label())\n}\n",
+		"app.asuka":           "app { Text(label()) }\n\ntest \"the label\" {\n  expect(label().hasPrefix(\"Linux\"), label())\n  expect(@target == .linux)\n  mount(Text(label())).expect(label())\n}\n",
 		"label_ios.asuka":     "fn label() -> string = \"iOS label\"\n",
 		"label_android.asuka": "fn label() -> string = \"Android label\"\n",
 		"label_macos.asuka":   "fn label() -> string = \"macOS label\"\n",
@@ -44,16 +44,16 @@ func platformApp(t *testing.T) string {
 	return dir
 }
 
-// asuka test --platform linux compiles the tests for Linux (its _linux
-// files, @platform) and runs them on a fake host that says Linux; the
+// asuka test --target linux compiles the tests for Linux (its _linux
+// files, @target) and runs them on a fake host that says Linux; the
 // default is iOS's.
 func TestCmdTestPlatformFiles(t *testing.T) {
 	if _, err := cbuild.Find(); err != nil {
 		t.Skip(err)
 	}
 	dir := platformApp(t)
-	if err := cmdTest([]string{"--platform", "linux", dir}); err != nil {
-		t.Errorf("--platform linux: %v", err)
+	if err := cmdTest([]string{"--target", "linux", dir}); err != nil {
+		t.Errorf("--target linux: %v", err)
 	}
 	if err := cmdTest([]string{dir}); err == nil || err.Error() != "1 of 1 test failed" && err.Error() != "1 of 1 tests failed" {
 		t.Errorf("iOS's: %v", err)
@@ -149,7 +149,7 @@ func TestDevPlatforms(t *testing.T) {
 	}
 }
 
-// asuka check checks every platform's files; --platform one's.
+// asuka check checks every platform's files; --target one's.
 func TestCmdCheckPlatforms(t *testing.T) {
 	dir := platformApp(t)
 	if err := cmdCheck([]string{dir}); err != nil {
@@ -159,10 +159,10 @@ func TestCmdCheckPlatforms(t *testing.T) {
 	if err := cmdCheck([]string{dir}); err != errReported {
 		t.Errorf("an error in the web's file: %v", err)
 	}
-	if err := cmdCheck([]string{"--platform", "ios", dir}); err != nil {
+	if err := cmdCheck([]string{"--target", "ios", dir}); err != nil {
 		t.Errorf("iOS's: %v", err)
 	}
-	if err := cmdCheck([]string{"-p", "web", dir}); err != errReported {
+	if err := cmdCheck([]string{"-t", "web", dir}); err != errReported {
 		t.Errorf("the web's: %v", err)
 	}
 }
@@ -192,7 +192,7 @@ func TestCmdCheckFormats(t *testing.T) {
 		t.Fatalf("%v: %s", err, b.String())
 	}
 	if r.Code != "type-mismatch" || r.Severity != "error" || r.Range.Start != (check.Point{Line: 1, Column: 24}) ||
-		!slices.Equal(r.Platforms, []string{"web"}) || r.URL != "https://asuka.egoist.dev/docs/errors/type-mismatch" || !strings.HasSuffix(r.File, "label_web.asuka") {
+		!slices.Equal(r.Targets, []string{"web"}) || r.URL != "https://asuka.egoist.dev/docs/errors/type-mismatch" || !strings.HasSuffix(r.File, "label_web.asuka") {
 		t.Errorf("got %+v", r)
 	}
 }

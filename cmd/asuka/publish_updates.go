@@ -14,7 +14,7 @@ import (
 	iupdate "github.com/egoist/asuka/internal/update"
 )
 
-// asuka publish --platform mac|windows|linux: the release build, its update
+// asuka publish --target mac|windows|linux: the release build, its update
 // files (writeUpdates) required, uploaded where asuka.toml's updates say:
 // a GitHub release of the version (with the gh CLI), or an S3 bucket
 // (s3.go). The manifests go last, so that no app reads one whose files

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/egoist/asuka/lang/compile"
@@ -58,12 +59,19 @@ func write(t *testing.T, src string) string {
 	return dir
 }
 
+// buildTime computes the examples' values made at build time, as asuka
+// check does (constant-throws): with the runner built for this computer.
+var (
+	runner    = sync.OnceValues(func() (string, error) { return compile.Runner(false) })
+	buildTime = &compile.BuildTime{Runner: runner}
+)
+
 // check is what asuka check reports of the example, for every platform:
 // each diagnostic as "code: message".
 func check(t *testing.T, src string) []string {
 	t.Helper()
 	dir := write(t, src)
-	res, err := compile.DirPlatforms(dir, nil, nil)
+	res, err := compile.DirPlatforms(dir, &compile.Options{BuildTime: buildTime}, nil)
 	if err != nil {
 		return []string{"error: " + err.Error()}
 	}
@@ -96,6 +104,11 @@ func TestExamples(t *testing.T) {
 					}
 				}
 				return
+			}
+			if c == diag.ConstantThrows {
+				if _, err := buildTime.Runner(); err != nil {
+					t.Skip(err) // no C compiler: nothing is made at build time
+				}
 			}
 			got := check(t, c.WrongSource())
 			if len(got) == 0 {

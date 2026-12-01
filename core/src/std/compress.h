@@ -11,7 +11,7 @@
 // ---- Failures ----
 //
 // A builtin that fails returns its failure value (none, false) and leaves
-// why in this thread's failure: its kind (std/fs's FAIL_* numbers for
+// why in this thread's failure: its kind (platform/fs's FAIL_* numbers for
 // what the file system said, then the packages' own), what it says, and
 // the path (or the entry's name) it concerns. The Asuka side throws an
 // fs.FsError or the package's own error of it. The first failure since

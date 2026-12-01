@@ -115,7 +115,7 @@ static ak_view *view_or_none(ak_val *a, uint32_t n, uint32_t i) {
 }
 
 // ref_view is the view a Ref argument (its cell, or none) holds: a
-// package's native fn gets the Ref itself, not its view.
+// package's platform fn gets the Ref itself, not its view.
 static ak_view *ref_view(ak_val *a, uint32_t n, uint32_t i) {
 	if (i >= n || !a[i].p) return NULL;
 	ak_val v = ak_vm_cell_get(a[i].p, false);
@@ -525,7 +525,7 @@ static ak_val b_format_int(ak_val *a, uint32_t n) {
 
 static ak_val b_format_date(ak_val *a, uint32_t n) {
 	AK_UNUSED(n);
-	return (ak_val){.p = ak_i18n_format_date(a[0].i, (int)a[1].i, (int)a[2].i)};
+	return (ak_val){.p = ak_i18n_format_date(a[0].i, (int32_t)a[1].i, (int)a[2].i, (int)a[3].i)};
 }
 
 static ak_val b_format_fields(ak_val *a, uint32_t n) {
@@ -535,7 +535,7 @@ static ak_val b_format_fields(ak_val *a, uint32_t n) {
 
 static ak_val b_format_relative(ak_val *a, uint32_t n) {
 	AK_UNUSED(n);
-	return (ak_val){.p = ak_i18n_format_relative(a[0].i, a[1].i, (int)a[2].i, a[3].i != 0)};
+	return (ak_val){.p = ak_i18n_format_relative(a[0].i, a[1].i, (int32_t)a[2].i, (int)a[3].i, a[4].i != 0)};
 }
 
 void ak_ui_force_locale(ak_str *lang, ak_str *dir);
@@ -575,7 +575,7 @@ void ak_ui_ext_builtins_init(void) {
 		{"device.share", b_share}, {"device.coreShareFiles", b_share_files}, {"imageedit.coreCapture", b_capture}, {"fs.coreReadAsset", b_read_asset}, {"device.haptic", b_haptic},
 		{"device.copy", b_copy}, {"device.openURL", b_open_url},
 		{"accessibility.announce", b_announce}, {"accessibility.focus", b_a11y_focus},
-		{"markdown.openLink", b_open_url}, {"base.say", b_announce},
+		{"base.say", b_announce},
 		{"host.call", b_call}, {"host.send", b_host_send},
 		{"host.u8", b_host_u8}, {"host.u32", b_host_u32}, {"host.u64", b_host_u64},
 		{"host.f64", b_host_f64}, {"host.str", b_host_str},
@@ -587,9 +587,9 @@ void ak_ui_ext_builtins_init(void) {
 		{"ui.dev_player", b_dev_player},
 		{"ui.run_action", b_run_action},
 		{"ui.on_lifecycle", b_on_lifecycle}, {"ui.on_foreground", b_on_foreground}, {"ui.on_background", b_on_background},
-		{"i18n.locale", b_locale}, {"i18n.set_locale", b_set_locale}, {"i18n.set_languages", b_set_languages},
-		{"i18n.languages", b_languages}, {"i18n.preferred_languages", b_preferred}, {"i18n.is_rtl", b_is_rtl},
-		{"i18n.region", b_region}, {"i18n.format_locale", b_format_locale}, {"i18n.catalog", b_catalog}, {"i18n.say", b_say},
+		{"i18n.locale", b_locale}, {"locale.set", b_set_locale}, {"locale.setLanguages", b_set_languages},
+		{"i18n.languages", b_languages}, {"locale.preferred", b_preferred}, {"i18n.is_rtl", b_is_rtl},
+		{"locale.region", b_region}, {"i18n.format_locale", b_format_locale}, {"i18n.catalog", b_catalog}, {"i18n.say", b_say},
 		{"i18n.format_number", b_format_number}, {"i18n.format_decimal", b_format_decimal}, {"i18n.format_int", b_format_int}, {"i18n.format_date", b_format_date},
 		{"i18n.format_fields", b_format_fields}, {"i18n.format_relative", b_format_relative}, {"i18n.autonym", b_autonym}, {"i18n.force", b_force},
 	};

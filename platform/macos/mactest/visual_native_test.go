@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// A native component's view (the automation's MacTestSlider, an
+// A platform component's view (the automation's MacTestSlider, an
 // NSSlider, made as a package's typed view is): made by its type, its
 // props set and followed, its events handled, measured by its
 // sizeThatFits and filling its node's view; destroyed with the node.
 func TestVisualNativeView(t *testing.T) {
 	a := Run(t, `
-		native component MacTestSlider(label: string) {
+		platform component MacTestSlider(label: string) {
 		  prop value: float = 0.5
 		  event changed(value: float)
 		}

@@ -18,6 +18,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/egoist/asuka/internal/pkgs"
 	"github.com/egoist/asuka/lang/bytecode"
@@ -32,7 +33,7 @@ import (
 
 // Compile compiles the app (or package) in dir, with its dependencies
 // (deps: package ID → directory, from internal/pkgs), for platform (its
-// files, @platform; "": target.Default), to a module, and
+// files, @target; "": target.Default), to a module, and
 // says what its program uses (nil: not known: Uses checks it then); its
 // diagnostics are "file:line:col: message". An error with no diagnostics
 // is one that isn't the source's (a file that can't be read). With
@@ -72,6 +73,10 @@ var (
 // catalogs' missing translations), "file:line:col: warning: message".
 var Warnings io.Writer = os.Stderr
 
+// BuildTime is what computes a program's values at build time
+// (rfcs/0018): the runner built for this computer, once per process.
+var BuildTime = sync.OnceValue(compile.DefaultBuildTime)
+
 func compileDir(dir string, deps map[string]string, platform target.Platform, tests bool) (*bytecode.Module, *Uses, []check.Diagnostic, error) {
 	m, _, u, diags, err := compileDirWith(dir, platform, false, tests)
 	return m, u, diags, err
@@ -89,12 +94,12 @@ func (p *Project) CompileCover(platform target.Platform) (*bytecode.Module, *ir.
 }
 
 func compileDirWith(dir string, platform target.Platform, cover, tests bool) (*bytecode.Module, *ir.Cover, *Uses, []check.Diagnostic, error) {
-	// Imports resolve through the project's asuka.lock (compile.Dir's
-	// own), which Load made ready. A release's files are the program's
+	// Imports resolve through the project's dependencies (compile.Dir's
+	// own: pkgs.LoadGraph), which Load fetched. A release's files are the program's
 	// (app.asuka, std/time/time.asuka), not where this computer has them:
 	// its bytes are the same wherever it's built.
 	res, err := compile.Dir(dir, &compile.Options{Platform: platform, Lang: DevLang, Direction: DevDirection, Project: binRoot(dir), Cover: cover, NoOptimize: DevNoOptimize, Debug: Debug, Variant: Variant, Defines: Defines, NoTests: !tests,
-		PreviewTests: tests && PreviewTests, TrimPaths: !Debug && !cover})
+		PreviewTests: tests && PreviewTests, TrimPaths: !Debug && !cover, BuildTime: BuildTime()})
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -124,22 +129,21 @@ func compileDirWith(dir string, platform target.Platform, cover, tests bool) (*b
 // Project is an app or a package: its directory and its dependencies'.
 type Project struct {
 	Dir string
-	// Deps maps each dependency's package ID (asuka.lock's), and the name
-	// asuka.toml gives it when that's another, to its directory.
+	// Deps maps each dependency, by its name, to its directory.
 	Deps map[string]string
-	// Local are the dependencies that are directories of their own
-	// (file:), which a change to is a change to the app.
+	// Local are the dependencies that are directories beside it
+	// ("../colors"), which a change to is a change to the app.
 	Local []string
 	// File, for a project of one file (asuka run file.asuka), is that file.
 	File string
 	// Root, for a program of a project's ([bin.<name>], Bin), is the
-	// project's directory: its asuka.lock, its catalogs, its packages the
+	// project's directory: its dependencies, its catalogs, its packages the
 	// program imports (../model).
 	Root string
 	// Bins are the project's programs ([bin.<name>]), sorted by name.
 	Bins []Bin
 	// platforms are its compiles, by the platform they're for: a
-	// package's files and @platform's branches are a platform's.
+	// package's files and @target's branches are a platform's.
 	platforms map[target.Platform]*forPlatform
 	// tests are its test builds' (CompileTests), likewise.
 	tests map[target.Platform]*forPlatform
@@ -173,8 +177,7 @@ func forOf(m *map[target.Platform]*forPlatform, platform target.Platform) *forPl
 }
 
 // Load reads the project in dir (or the one file dir names): its
-// dependencies resolved and fetched (asuka.lock; pkgs.Install) when
-// asuka.toml has any.
+// dependencies fetched (pkgs.LoadGraph) when asuka.toml has any.
 func Load(dir string) (*Project, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -202,28 +205,14 @@ func Load(dir string) (*Project, error) {
 	if len(m.Dependencies) == 0 {
 		return p, nil
 	}
-	c := pkgs.NewClient(pkgs.LoadNPMRC(abs))
-	l, err := pkgs.Install(c, abs, false)
+	g, err := pkgs.LoadGraph(abs)
 	if err != nil {
 		return nil, err
 	}
-	dirs, err := pkgs.Dirs(c, l, abs)
-	if err != nil {
-		return nil, err
+	for name, d := range g.Dirs {
+		p.Deps[name] = d
 	}
-	for id, d := range dirs {
-		p.Deps[id] = d
-	}
-	for key, id := range l.Root {
-		if d, ok := dirs[id]; ok && key != id {
-			p.Deps[key] = d
-		}
-	}
-	for _, lp := range l.Packages {
-		if strings.HasPrefix(lp.Source, "file:") {
-			p.Local = append(p.Local, dirs[lp.ID])
-		}
-	}
+	p.Local = append(p.Local, g.Local...)
 	sort.Strings(p.Local)
 	return p, nil
 }
@@ -408,7 +397,7 @@ func (p *Project) Sources() []string {
 // tables), the parts of a host that link frameworks of their own.
 type Uses struct {
 	// Imports are the packages imported anywhere in the program, by
-	// import path (platform/location, @acme/charts).
+	// import path (platform/location, charts).
 	Imports map[string]bool
 	// Refs are the members referred to from outside the package that
 	// declares them, anywhere in the program (a dependency that calls
@@ -707,7 +696,7 @@ func (u *Uses) ImportList() []string {
 
 // Std are the standard library's and the platform SDK's packages the
 // project imports on platform, with those they import: import path
-// (std/http, platform/network) → directory (std.Package's). The
+// (platform/http, platform/network) → directory (std.Package's). The
 // compiler's own (std/json, std/math) aren't directories, and aren't
 // here.
 func (p *Project) Std(platform target.Platform) map[string]string {

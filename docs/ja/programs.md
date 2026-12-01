@@ -1,9 +1,9 @@
 # プログラム
 
-Asuka ではアプリとライブラリのほかに、**プログラム**も作れます。ウィンドウもビューも持たないコマンドラインツールです。パッケージのファイルが `fn main()` を宣言していれば、そのパッケージはプログラムになります。Go の `package main` や Cargo の `src/main.rs` と同じ考え方です。プログラムはアプリと同じようにビルドされ、同じ言語と同じ標準ライブラリ（ファイル、JSON、時刻、SQLite、HTTP など）を使い、macOS、Windows、Linux のネイティブな実行ファイルにコンパイルされます。
+Asuka ではアプリとパッケージのほかに、**プログラム**も作れます。ウィンドウもビューも持たないコマンドラインツールです。パッケージのファイルが `fn main()` を宣言していれば、そのパッケージはプログラムになります。Go の `package main` や Cargo の `src/main.rs` と同じ考え方です。プログラムはアプリと同じようにビルドされ、同じ言語と同じパッケージ（`std/json` と `std/time`、`platform/fs`、`platform/http`、`platform/sqlite` など）を使い、macOS、Windows、Linux のネイティブな実行ファイルにコンパイルされます。
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   let name = os.args().first() ?? "world"
@@ -21,14 +21,14 @@ asuka test              # テストブロックを実行
 asuka build             # 実行ファイル dist/greet
 ```
 
-`asuka new` はアプリを、`asuka new --lib` はライブラリを、`asuka new --bin` はプログラムを作ります。アプリのプロジェクトも、それぞれ専用のディレクトリにプログラムを持てます。[アプリに付属するプログラム](#アプリに付属するプログラム)を参照してください。
+`asuka new` はアプリを、`asuka new --bin` はプログラムを、`asuka pkg new` はパッケージを作ります（[パッケージ](packages.md#パッケージの作成)）。アプリのプロジェクトも、それぞれ専用のディレクトリにプログラムを持てます。[アプリに付属するプログラム](#アプリに付属するプログラム)を参照してください。
 
 ## main
 
 プログラムは `fn main()` から始まります。引数は受け取らず（コマンドライン引数は `os.args()` で読みます）、値も返しません（終了コードは `os.exit(code)` で指定します）。`async` にすることも、エラーを投げることもできます。`fn main` を持つパッケージには `app` ブロックを書けず、コンポーネントも宣言できません。プログラムはビューを表示しないからです。エントリーポイントになるのは、プログラムを構成するパッケージの `main` だけです。インポートしたパッケージにある `main` は、ほかの関数と変わりません。
 
 ```asuka
-import std/fs
+import platform/fs
 
 async fn main() throws {
   let text = try await spawn { try fs.readText("notes.txt") }
@@ -52,7 +52,7 @@ async fn main() throws {
 - Ctrl-C は、非同期の `main` を、`main` 自身が終わるときと同じくキャンセルとして終わらせます。まずその `defer` が、続いてほかのすべての task のものが実行され、終了コードは 130 です（128 とシグナルの番号。`kill` が既定で送る終了シグナルは 143、ハングアップは 129）。もう一度 Ctrl-C を押すとその場で終了します。非同期でない `main` も同じくその場で終了します。await しないコードはキャンセルできないためです。`os.signals()` を使うと、シグナルをプログラム自身で扱えます（[シグナル](#シグナル)を参照）。
 - `print(a, b)` は値をスペースで区切って stdout に 1 行書き、`eprint` は stderr に書きます。どちらも `separator:` と `terminator:` を取ります（`print("…", terminator: "")` は改行せずに終わります）。どちらも呼ぶたびにすぐ書き出します。たくさんの行は writer を通すほうが速く書けます（下の「大量の出力：writer」を参照）。
 
-## プロセス：std/os
+## プロセス：platform/os
 
 | 関数 | 内容 |
 |---|---|
@@ -71,7 +71,7 @@ async fn main() throws {
 | `os.signals(kinds)` | 指定した種類のシグナルを届いた順に返す（`Stream<os.Signal>`：`.interrupt`、`.term`、`.hangup`）。読まれている種類ではプログラムは終了しない |
 | `os.hostname()`、`os.pid()`、`os.ppid()` | マシンの名前、プロセスの ID、親プロセスの ID |
 | `os.user()` | プロセスを実行しているユーザー。`name`、`home`、`uid`、`gid` を持つ `User`（Windows では `uid` と `gid` は `none`） |
-| `os.platform()`、`os.arch()` | 動いているシステムと CPU。`Platform`（`.macOS`、`.windows`、`.linux` など）と `os.Arch`（`.arm64`、`.amd64` など） |
+| `os.target()`、`os.arch()` | 動いているシステムと CPU。`Target`（`.macOS`、`.windows`、`.linux` など）と `os.Arch`（`.arm64`、`.amd64` など） |
 | `os.executable()` | プログラム自身の実行ファイル。リンクを解決した絶対パスです。一緒に配布したファイルは `fs.dir(os.executable() ?? ".")` にあります |
 
 ### 大量の出力：writer
@@ -79,7 +79,7 @@ async fn main() throws {
 `print` と `os.writeTo` はその場で書き出すので、1 回ごとにシステムコールが 1 回かかります。ときどき 1 行書くならそれで十分ですが、100 万行では遅くなります。`os.writer(.stdout)` は書いた内容をいったんバッファ（64 KiB。`size:` で変えられます）にためて、ブロック単位でまとめて書き出します。Go の `bufio.Writer` や Rust の `BufWriter` と同じです。
 
 ```asuka check
-import std/os
+import platform/os
 
 fn main() {
   let out = os.writer(.stdout)
@@ -98,7 +98,7 @@ writer がためた内容が書き出されるのは、バッファがいっぱ�
 先に片付けておくこと（書きかけのファイル、サーバーで処理中のリクエスト）があるプログラムは、シグナルを自分で読みます。ある種類をストリームが読んでいる間は、その種類でプログラムは終了せず、どうするかはプログラムが決めます。`os.signals()` は Ctrl-C と終了シグナルを、`os.signals([.hangup])` はデーモンが「設定を読み直す」合図に使うハングアップを読みます。
 
 ```asuka check
-import std/os
+import platform/os
 
 async fn main() throws {
   let jobs = ["a", "b", "c"]
@@ -112,7 +112,7 @@ async fn main() throws {
 Windows では、Ctrl-C と Ctrl-Break が `.interrupt`、コンソールを閉じたとき、ログオフ、システムのシャットダウンが `.term` で、Windows は数秒待ってくれます。スマートフォンと Web にはシグナルがなく、このストリームは何も返しません。
 
 ```asuka
-import std/os
+import platform/os
 
 async fn main() throws {
   var total = 0
@@ -130,11 +130,10 @@ async fn main() throws {
 
 ## コマンドラインのフラグ：std/flag
 
-`flag.parse<T>(os.args())` は、コンパイラーが `T` について知っていることをもとに、コマンドラインを `T` に読み込みます。フィールドと同期させておくフラグの一覧表は要りません。
+`os.flags<T>()` は、コンパイラーが `T` について知っていることをもとに、コマンドラインを `T` に読み込みます。フィールドと同期させておくフラグの一覧表は要りません。これは `platform/os` のもので、プロセス自身の引数を `std/flag` の `flag.parse<T>(args)` で読みます。`flag.parse` は純粋です。
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 enum Unit { lines, words, bytes }
 
@@ -153,7 +152,7 @@ struct Options {
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print("{o.unit} in {o.files.count()} files, {o.jobs} at once")
 }
 ```
@@ -194,15 +193,14 @@ Options:
       --version                   Show the version.
 ```
 
-パーサーが扱えないものは、そのフィールドでのコンパイルエラーになります。書き下されていないデフォルト値（関数の戻り値など）、マップ、短い名前としての `-h`、デフォルト値のないスイッチがそうです。`flag.tryParse<T>(args)` は表示も終了もせずに `parse` と同じ処理をし、`flag.FlagError`（`.help(text)`、`.version(text)`、`.usage(problem, usage, program)`）を投げます。`flag.help<T>()` はヘルプの文字列を返します。
+パーサーが扱えないものは、そのフィールドでのコンパイルエラーになります。書き下されていないデフォルト値（関数の戻り値など）、マップ、短い名前としての `-h`、デフォルト値のないスイッチがそうです。`flag.parse<T>(args, program:)` は渡された引数を表示も終了もせずに読み、`flag.FlagError`（`.help(text)`、`.version(text)`、`.usage(problem, usage, program)`）を投げます。`os.flags` はそれを表示してから終了します。`flag.help<T>()` はヘルプの文字列を返します。
 
 ### サブコマンド
 
-各ケースがオプションの構造体を持つ enum は、`git add` や `git commit` のようなサブコマンドの集まりになります。`flag.parse<Command>(args)` で読むか、その enum 型のフィールドを構造体に置きます。フィールドは構造体自身のオプションの後に来ます。ケースのドキュメントコメントがヘルプの説明になり、`tool add --help` はそのサブコマンド自身のヘルプを表示します。
+各ケースがオプションの構造体を持つ enum は、`git add` や `git commit` のようなサブコマンドの集まりになります。`os.flags<Command>()` で読むか、その enum 型のフィールドを構造体に置きます。フィールドは構造体自身のオプションの後に来ます。ケースのドキュメントコメントがヘルプの説明になり、`tool add --help` はそのサブコマンド自身のヘルプを表示します。
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct AddOptions {
   /// -f Add ignored files too.
@@ -233,7 +231,7 @@ struct Cli {
 }
 
 fn main() {
-  let cli = flag.parse<Cli>(os.args())
+  let cli = os.flags<Cli>()
   match cli.command {
     .add(o) => print("adding {o.paths}")
     .commit(o) => print("committing: {o.message}")
@@ -242,12 +240,12 @@ fn main() {
 }
 ```
 
-## ほかのプログラムの実行：std/command
+## ほかのプログラムの実行：platform/command
 
-`std/command` はほかのプログラムを実行します。引数はリストで、シェルを通さずにそのまま渡されます。空白や `;` を含むファイル名も 1 つの引数です。ブロックする処理（パイプの読み取り、終了の待機）はほかのスレッドで行われるので、メインスレッドは待たされません。
+`platform/command` はほかのプログラムを実行します。引数はリストで、シェルを通さずにそのまま渡されます。空白や `;` を含むファイル名も 1 つの引数です。ブロックする処理（パイプの読み取り、終了の待機）はほかのスレッドで行われるので、メインスレッドは待たされません。
 
 ```asuka
-import std/command
+import platform/command
 
 async fn main() throws {
   let out = try await command.run("git", ["status", "--short"])
@@ -272,15 +270,14 @@ async fn main() throws {
 
 プログラムとデスクトップアプリ（macOS、Windows、Linux）で使えます。スマートフォンと Web のアプリはほかのプログラムを実行できません（`CommandError.unsupported`）。
 
-## 端末：std/term
+## 端末：platform/term
 
-`std/term` は、プログラムの出力にスタイルを付けたり、端末の前にいる人に質問したりするためのパッケージです。次のプログラムはプロジェクトを作ります。プロジェクト名を尋ね、既存のディレクトリを上書きする前に確認し、出力の色は `--color` フラグでオンにもオフにもできます。
+`platform/term` は、プログラムが動く端末そのものです。端末がスタイルを表示できるときにプログラムの出力にスタイルを付け、端末の前にいる人に質問します。次のプログラムはプロジェクトを作ります。プロジェクト名を尋ね、既存のディレクトリを上書きする前に確認し、出力の色は `--color` フラグでオンにもオフにもできます。
 
 ```asuka check
-import std/flag
-import std/fs
-import std/os
-import std/term
+import platform/fs
+import platform/os
+import platform/term
 
 /// Makes a project.
 struct Options {
@@ -291,7 +288,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   term.setColors(o.color)
   let name = await term.prompt("Project name:", default: "demo") ?? "demo"
   let target = try fs.abs(o.dir ?? name)
@@ -310,7 +307,7 @@ Project name: [demo] notes
 ✓ made /home/ann/notes
 ```
 
-- **スタイル。** `term.bold(text)`、`dim`、`italic`、`underline` と 8 つの色（`red`、`green`、`yellow`、`blue`、`magenta`、`cyan`、`white`、`black`）は、テキストを端末の制御コードで囲みます。いくつかを同時に指定するには `term.Style` を使います。値として保存して使い回すこともできます：`let warn = term.Style(color: .yellow, bold: true)` としておき、`warn.paint(text)` を呼びます。`Style` には明るい色（`.brightRed`）と `background` もあります。スタイル付きのテキストを別のスタイル付きテキストの中に入れると、内側は自分のスタイルを保ち、その後ろでは外側のスタイルが続きます。
+- **スタイル。** `term.bold(text)`、`dim`、`italic`、`underline` と 8 つの色（`red`、`green`、`yellow`、`blue`、`magenta`、`cyan`、`white`、`black`）は、テキストを端末の制御コードで囲みます。いくつかを同時に指定するには `std/text` の `Style` を使います。値として保存して使い回すこともできます：`let warn = text.Style(color: .yellow, bold: true)` としておき、`term.paint(t, warn)` を呼びます（`warn.paint(t)` は端末に関係なく制御コードを書きます。純粋だからです）。`Style` には明るい色（`.brightRed`）と `background` もあります。スタイル付きのテキストを別のスタイル付きテキストの中に入れると、内側は自分のスタイルを保ち、その後ろでは外側のスタイルが続きます。
 - **スタイルが表示される条件。** 出力先のストリームが端末で、`NO_COLOR` が設定されておらず（[no-color.org](https://no-color.org)）、`TERM` が `dumb` でないときだけ表示されます。`FORCE_COLOR` が設定されていれば、パイプへの出力でも表示されます（`0` か `false` ならオフ）。スタイルの関数はどれも、テキストを書き出すストリームを `stream:` で受け取ります（省略すると `.stdout`）。`term.colors(.stderr)` で判断の結果がわかり、`term.setColors(.always)`、`.never`、`.auto` でそれを上書きできます。対象は両方のストリーム、または `stream:` で指定した一方です。オプションの構造体に `color: term.ColorMode = .auto` というフィールドを書けば、`--color always|never|auto` フラグになります。Windows では、最初に出力するときにコンソールが制御コードを解釈するように設定されます（仮想ターミナル処理を有効にします）。
 - **質問。** `term.prompt(question, default:)` は質問をして、入力された行を前後の空白を除いて返します。何も入力しなければ `default`（`[demo]` のように表示されます）、`none` は stdin が終わったこと（Ctrl-D、閉じたパイプ）を表します。`term.confirm(question, default: false)` は `[y/N]`（デフォルトが true なら `[Y/n]`）と尋ね、y、yes、n、no か空の答えが返るまで繰り返します。`term.secret(question)` は端末のエコーを切って 1 行読みます。パスワードやトークンの入力向けです。行を読み終えたとき、task がキャンセルされたとき、Ctrl-C でプログラムが終了したときのいずれでも、エコーは元に戻ります。質問は git や gh と同じく stderr に書かれるので、出力をパイプに流しても（`new | tee log`）stdout にはプログラム本来の出力だけが残ります。これらは `async` です。行は別のスレッドで読まれ、そのあいだもプログラムのほかの task は動き続けます。
 - **サイズ。** `term.width()` と `term.height()` は端末の列数と行数です（`COLUMNS` と `LINES` が数値ならそちらが優先）。どのストリームも端末でなければ `none` になります：`term.width() ?? 80`。
@@ -319,10 +316,11 @@ Project name: [demo] notes
 
 ### 揃った表
 
-列を揃えるには、どのセルも端末上で同じ桁数を占める必要があります。これは `count()` の値とは別物です。漢字・かな・ハングル、全角文字、たいていの絵文字は 2 桁を占め、結合用のアクセント記号やゼロ幅接合子（ZWJ）は桁を占めません。`term.textWidth(text)` は端末が表示するとおりに桁数を数えます。書記素クラスターごとに数え（Rust の unicode-width や `Bun.stringWidth` と同じです）、制御コードは数に入れないので、スタイル付きのテキストも見た目どおりの幅になります。`term.padEnd`、`padStart`、`center`、`truncate`（切ったところに `…` を付け、文字を途中で切ることはありません）、`fit`（ちょうどその幅にします。はみ出せば切り、足りなければ埋めます。数値には `align: .end`）はこの幅で動き、`term.table(rows)` は表全体を並べます。
+列を揃えるには、どのセルも端末上で同じ桁数を占める必要があります。これは `count()` の値とは別物です。漢字・かな・ハングル、全角文字、たいていの絵文字は 2 桁を占め、結合用のアクセント記号やゼロ幅接合子（ZWJ）は桁を占めません。`std/text` の `text.width(t)` は端末が表示するとおりに桁数を数えます。書記素クラスターごとに数え（Rust の unicode-width や `Bun.stringWidth` と同じです）、制御コードは数に入れないので、スタイル付きのテキストも見た目どおりの幅になります。`text.padEnd`、`padStart`、`center`、`truncate`（切ったところに `…` を付け、文字を途中で切ることはありません）、`fit`（ちょうどその幅にします。はみ出せば切り、足りなければ埋めます。数値には `align: .end`）はこの幅で動き、`text.table(rows)` は表全体を並べます。
 
 ```asuka check
-import std/term
+import platform/term
+import std/text
 
 struct Row {
   name: string
@@ -336,7 +334,7 @@ fn main() {
   for r in rows {
     cells.push([r.name, r.city, "{r.score}"])
   }
-  print(term.table(cells, align: [.start, .start, .end], width: term.width()))
+  print(text.table(cells, align: [.start, .start, .end], width: term.width()))
 }
 ```
 
@@ -349,15 +347,14 @@ Ana       Lisboa 🇵🇹      7
 
 各列の幅はその列でいちばん広いセルに合わせ、列のあいだは `gap:` 個の空白（既定は 2）です。`width:` を指定すると、各行が収まるまでいちばん広い列から幅を譲り、収まらないセルは切り詰めます（この例では端末の幅で、パイプに出力するときは none なので制限しません）。東アジアの文字幅が「曖昧」な文字（`±`、`…`）は 1 桁です。特に設定しなければ端末もそう表示します。タブなどの制御文字は 0 桁なので、必要ならタブを先に展開してください。`std/flag` のヘルプも同じ方法でオプションを揃えています。
 
-## ログ：std/log
+## ログ：platform/log
 
-`std/log` は、プログラムがしていることをその場で書き残します。各行にはレベル（`debug`、`info`、`warn`、`error`）があり、メッセージと、それが何についてのことかを示すフィールドからなります。次のプログラムはファイルをバックアップします。`-v` を付けるとファイルごとに表示し、`--json` を付けると機械が読むための JSON の行を書きます。
+`platform/log` は、プログラムがしていることをその場で書き残します。各行にはレベル（`debug`、`info`、`warn`、`error`）があり、メッセージと、それが何についてのことかを示すフィールドからなります。次のプログラムはファイルをバックアップします。`-v` を付けるとファイルごとに表示し、`--json` を付けると機械が読むための JSON の行を書きます。
 
 ```asuka check
-import std/flag
-import std/fs
-import std/log
-import std/os
+import platform/fs
+import platform/log
+import platform/os
 
 /// ファイルをディレクトリにコピーします。
 struct Options {
@@ -372,7 +369,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   if o.verbose {
     log.setLevel(.debug)
   }
@@ -402,14 +399,14 @@ $ backup -v notes.md todo.md
 
 - **フィールド。** 1 行のフィールドは `[string: json.Value]` で、JSON で表せる値ならそのまま入れられます（`["port": port, "tls": true, "peer": peer]`。`json.Value` が求められるところでは、値は自動でそれに変換されます）。そのため JSON の行では数値が数値として書かれます。テキストでは、文字列はそのテキスト、それ以外は JSON になり、空白、引用符、`=` を含む値は引用符で囲まれます（`path="my notes.md"`）。`log.with(fields)` は、書くすべての行にそれらのフィールドが付く `Logger` を返し、その `with` でさらに追加できます。行自身のフィールドが logger のフィールドと同じ名前なら、行のほうが優先されます。
 - **レベル。** 最低レベルより下の行は書かれません。最低レベルは info ですが、`ASUKA_LOG` で変えられます（`debug`、`info`、`warn`、`error`、`off`。Rust の `RUST_LOG` と同じ）。プログラムが `log.setLevel(.debug)` で指定することもでき、その場合はプログラムの指定が優先されます。上のプログラムが `-v` のときだけ設定しているのはそのためです。書かれない行のコストは判定 1 回だけですが、フィールドはほかの関数呼び出しの引数と同じく先に計算されます。作るのに手間がかかるフィールドは `if log.enabled(.debug) { … }` で囲みます。
-- **形式。** 端末では、時刻（ローカル時刻）が薄く、レベルが色付きで表示されます。色を付けるかどうかは `std/term` が stderr について判断したとおりです（`NO_COLOR`、`FORCE_COLOR`、`term.setColors`）。`log.setFormat(.json)` にすると、Go の `log/slog` と同じく 1 行に 1 つの JSON オブジェクトを書きます：`{"time":"2026-11-19T10:04:05.125+08:00","level":"INFO","msg":"copied","to":"backup","files":2}`。`time: false` にすると時刻を書きません。journald やコンテナのランタイムがすでにタイムスタンプを付けるサービス向けです。
+- **形式。** 端末では、時刻（ローカル時刻）が薄く、レベルが色付きで表示されます。色を付けるかどうかは `platform/term` が stderr について判断したとおりです（`NO_COLOR`、`FORCE_COLOR`、`term.setColors`）。`log.setFormat(.json)` にすると、Go の `log/slog` と同じく 1 行に 1 つの JSON オブジェクトを書きます：`{"time":"2026-11-19T10:04:05.125+08:00","level":"INFO","msg":"copied","to":"backup","files":2}`。`time: false` にすると時刻を書きません。journald やコンテナのランタイムがすでにタイムスタンプを付けるサービス向けです。
 - **書き込み先。** プログラムの行は stderr に書かれるので、stdout はプログラムの出力のままです（`backup | tee list`）。アプリの行は、各プラットフォームの開発者がふだん見る場所に書かれます。iOS と macOS では統合ログ（Xcode のコンソール、コンソール App）、Android では logcat、Web ではブラウザのコンソール（レベルに応じて `console.debug` から `console.error`）、Windows ではデバッガの出力です。Linux では stderr に書かれ、デスクトップのアプリを端末から起動したときも stderr です。`asuka dev` は自分の端末にもそれらを表示します。
 
 テストでは、これらの行は `o.stderr()` で確認でき、時刻はテストの時計のもの（`2026-01-01 00:00:00.000` から）です。テストの中で `ASUKA_LOG` を設定できるのは `os.fake(env:)` だけです。
 
-## ファイルとディレクトリ：std/fs
+## ファイルとディレクトリ：platform/fs
 
-プログラムもアプリと同じく `std/fs` でファイルを読み書きします（[データ](data.md)）。さらに、コマンドラインツールがファイルを探すのに必要な関数があります。
+プログラムもアプリと同じく `platform/fs` でファイルを読み書きします（[データ](data.md)）。さらに、コマンドラインツールがファイルを探すのに必要な関数があります。
 
 - `fs.home()`：ユーザーのホームディレクトリ（`HOME`、Windows では `USERPROFILE`。テストでは、`os.fake` の `env:` にあればその値）。
 - `fs.tempDir()`：一時ファイル用のディレクトリ（`TMPDIR`、なければ `/tmp`。Windows では `GetTempPath` が返すもの）。
@@ -417,7 +414,7 @@ $ backup -v notes.md todo.md
 - `fs.walk(dir, skip:)`：ディレクトリの下にあるものすべてを、深さを問わず `Entry`（`path`、`name`、`isDir`、`size`、`modified`）のリストで返します。ディレクトリごとに、まずそれ自身、続いてその中身が名前順に並びます。`skip:` には中に入らないディレクトリの名前を書きます。ディレクトリへのリンクの中にも入りません。
 
 ```asuka check
-import std/fs
+import platform/fs
 
 async fn main() throws {
   let root = try fs.abs(".")
@@ -431,14 +428,14 @@ async fn main() throws {
 }
 ```
 
-ディスクにアクセスする呼び出し（`walk`、`readText`、`exists` など）は、システムが答えるまでブロックします。大きなディレクトリツリーをたどるときは `spawn { }` の中で呼べば、プログラムのほかの task は動き続けます。失敗すると、`std/fs` のほかの呼び出しと同じく `FsError` を投げます。一覧を読む権限のないディレクトリは `.denied(path)` です。
+ディスクにアクセスする呼び出し（`walk`、`readText`、`exists` など）は、システムが答えるまでブロックします。大きなディレクトリツリーをたどるときは `spawn { }` の中で呼べば、プログラムのほかの task は動き続けます。失敗すると、`platform/fs` のほかの呼び出しと同じく `FsError` を投げます。一覧を読む権限のないディレクトリは `.denied(path)` です。
 
 ### 大きなファイルを少しずつ
 
 `readText` はファイルを丸ごと読みます。それには大きすぎるファイル（ログ、エクスポートしたデータ）は少しずつ読みます。`fs.lines(path)` はファイルの行をストリームで返し、64 KB ずつ読んで、最後の行の後でファイルを閉じます。`fs.open(path, mode:)` が返す `File` を使うと、処理しながら読み書きできます：`readLine()`、`read(count:)`、`readAll()`、`write(data)`、`writeText(text)`、`seek(offset, from:)`、`size()`、`flush()`、`close()`。どれも別のスレッドでシステムを待ちます。開き方は `.read`、`.write`（空から書く）、`.append`、`.readWrite` です。
 
 ```asuka check
-import std/fs
+import platform/fs
 
 /// ログのエラー行を、1 行ずつ別のファイルにコピーする。
 async fn main() throws {
@@ -460,30 +457,30 @@ async fn main() throws {
 `fs.glob(pattern)` はパターンに合うパスを並べ替えて返します。使えるのは `*`、`?`、`[a-z]`、`{a,b}`（`{` が補間にならないよう raw 文字列 `r"…"` に書きます）、任意の深さのディレクトリを表す `**` です。`fs.matches(pattern, path)` は 1 つのパスを調べます。`fs.chmod(path, 0o755)` は権限を設定し、`fs.symlink(target, at:)` と `fs.readLink(path)` はシンボリックリンクを作って読みます。`Entry` には `mode` と `isLink` もあります。
 
 ```asuka check
-import std/fs
+import platform/fs
 
 async fn testFiles() throws -> [string] = try await spawn { try fs.glob(r"src/**/*_{test,spec}.asuka") }
 ```
 
 ## アーカイブと圧縮：std/archive、std/compress
 
-`std/archive` は zip と tar のアーカイブ（`.zip`、`.tar`、`.tar.gz`）の一覧、読み取り、展開、作成を行い、`std/compress` はバイト列やファイルを gzip（または zlib、生の DEFLATE）で圧縮します（`compress.encodeFile(from: log, to: log + ".gz")`）。ファイルは少しずつ読み書きするので、どんなに大きなアーカイブでもメモリはわずかしか使いません。ただし処理のあいだ呼び出しはブロックするので、`spawn { }` の中で呼びます。
+`std/archive` はバイト列の zip と tar のアーカイブ（`.zip`、`.tar`、`.tar.gz`）を読み書きし、`std/compress` はバイト列を gzip（または zlib、生の DEFLATE）で圧縮します。どちらも純粋です。ファイルを扱う形は `platform/fs` のもので、`fs.listArchive`、`readFromArchive`、`extractArchive`、`createArchive`、そして `fs.compressFile(from: log, to: log + ".gz")` と `decompressFile` です。ファイルは少しずつ読み書きするので、どんなに大きなアーカイブでもメモリはわずかしか使いません。ただし処理のあいだ呼び出しはブロックするので、`spawn { }` の中で呼びます。
 
 よそから来たアーカイブも安全に展開できます。ディレクトリの外に出てしまうエントリ（`../../.profile`、絶対パス、リンクを経由するパス）があると `unsafePath` を投げ、そこには何も書きません。展開する量は `limit:`（指定がなければ 1 GB）で制限されるので、zip 爆弾でディスクがいっぱいになることもありません。
 
 ```asuka check
-import std/archive
-import std/os
+import platform/os
+import platform/fs
 
 /// pack DIR OUT.zip：DIR をアーカイブにする。unpack ARCHIVE DIR：アーカイブを展開する。
 async fn main() throws {
   let a = os.args()
   if a.count() == 3 && a[0] == "pack" {
-    try await spawn { try archive.create(a[2], from: a[1]) }
+    try await spawn { try fs.createArchive(a[2], from: a[1]) }
   } else if a.count() == 3 && a[0] == "unpack" {
-    let entries = try await spawn { try archive.list(a[1]) }
+    let entries = try await spawn { try fs.listArchive(a[1]) }
     print("{entries.count()} entries")
-    try await spawn { try archive.extract(a[1], to: a[2], limit: 8 << 30) }
+    try await spawn { try fs.extractArchive(a[1], to: a[2], limit: 8 << 30) }
   } else {
     eprint("usage: pack DIR OUT.zip | unpack ARCHIVE DIR")
     os.exit(2)
@@ -496,9 +493,8 @@ async fn main() throws {
 `all(items, f, limit:)` は、各要素で非同期関数を同時に呼び出し、結果を要素の順に返します。ダウンロード、リクエスト、ほかのプログラムの実行を並べて行えます。`limit:` は同時に動かす数です。最初のエラーが残りをキャンセルし、それらが止まってから `all` がそのエラーを投げます（[非同期処理](language/async.md#非同期処理)を参照）。
 
 ```asuka check
-import std/flag
-import std/http
-import std/os
+import platform/http
+import platform/os
 
 /// Downloads pages, a few at a time.
 struct Options {
@@ -509,7 +505,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   let sizes = try await all(o.urls, u => try await http.get(u).body.count(), limit: o.jobs)
   for (u, n) in o.urls.zip(sizes) {
     print("{n}\t{u}")
@@ -523,7 +519,7 @@ async fn main() throws {
 
 ```asuka check
 import std/collections.{Heap}
-import std/os
+import platform/os
 
 // stdin に最も多く出てくる十個の単語と、その回数。
 fn main() {
@@ -545,7 +541,7 @@ fn main() {
 
 ```asuka check
 import std/json
-import std/os
+import platform/os
 
 /// stdin の JSON のうち、パスの位置にある値を表示する：pick user.emails.0
 async fn main() throws {
@@ -581,8 +577,8 @@ Cake,1,4.25
 
 ```asuka check
 import std/csv
-import std/fs
-import std/os
+import platform/fs
+import platform/os
 import std/toml
 
 /// パイプで渡された CSV の売上を集計します。
@@ -662,7 +658,7 @@ fn main() throws {
 HTML を出力するときはエスケープされます。表示する値の `&`、`<`、`>`、`"`、`'` は文字参照として書かれ、`| safe` を付けたものだけがそのまま出ます。`| json` は `<script>` の中に置ける形で値を書きます。`template.parseAll` でまとめて読んだテンプレート（`std/embed` が組み込むファイルなど）は名前で互いに include や extend ができ、名前が `.html` で終わるものはエスケープされます。
 
 ```asuka
-import std/http
+import platform/http
 import std/template
 
 struct Note {
@@ -675,13 +671,13 @@ fn site(pages: template.Templates, notes: [Note]) -> http.Router = http.Router()
   .get("/notes", req => .html(try pages.render("templates/notes.html", ["notes": notes])))
 ```
 
-## Web サービス：std/http
+## Web サービス：platform/http
 
 `http.serve` を使うと、Go の `net/http` や `Bun.serve` と同じようにプログラムを HTTP/1.1 サーバーにできます。リクエストはそれぞれハンドラーに渡されます。ハンドラーは `Reply` を返す async 関数です。`Router` はメソッドとパスでリクエストを振り分け、`:name` はパスの 1 セグメントに一致します。
 
 ```asuka check
-import std/http
-import std/os
+import platform/http
+import platform/os
 
 struct Note {
   id: int
@@ -738,9 +734,9 @@ $ curl localhost:8080/notes/1
 `tls:` を渡せば、そのまま HTTPS を提供できます。`net.serverTLS` には証明書とその秘密鍵を PEM で渡します（Let's Encrypt や `mkcert` が書き出す形式です）。各接続は TLS 1.2 か 1.3 で通信します（[TLS](#tls) を参照）。
 
 ```asuka check
-import std/fs
-import std/http
-import std/net
+import platform/fs
+import platform/http
+import platform/net
 
 async fn main() throws {
   let tls = try net.serverTLS(certificate: try fs.readText("cert.pem"), key: try fs.readText("key.pem"))
@@ -754,13 +750,13 @@ TLS をリバースプロキシー（Caddy、nginx）に任せることもでき
 
 ハンドラーはただの関数なので、テストでは `Request` を渡してハンドラーやルーターを直接呼べます。ソケットは介しません：`let r = try await api.handle(http.Request(method: "GET", path: "/notes/1"))`。
 
-## ほかのプロトコル：std/net
+## ほかのプロトコル：platform/net
 
-HTTP 以外のプロトコルは `std/net` で話します。Redis、SMTP、ゲームのサーバー、独自のプロトコルなどです。Go の `net`、Rust の `std::net`、Node の `net` や `dgram` と同じように、TCP の接続とサーバー、UDP のデータグラム、DNS の名前解決をそろえています。待ちはすべて async で、ソケットの読み書きはランタイム専用のスレッドで行われます。次の例は、クライアントが設定した値を覚えておく、行単位でやり取りするサーバーです。
+HTTP 以外のプロトコルは `platform/net` で話します。Redis、SMTP、ゲームのサーバー、独自のプロトコルなどです。Go の `net`、Rust の `std::net`、Node の `net` や `dgram` と同じように、TCP の接続とサーバー、UDP のデータグラム、DNS の名前解決をそろえています。待ちはすべて async で、ソケットの読み書きはランタイム専用のスレッドで行われます。次の例は、クライアントが設定した値を覚えておく、行単位でやり取りするサーバーです。
 
 ```asuka check
-import std/net
-import std/os
+import platform/net
+import platform/os
 
 async fn main() throws {
   var values: [string: string] = [:]
@@ -788,7 +784,7 @@ async fn main() throws {
 そのクライアントです。
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connect("localhost", 7000, timeout: 5s)
@@ -816,7 +812,7 @@ async fn main() throws {
 `net.connectTLS` は接続してから、その上で TLS 1.2 か 1.3 で通信します。Go の `tls.Dial` や Node の `tls.connect` と同じです。こちらのデータを送る前に、サーバーの証明書がホスト名に対して検証されます。そのあとの読み書きは、上の `Conn` とまったく同じです。
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connectTLS("example.com", 443, timeout: 10s)
@@ -829,7 +825,7 @@ async fn main() throws {
 平文で始めて途中で切り替えるプロトコル（SMTP や IMAP の STARTTLS、PostgreSQL の SSLRequest）では、その接続の上で `startTLS` を呼びます：
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connect("mail.example.com", 587)
@@ -850,15 +846,15 @@ async fn main() throws {
 - `conn.handshake()` はハンドシェイクで合意した内容を `TLSState` で返します。`version`、`cipherSuite`、ALPN の `protocol`、`serverName`、セッションを再開したかどうかの `resumed`、相手の証明書 `peerCertificates`（DER）です。TLS サーバーの接続は、最初の読み込みか書き込みが待つときにハンドシェイクを行います。クライアントがハンドシェイクに失敗すると、その読み込みか書き込みが例外を投げます。
 - 信頼できない証明書は `NetError.untrustedCertificate(problem, reason)` になります。`problem` は `expired`、`notYetValid`、`wrongHost`、`unknownIssuer`、`revoked`、`missing`、`invalid` のどれかで、`reason` は何が見つかったかを説明します（"example.com's certificate expired on 2025-03-01"）。それ以外の失敗は `NetError.tls(reason)` です。共通するバージョン、暗号スイート、ALPN プロトコルがない、相手からアラートが届いた、サーバーが TLS を話さない、といった場合です。
 
-TLS はどのプラットフォームでも同じ実装（Mbed TLS）で、一度も呼ばないアプリには含まれません。Web ページにはそのためのソケットがありません。Web ページでも、ほかのすべてのプラットフォームと同じく、`std/http` と `std/websocket` が各プラットフォーム自身のクライアントを通して HTTPS と `wss:` を扱います。
+TLS はどのプラットフォームでも同じ実装（Mbed TLS）で、一度も呼ばないアプリには含まれません。Web ページにはそのためのソケットがありません。Web ページでも、ほかのすべてのプラットフォームと同じく、`platform/http` と `platform/websocket` が各プラットフォーム自身のクライアントを通して HTTPS と `wss:` を扱います。
 
 ### プライベートな認証局とクライアント証明書
 
-`std/http` のリクエストと `std/websocket` の接続は、各プラットフォーム自身のクライアントを通り、システムと同じようにサーバーを検証します。システムが信頼しないサーバー（社内の認証局が署名した社内サービスや、テスト用のサーバー）や、クライアント証明書を求めるサーバーには、リクエストごとの TLS 設定 `http.TLS` を `tls:` で渡します。`http.get`、`post`、`request`、`download`、`stream`、`events`、`websocket.connect` が受け取ります。
+`platform/http` のリクエストと `platform/websocket` の接続は、各プラットフォーム自身のクライアントを通り、システムと同じようにサーバーを検証します。システムが信頼しないサーバー（社内の認証局が署名した社内サービスや、テスト用のサーバー）や、クライアント証明書を求めるサーバーには、リクエストごとの TLS 設定 `http.TLS` を `tls:` で渡します。`http.get`、`post`、`request`、`download`、`stream`、`events`、`websocket.connect` が受け取ります。
 
 ```asuka check
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 async fn main() throws {
   let tls = http.TLS(ca: try fs.readText("ca.pem"), certificate: try fs.readText("client.pem"), key: try fs.readText("client.key"))
@@ -883,8 +879,9 @@ std/crypto はどのプラットフォームでも同じ C のコードで動き
 ```asuka check
 import std/crypto
 import std/encoding
-import std/http
-import std/os
+import platform/http
+import platform/os
+import platform/random
 
 struct Login {
   name: string
@@ -906,7 +903,7 @@ async fn main() throws {
     })
     .post("/signup", req => {
       let login = try req.json<Login>()
-      users[login.name] = try await crypto.hashPassword(login.password)
+      users[login.name] = try await crypto.hashPassword(login.password, salt: random.bytes(16))
       return .text("welcome", status: 201)
     })
     .post("/login", req => {
@@ -930,7 +927,7 @@ RS256、PS256、ES256、EdDSA で署名された JWT は、発行元の公開鍵
 ```asuka check
 import std/crypto
 import std/encoding
-import std/http
+import platform/http
 import std/json
 
 struct Header {
@@ -953,16 +950,18 @@ async fn verified(token: string, jwksURL: string) throws -> bool {
 }
 ```
 
-- `crypto.seal(key, plaintext, additionalData:)` は XChaCha20-Poly1305 とランダムな nonce で暗号化と認証を行い、nonce を先頭に置きます。`open` は平文を返し、何かが変えられていれば `CryptoError.notAuthentic` を投げます。ほかのシステムと読み書きするなら `cipher: .aes256GCM`（または `.aes128GCM`、`.chaCha20Poly1305`）を、プロトコルが nonce を決める場合は `sealWithNonce` と `openWithNonce` を使います。
+- `crypto.seal(key, plaintext, nonce:, additionalData:)` は XChaCha20-Poly1305 と渡された nonce（24 バイトの乱数、`random.bytes(24)`。メッセージごとに新しくします）で暗号化と認証を行い、nonce を先頭に置きます。`open` は平文を返し、何かが変えられていれば `CryptoError.notAuthentic` を投げます。ほかのシステムと読み書きするなら `cipher: .aes256GCM`（または `.aes128GCM`、`.chaCha20Poly1305`）を、プロトコルが nonce を決める場合は `sealWithNonce` と `openWithNonce` を使います。
 - `hkdf` は秘密から、`pbkdf2` と `argon2id` はパスワードから鍵を導出します。`hmac`、`hmacSHA256`、`hmacSHA512` は共有鍵で署名します。
 - `hashPasswordBcrypt` と `verifyPassword` は bcrypt の `$2b$`、`$2a$`、`$2y$` も読めるので、ほかのシステムが作ったデータベースにも使えます。
-- `newPrivateKey()` は ECDSA P-256 の鍵を作ります（`kind: .ed25519`、P-384、P-521 も可）。`sign` と `verify` は PEM（`publicKey`、`privateKey`）、DER、JWK から読んだ RSA（PKCS#1 v1.5 と PSS）、ECDSA、Ed25519 の鍵を受け取り、`pem()` と `jwk()` で書き出せます。
-- `privateKey` は OpenSSH の鍵（`ssh-keygen` が書くもの）も読めます。暗号化された鍵は `decryptPrivateKey(pem, password:)` で読みます。OpenSSL の `ENCRYPTED PRIVATE KEY`（PBES2 で PBKDF2 か scrypt、AES かトリプル DES。古い OpenSSL や Java が使う PKCS#12 のトリプル DES も）、OpenSSL の古い `Proc-Type: 4,ENCRYPTED` の鍵、OpenSSH の暗号化された鍵（bcrypt と AES か ChaCha20-Poly1305）です。パスワードで鍵を復号できなければ `CryptoError.wrongPassword` になります。シングル DES、RC2、RC4 は弱いので読みません。`key.encryptedPEM(password:)` は OpenSSL 3 と同じ形式で鍵を暗号化して書き出します（PBKDF2-HMAC-SHA256 を 600,000 回、AES-256-CBC）。どちらも意図的に時間がかかり、パスワードを推測するのにも同じだけかかります。どちらも別のスレッドで動きます。暗号化された鍵を読まないアプリには、これらの暗号のコードは含まれません。
+- std/crypto は純粋です。鍵、nonce、ソルトは乱数のバイト列として渡します（`platform/random` の `bytes(n)`。鍵なら `random.bytes(32)`）。同じ入力からは同じ出力が得られ、テストでは固定のバイト列を渡せます。
+- `newPrivateKey(random:)` は 32 バイトの乱数から ECDSA P-256 の鍵を作ります（`kind: .ed25519`、P-384、P-521 も可）。`sign` と `verify` は PEM（`publicKey`、`privateKey`）、DER、JWK から読んだ RSA（PKCS#1 v1.5 と PSS）、ECDSA、Ed25519 の鍵を受け取り、`pem()` と `jwk()` で書き出せます。
+- `privateKey` は OpenSSH の鍵（`ssh-keygen` が書くもの）も読めます。暗号化された鍵は `decryptPrivateKey(pem, password:)` で読みます。OpenSSL の `ENCRYPTED PRIVATE KEY`（PBES2 で PBKDF2 か scrypt、AES かトリプル DES。古い OpenSSL や Java が使う PKCS#12 のトリプル DES も）、OpenSSL の古い `Proc-Type: 4,ENCRYPTED` の鍵、OpenSSH の暗号化された鍵（bcrypt と AES か ChaCha20-Poly1305）です。パスワードで鍵を復号できなければ `CryptoError.wrongPassword` になります。シングル DES、RC2、RC4 は弱いので読みません。`key.encryptedPEM(password:, random:)` は OpenSSL 3 と同じ形式で鍵を暗号化して書き出します（PBKDF2-HMAC-SHA256 を 600,000 回、AES-256-CBC。32 バイトの乱数をソルトと IV に使います）。どちらも意図的に時間がかかり、パスワードを推測するのにも同じだけかかります。どちらも別のスレッドで動きます。暗号化された鍵を読まないアプリには、これらの暗号のコードは含まれません。
 
 ```asuka check
 import std/crypto
-import std/fs
-import std/os
+import platform/fs
+import platform/os
+import platform/random
 
 async fn main() throws {
   let text = try fs.readText("deploy_key")  // ssh-keygen -t ed25519 -f deploy_key
@@ -970,7 +969,7 @@ async fn main() throws {
   let signature = try crypto.sign(key, "release 1.4.0".bytes(), scheme: .ed25519)
   print(signature.count())  // 64
   // -----BEGIN ENCRYPTED PRIVATE KEY-----（OpenSSL などで読める）
-  try fs.writeText("deploy_key.pem", await key.encryptedPEM(password: os.env("KEY_PASSWORD") ?? ""))
+  try fs.writeText("deploy_key.pem", try await key.encryptedPEM(password: os.env("KEY_PASSWORD") ?? "", random: random.bytes(32)))
 }
 ```
 - `md5` はプロトコルが求めるチェックサム用で、セキュリティには使いません。CRC は std/compress の `crc32` と `crc32c` です。
@@ -996,9 +995,9 @@ asuka build --target linux-amd64     # dist/linux-amd64/greet
 asuka build --target windows-arm64   # dist/windows-arm64/greet.exe
 ```
 
-`--target` は `darwin`、`linux`、`windows` のいずれかと、`amd64` か `arm64` の組み合わせです。このコンピューター以外のシステム向けには、デスクトップアプリと同じく Zig でビルドします。実行ファイルはシステムが許す範囲で単体で動きます。Linux では静的にリンクされます（musl、Zig を使う場合）。ただし、使っているものがシステムのライブラリを読み込む場合（std/http の libsoup）は除きます。Windows ではシステムの DLL だけに、macOS ではシステムのライブラリだけに依存します。
+`--target` は `darwin`、`linux`、`windows` のいずれかと、`amd64` か `arm64` の組み合わせです。このコンピューター以外のシステム向けには、デスクトップアプリと同じく Zig でビルドします。実行ファイルはシステムが許す範囲で単体で動きます。Linux では静的にリンクされます（musl、Zig を使う場合）。ただし、使っているものがシステムのライブラリを読み込む場合（platform/http の libsoup）は除きます。Windows ではシステムの DLL だけに、macOS ではシステムのライブラリだけに依存します。
 
-プラットフォームのコードを持つパッケージも、どのデスクトップでもプログラムから使えます。`std/http` はアプリと同じく、macOS では URLSession、Windows では WinHTTP、Linux では libsoup でリクエストを送ります。ただし、ウィンドウはありません。SQLite（`std/sqlite`）は、アプリと同じく実行ファイルに組み込まれます。
+プラットフォームのコードを持つパッケージも、どのデスクトップでもプログラムから使えます。`platform/http` はアプリと同じく、macOS では URLSession、Windows では WinHTTP、Linux では libsoup でリクエストを送ります。ただし、ウィンドウはありません。SQLite（`platform/sqlite`）は、アプリと同じく実行ファイルに組み込まれます。
 
 ### アプリに付属するプログラム
 
@@ -1009,7 +1008,7 @@ VS Code が `code` コマンドを付けているように、アプリはプロ�
 path = "cli"
 ```
 
-プログラムは、ほかのパッケージと同じように相対パスでプロジェクトのパッケージをインポートします（`import ../model`）。`asuka run --bin notes` で実行し（プログラムが 1 つだけなら `--bin` は省略できます）、`asuka test` はアプリのテストと一緒に各プログラムのテストも実行し、`asuka build --bin notes` はそのプログラムだけをビルドします。アプリに付属するプログラムは、データをアプリと同じ場所に保存します（std/fs の `appDir` と、その中の SQLite データベース）。そのため両者は同じデータを読み書きします。開発中の `asuka run --bin` は `asuka dev` のデータを使います。
+プログラムは、ほかのパッケージと同じように相対パスでプロジェクトのパッケージをインポートします（`import ../model`）。`asuka run --bin notes` で実行し（プログラムが 1 つだけなら `--bin` は省略できます）、`asuka test` はアプリのテストと一緒に各プログラムのテストも実行し、`asuka build --bin notes` はそのプログラムだけをビルドします。アプリに付属するプログラムは、データをアプリと同じ場所に保存します（platform/fs の `appDir` と、その中の SQLite データベース）。そのため両者は同じデータを読み書きします。開発中の `asuka run --bin` は `asuka dev` のデータを使います。
 
 デスクトップアプリのビルドは、プログラムをアプリの中に入れます。
 
@@ -1067,7 +1066,7 @@ cp "index/target/$target/release/notes-index$ASUKA_EXE" "$ASUKA_OUT"
 アプリは `command.bundled(name)` で自分のプログラムを見つけます。ビルドの中のパスで、ない場合（スマートフォン、Web、テスト）は none です。`asuka dev` は起動時にビルドし、アプリは同じ方法で見つけます。
 
 ```asuka
-import std/command
+import platform/command
 
 async fn startServer() throws -> command.Process {
   let server = command.bundled("notes-server") ?? "notes-server" // なければ PATH から
@@ -1080,7 +1079,7 @@ async fn startServer() throws -> command.Process {
 プログラムのテストブロックは、アプリと同じく `asuka test` で実行します。`main` は関数なので、テストでは `os.fake` を使って本物のプロセスと同じように実行します。`os.fake` は引数、環境変数、stdin を与え、書き出された内容を保存します。
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   let name = os.args().first() ?? "world"
@@ -1097,7 +1096,7 @@ test "greets whom it's given" {
 `o.run(main)` は、プログラムが終わるはずの終了コードを返します。0、エラーを投げたときの 1（メッセージは `o.stderr()` に入ります）、または `os.exit` が指定した値です。このときの `os.exit` は、プロセスではなくテスト内の `main` をそこで終わらせます。`o.signal(.interrupt)` は、Ctrl-C を押したときのように、実行中の `main` にシグナルを送ります。`os.signals` のストリームが読んでいればそれが受け取り、そうでなければ `main` がキャンセルされて、`run` は 130 を返します。fake がなければ、テストの `os.args()` と stdin は空です。`command.fake()` はほかのプログラムの代わりに応答するので、それらは実際には実行されません。
 
 ```asuka
-import std/command
+import platform/command
 
 test "reads git's branch" {
   let git = command.fake()
@@ -1116,9 +1115,9 @@ test "reads git's branch" {
 |---|---|---|---|---|
 | プログラム（`asuka build`） | ○ | ○ | ○ | × |
 | `os.args`、`os.exit`、stdin | ○ | ○ | ○ | アプリでは空、`exit` はエラーを投げる |
-| `std/command` | ○ | ○ | ○ | `unsupported` |
+| `platform/command` | ○ | ○ | ○ | `unsupported` |
 | `std/flag` | ○ | ○ | ○ | ○（どんなリストでも解析できる） |
-| `std/term` | ○ | ○ | ○ | 端末がない（スタイルなし、`prompt` は `none`） |
-| `std/log` | stderr（アプリは統合ログ） | stderr（アプリはデバッガの出力） | stderr | 統合ログ、logcat、ブラウザのコンソール |
+| `platform/term` | ○ | ○ | ○ | 端末がない（スタイルなし、`prompt` は `none`） |
+| `platform/log` | stderr（アプリは統合ログ） | stderr（アプリはデバッガの出力） | stderr | 統合ログ、logcat、ブラウザのコンソール |
 | `http.serve` | ○ | ○ | ○ | スマートフォンのアプリは動いているあいだ ○、Web は `unsupported` |
-| `std/net` | ○ | ○ | ○ | スマートフォンのアプリは動いているあいだ ○、Web は `unsupported` |
+| `platform/net` | ○ | ○ | ○ | スマートフォンのアプリは動いているあいだ ○、Web は `unsupported` |

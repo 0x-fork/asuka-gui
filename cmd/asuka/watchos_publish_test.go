@@ -9,21 +9,21 @@ import (
 	"testing"
 )
 
-// asuka publish --platform watchos: App Store Connect's flags, as iOS's;
+// asuka publish --target watchos: App Store Connect's flags, as iOS's;
 // Google Play's and the desktops' refused.
 func TestPublishWatchOSFlags(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		err  string
 	}{
-		{[]string{"-p", "watchos"}, ""},
-		{[]string{"-p", "watchos", "--groups", "Friends", "--notes", "New", "--review", "--release", "auto", "--profile", "Counter Watch"}, ""},
-		{[]string{"-p", "watchos", "--file", "dist/watchos/Counter.ipa"}, ""},
-		{[]string{"-p", "watchos", "--no-wait", "--build", "12"}, ""},
-		{[]string{"-p", "watchos", "--file", "Counter.aab"}, "a .ipa"},
-		{[]string{"-p", "watchos", "--track", "beta"}, "--track is for --platform android"},
-		{[]string{"-p", "watchos", "--draft"}, "--draft is for --platform android"},
-		{[]string{"-p", "watchos", "--sign", "Developer ID Application: X"}, "--sign is for --platform mac, windows or linux"},
+		{[]string{"-t", "watchos"}, ""},
+		{[]string{"-t", "watchos", "--groups", "Friends", "--notes", "New", "--review", "--release", "auto", "--profile", "Counter Watch"}, ""},
+		{[]string{"-t", "watchos", "--file", "dist/watchos/Counter.ipa"}, ""},
+		{[]string{"-t", "watchos", "--no-wait", "--build", "12"}, ""},
+		{[]string{"-t", "watchos", "--file", "Counter.aab"}, "a .ipa"},
+		{[]string{"-t", "watchos", "--track", "beta"}, "--track is for --target android"},
+		{[]string{"-t", "watchos", "--draft"}, "--draft is for --target android"},
+		{[]string{"-t", "watchos", "--sign", "Developer ID Application: X"}, "--sign is for --target mac, windows or linux"},
 	} {
 		var o publishOptions
 		fs := publishFlags(&o)
@@ -99,9 +99,9 @@ func TestPublishWatchOS(t *testing.T) {
 	}
 }
 
-// --file: a watch-only app's .ipa for --platform watchos; an iPhone app,
+// --file: a watch-only app's .ipa for --target watchos; an iPhone app,
 // with a watch app in it or not, is refused there, and a watch-only app's
-// stub is refused for --platform ios.
+// stub is refused for --target ios.
 func TestPublishWatchOSFile(t *testing.T) {
 	dir := t.TempDir()
 	stub := map[string]any{"CFBundleIdentifier": "com.example.notes", "CFBundleShortVersionString": "1.2", "CFBundleVersion": "42",
@@ -140,7 +140,7 @@ func TestPublishWatchOSFile(t *testing.T) {
 	}
 	for file, want := range map[string]string{
 		phoneIPA:  "isn't a watch-only app",
-		companion: "publish it with --platform ios",
+		companion: "publish it with --target ios",
 		simulator: "watchsimulator's SDK",
 	} {
 		c, f := testASC(t)
@@ -156,7 +156,7 @@ func TestPublishWatchOSFile(t *testing.T) {
 	// watch app is.
 	c, _ = testASC(t)
 	err = publishIOS(c, testApp(t), &publishOptions{file: watchOnly, noWait: true}, nil, never)
-	if err == nil || !strings.Contains(err.Error(), "--platform watchos") {
+	if err == nil || !strings.Contains(err.Error(), "--target watchos") {
 		t.Fatalf("a watch-only app for iOS: %v", err)
 	}
 	c, _ = testASC(t)

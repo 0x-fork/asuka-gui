@@ -1,4 +1,4 @@
-import std/lottie
+import platform/lottie
 
 component Check {
   state playing = true

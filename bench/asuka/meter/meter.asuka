@@ -6,7 +6,7 @@
 /// Measures the main thread's work, frame by frame, and reports it (the
 /// log: bench/run reads it). Making one starts watching.
 /// @mainThread
-pub native interface Meter {
+pub platform interface Meter {
   /// Starts recording a scenario's frames.
   fn begin(scenario: string)
   /// Stops recording and reports the scenario's frames.

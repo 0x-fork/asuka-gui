@@ -1,5 +1,5 @@
 // Kitchen is a native package whose module answers with a struct, an
-// enum and a list (asuka native): each platform's code makes them, the
+// enum and a list (asuka platform generate): each platform's code makes them, the
 // generated code carries them across. The GUI tests' plugin app
 // (e2e/testdata/pluginapp) says what it answers.
 
@@ -18,7 +18,7 @@ pub struct Item {
 }
 
 /// The platform's kitchen.
-pub native interface Kitchen {
+pub platform interface Kitchen {
   /// The kitchen's name.
   fn name() -> string
   /// What it has of filter.

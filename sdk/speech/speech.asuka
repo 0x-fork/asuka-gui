@@ -51,7 +51,7 @@ pub enum SpeechError: Error {
 }
 
 /// The platform's synthesizer.
-native interface Synthesizer {
+platform interface Synthesizer {
   /// Queues text, and returns once it's been spoken; it throws
   /// SpeechError.stopped when stop ends it first, and a cancelled task
   /// stops it.

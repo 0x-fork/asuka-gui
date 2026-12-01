@@ -57,7 +57,7 @@ func TestStdLinuxCamera(t *testing.T) {
 
 	t.Run("shown", func(t *testing.T) {
 		got := run(t, `import platform/camera
-import std/fs
+import platform/fs
 
 async fn stopSoon() -> bool {
   await sleep(1s)
@@ -147,7 +147,7 @@ app { Probe() }
 	// and mirrored.
 	t.Run("zoomed", func(t *testing.T) {
 		got := run(t, `import platform/camera
-import std/fs
+import platform/fs
 
 fn size(path: string) -> int {
   if let e = try? fs.stat(path) {

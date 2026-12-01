@@ -204,7 +204,7 @@ func TestTVOSToolchain(t *testing.T) {
 	if swiftPlatform("tvos") != `.tvOS("`+tvosMin+`")` {
 		t.Errorf("Package.swift: %s", swiftPlatform("tvos"))
 	}
-	// A tvOS build compiles the app as iOS's: @platform is .iOS.
+	// A tvOS build compiles the app as iOS's: @target is .iOS.
 	if langPlatform(platformTVOS) != target.IOS {
 		t.Errorf("tvos compiles for %s", langPlatform(platformTVOS))
 	}

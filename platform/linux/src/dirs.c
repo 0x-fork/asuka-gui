@@ -37,10 +37,10 @@ void lx_dirs_init(const char *argv0) {
 	}
 	dsk_dirs_find(&dirs, DSK_LINUX, data);
 	free(data);
-	// The app's own directory (std/fs's appDir), before the crash record
+	// The app's own directory (platform/fs's appDir), before the crash record
 	// and the core start.
 	asuka_set_app_dir(lx_data_dir());
-	// Its other directories (std/fs's configDir, cacheDir, logDir): the
+	// Its other directories (platform/fs's configDir, cacheDir, logDir): the
 	// host's own, so the two agree.
 	asuka_set_dir(ASUKA_DIR_CONFIG, dirs.config);
 	asuka_set_dir(ASUKA_DIR_CACHE, dirs.cache);

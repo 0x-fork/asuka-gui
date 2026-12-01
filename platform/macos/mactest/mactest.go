@@ -116,7 +116,7 @@ func buildPlayerLocked(dir string) (string, error) {
 	snap := filepath.Join(dir, "ready.png")
 	os.Remove(snap)
 	started := time.Now()
-	c := exec.Command(cli, "dev", "--platform", "mac", "--once", app)
+	c := exec.Command(cli, "dev", "--target", "mac", "--once", app)
 	c.Env = append(os.Environ(), "ASUKA_SNAPSHOT="+snap)
 	var out bytes.Buffer
 	c.Stdout, c.Stderr = &out, &out
@@ -203,7 +203,7 @@ func buildNativePlayer(key, src string) (string, error) {
 	snap := filepath.Join(dir, key+"-ready.png")
 	os.Remove(snap)
 	started := time.Now()
-	c := exec.Command(filepath.Join(dir, "asuka"), "dev", "--platform", "mac", "--once", app)
+	c := exec.Command(filepath.Join(dir, "asuka"), "dev", "--target", "mac", "--once", app)
 	c.Env = append(os.Environ(), "ASUKA_SNAPSHOT="+snap)
 	var out bytes.Buffer
 	c.Stdout, c.Stderr = &out, &out

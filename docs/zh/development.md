@@ -6,18 +6,18 @@
 
 ```sh
 asuka dev [flags] [dir]                     # 当前电脑：macOS、Windows 或 Linux
-asuka dev --platform ios [flags] [dir]       # iOS 模拟器
-asuka dev --platform ios --device iphone [dir]  # 连接着的 iPhone（或 iPad）
-asuka dev --platform android [flags] [dir]   # Android 模拟器或手机
-asuka dev --platform ios,android [dir]       # 同时在两种手机上运行
-asuka dev --platform web [flags] [dir]       # 浏览器
+asuka dev --target ios [flags] [dir]         # iOS 模拟器
+asuka dev --target ios --device iphone [dir]    # 连接着的 iPhone（或 iPad）
+asuka dev --target android [flags] [dir]     # Android 模拟器或手机
+asuka dev --target ios,android [dir]         # 同时在两种手机上运行
+asuka dev --target web [flags] [dir]         # 浏览器
 ```
 
-`--platform` 可以是 `ios`、`android`、`mac`、`windows`、`linux` 和 `web` 之一；`asuka build` 也接受同样的参数。不指定时，应用会为你当前使用的电脑运行（或构建）。`ios,android` 会同时在已启动的 iOS 模拟器和第一台 Android 设备或模拟器上运行应用：每次保存，两边都会重新加载，各用自己平台的构建；改动设置、资源或原生代码时，两边都会重新启动。其他平台组合则需要开两个终端。它运行的是开发构建：[`@debug`](language/control-flow.md#开发构建的代码) 为 true。
+`--target` 可以是 `ios`、`android`、`mac`、`windows`、`linux` 和 `web` 之一；`asuka build` 也接受同样的参数。不指定时，应用会为你当前使用的电脑运行（或构建）。`ios,android` 会同时在已启动的 iOS 模拟器和第一台 Android 设备或模拟器上运行应用：每次保存，两边都会重新加载，各用自己平台的构建；改动设置、资源或平台代码时，两边都会重新启动。其他平台组合则需要开两个终端。它运行的是开发构建：[`@debug`](language/control-flow.md#开发构建的代码) 为 true。
 
 `dir` 是应用所在的目录，默认是当前目录，里面有应用的 `.asuka` 文件（其中一个包含 `app` 块）和它的 `asuka.toml`。可用的参数有：
 
-- `--platform`：见上文。
+- `--target`：见上文。
 - `--lang`：本次运行使用某种语言（如 `de`、`zh-Hans`），或者使用伪区域设置：`en-XA`（带重音符号且更长）或 `ar-XB`（从右到左）。`--dir rtl` 可以让任何应用按从右到左布局。参见 [多语言](i18n.md)。
 - `--once`：只启动一次应用，不监听文件变化。
 - `--debug-port`：编辑器的调试器连接的端口（见[调试器](#调试器)）。
@@ -28,20 +28,20 @@ asuka dev --platform web [flags] [dir]       # 浏览器
 - `--device`：在 iOS 上可以是模拟器的名称或 UDID（默认使用已启动的 iPhone 模拟器，没有的话就选一个较新的 iPhone Pro 并启动它），也可以是已连接的 iPhone 或 iPad 的名称或 UDID，或者写 `iphone`，表示当前连接着的那一台（参见 [设备](#设备)）；在 Android 上是 adb 序列号或 AVD 名称（默认使用 adb 列出的第一台设备，没有的话就启动第一个 AVD）。
 - `--team`：在 iPhone 上运行时，为开发 App 签名的 Apple 开发者团队。
 
-在浏览器中还有 `--port`、`--lan`（向局域网提供服务，供手机浏览器访问）和 `--no-open`，详见 [Web](web.md#asuka-dev---platform-web)。
+在浏览器中还有 `--port`、`--lan`（向局域网提供服务，供手机浏览器访问）和 `--no-open`，详见 [Web](web.md#asuka-dev---target-web)。
 
 `asuka dev` 运行时，可以在它的终端里按键：**r** 让应用从头开始（见[重载时会保留什么](#重载时会保留什么)），**i** 打开[检查器](#检查器)，**v** 列出应用的[预览](#预览)（按数字显示其中一个，按 **0** 回到应用），**p** 显示[性能浮层](#性能浮层)，**t** 录制[性能记录](#录制性能记录)，Ctrl-C 停止运行。
 
 ## 开发 App
 
-开发时，应用运行在一个**开发 App** 里。它是应用的外壳（名称、ID、图标、`Info.plist` 或清单文件、原生包的代码），`asuka dev` 会为平台构建一次，然后安装并启动它。之后 `asuka dev` 把你的应用发送给它；每次保存都会重新编译（只需几毫秒）并发送新版本，开发 App 原地加载它，保留应用的状态，并报告重载的结果：
+开发时，应用运行在一个**开发 App** 里。它是应用的外壳（名称、ID、图标、`Info.plist` 或清单文件、平台包的代码），`asuka dev` 会为平台构建一次，然后安装并启动它。之后 `asuka dev` 把你的应用发送给它；每次保存都会重新编译（只需几毫秒）并发送新版本，开发 App 原地加载它，保留应用的状态，并报告重载的结果：
 
 ```
 asuka: compiled in 3.1 ms
 asuka: reloaded in 2.2 ms, 4 states kept
 ```
 
-如果保存的代码无法编译，会以 `file:line:col: message` 的形式打印错误，并把它们显示在应用上方（见[应用上方的错误](#应用上方的错误)）；开发 App 继续运行原来的版本，下一次能够编译的保存会从那里接着来。应用其余部分的改动（`asuka.toml`、资源、原生包的 Swift、Kotlin 或 JavaScript 代码）会让开发 App 重新构建，有变化时重新安装，然后再次启动。
+如果保存的代码无法编译，会以 `file:line:col: message` 的形式打印错误，并把它们显示在应用上方（见[应用上方的错误](#应用上方的错误)）；开发 App 继续运行原来的版本，下一次能够编译的保存会从那里接着来。应用其余部分的改动（`asuka.toml`、资源、平台包的 Swift、Kotlin 或 JavaScript 代码）会让开发 App 重新构建，有变化时重新安装，然后再次启动。
 
 ## 在桌面端
 
@@ -51,9 +51,9 @@ asuka: reloaded in 2.2 ms, 4 states kept
 
 **macOS。** 开发 App 是 Asuka 缓存中的一个 `.app`，和发布版本的一样：有 `Info.plist`（其中的名称、bundle ID、URL scheme、权限用途说明和语言都来自 `asuka.toml`）和图标，并使用临时签名（ad hoc）。因此在系统看来，它就是这个应用本身，和从访达打开时一样：程序坞（Dock）显示的是它的名称和图标，通知归它自己所有，隐私权限提示（相机、定位、通讯录）也是以它的名义、带着它的用途说明弹出的，而不是以终端的名义。需要描述文件（provisioning profile）授权的包（推送、通过 Apple 登录、App Attest）只能在用描述文件签名的发布构建中使用，参见 [发布](shipping.md#macos)。
 
-**Windows。** `asuka dev` 只能在 Windows 本机上运行；`asuka build --platform windows` 则可以在任何系统上构建（借助 Zig），生成一个包含应用的 `.exe`。开发 App 是一个控制台程序，所以输出会打印到终端；发布版本没有控制台。
+**Windows。** `asuka dev` 只能在 Windows 本机上运行；`asuka build --target windows` 则可以在任何系统上构建（借助 Zig），生成一个包含应用的 `.exe`。开发 App 是一个控制台程序，所以输出会打印到终端；发布版本没有控制台。
 
-**Linux。** 在 Linux 上，`asuka dev` 基于 GTK 4 和 libadwaita 运行开发 App，因此需要先安装它们（参见 [快速上手](getting-started.md#准备工作)），它运行在你会话的显示服务器上，Wayland 或 X11 都可以。在 Mac 或 PC 上，`asuka dev --platform linux` 只有在 `ASUKA_LINUX_RUN` 指定了一条命令时才能运行：这条命令要能在一台带显示器、并且能以相同路径访问本机文件的 Linux 机器上运行程序。这通常是一台虚拟机，例如 `ASUKA_LINUX_RUN="orb -m ubuntu"`（OrbStack）或 `ASUKA_LINUX_RUN="limactl shell default"`（Lima）。Asuka 会针对那台机器的架构构建开发 App，这需要 Zig；开发 App 通过网络连接 `asuka dev`：地址是这台电脑的第一个地址，或者 `ASUKA_DEV_HOST` 指定的地址。
+**Linux。** 在 Linux 上，`asuka dev` 基于 GTK 4 和 libadwaita 运行开发 App，因此需要先安装它们（参见 [快速上手](getting-started.md#准备工作)），它运行在你会话的显示服务器上，Wayland 或 X11 都可以。在 Mac 或 PC 上，`asuka dev --target linux` 只有在 `ASUKA_LINUX_RUN` 指定了一条命令时才能运行：这条命令要能在一台带显示器、并且能以相同路径访问本机文件的 Linux 机器上运行程序。这通常是一台虚拟机，例如 `ASUKA_LINUX_RUN="orb -m ubuntu"`（OrbStack）或 `ASUKA_LINUX_RUN="limactl shell default"`（Lima）。Asuka 会针对那台机器的架构构建开发 App，这需要 Zig；开发 App 通过网络连接 `asuka dev`：地址是这台电脑的第一个地址，或者 `ASUKA_DEV_HOST` 指定的地址。
 
 ## 重载时会保留什么
 
@@ -81,10 +81,10 @@ asuka: reloaded in 2.2 ms, 4 states kept
 
 ## 重载
 
-Asuka 会监听应用所在的目录及其本地依赖（`asuka.toml` 中的 `file:`）的目录：
+Asuka 会监听应用所在的目录及其本地依赖（`asuka.toml` 的 `[dependencies]` 中写成目录的依赖，如 `"../colors"`）的目录：
 
 - `.asuka` 文件：编译后原地重载；
-- `asuka.toml` 和 `asuka.lock`、`assets/` 下的文件、语言目录（catalog）、原生包的 Swift、Kotlin 和 JavaScript 代码、`Info.plist` 和授权文件（entitlements）：重新构建并启动开发 App（应用从零开始）。
+- `asuka.toml`、`assets/` 下的文件、语言目录（catalog）、平台包的 Swift、Kotlin 和 JavaScript 代码、`Info.plist` 和授权文件（entitlements）：重新构建并启动开发 App（应用从零开始）。
 
 以 `.` 开头的目录以及 `testdata`、`build`、`dist` 和 `node_modules` 会被跳过。
 
@@ -94,18 +94,18 @@ Asuka 会监听应用所在的目录及其本地依赖（`asuka.toml` 中的 `fi
 
 **iOS 模拟器**不需要额外设置：它和 Mac 共享网络。
 
-**Android 模拟器或手机**：`asuka dev` 通过 adb 连接模拟器或通过 USB 连接的手机。对于手机，在开发者选项中打开 USB 调试，连上电脑并同意弹出的授权提示，然后确认 `adb devices` 能列出它。`asuka dev --platform android` 使用 adb 列出的第一台设备，不论是手机还是模拟器；连接了多台设备时，用 `--device` 加序列号指定。
+**Android 模拟器或手机**：`asuka dev` 通过 adb 连接模拟器或通过 USB 连接的手机。对于手机，在开发者选项中打开 USB 调试，连上电脑并同意弹出的授权提示，然后确认 `adb devices` 能列出它。`asuka dev --target android` 使用 adb 列出的第一台设备，不论是手机还是模拟器；连接了多台设备时，用 `--device` 加序列号指定。
 
-**iPhone**（或 iPad），需要 Xcode 26 或更新版本：把它连上 Mac，解锁后点“信任”；再在它的“设置 › 隐私与安全性”中打开“开发者模式”（手机连接过 Xcode 之后才会出现这个选项，打开后手机会重启）。之后运行 `asuka dev --platform ios --device iphone` 就会在它上面运行；连着多台设备时，用 `--device` 加上设备名称或 UDID 指定（`xcrun devicectl list devices` 可以列出它们）。
+**iPhone**（或 iPad），需要 Xcode 26 或更新版本：把它连上 Mac，解锁后点“信任”；再在它的“设置 › 隐私与安全性”中打开“开发者模式”（手机连接过 Xcode 之后才会出现这个选项，打开后手机会重启）。之后运行 `asuka dev --target ios --device iphone` 就会在它上面运行；连着多台设备时，用 `--device` 加上设备名称或 UDID 指定（`xcrun devicectl list devices` 可以列出它们）。
 
 - **签名**：开发 App 由你的团队用开发证书签名。团队依次取自 `--team`、`ASUKA_TEAM_ID`、`asuka.toml` 的 `ios.team`，都没有的话就用钥匙串里 Apple Development 证书所属的团队。第一次运行时，Asuka 会让 Xcode 生成所需的开发描述文件，顺带把这台手机注册到团队，并打开应用用到的功能（推送、App Groups 等）。这一步使用 Xcode “设置 › 账户”中登录的 Apple ID；如果设置了 `ASUKA_ASC_KEY_ID`（或 `ios.appStoreConnect`），则改用 [App Store Connect API 密钥](shipping.md)。团队已有的描述文件如果合适（包括通配符描述文件），就直接使用。
 - **连接到 Mac**：插着数据线时，Mac 会像 Xcode 一样经数据线连接开发 App，手机不需要连接任何网络。没有数据线时，开发 App 通过网络连接 `asuka dev`，依次尝试 Mac 的各个地址（或 `ASUKA_DEV_HOST` 指定的地址），端口在空闲时为 8791；iOS 会询问一次是否允许这个应用查找本地网络中的设备，请选择允许，之后也可以在手机的“设置 › App › 本地网络”中打开。无论哪种方式，`asuka dev` 重新启动后开发 App 都会自己重新连上，从主屏幕再次打开的开发 App 也能找到它。如果开发 App 一直没有连上，Asuka 会告诉你该检查什么。
 
-**电视**：`asuka dev --platform tvos` 会在 Apple TV 模拟器上运行应用，`asuka dev --platform android --device <名称>` 则会在 Android TV 模拟器或 adb 能连上的电视上运行：见[电视](tv.md)。
+**电视**：`asuka dev --target tvos` 会在 Apple TV 模拟器上运行应用，`asuka dev --target android --device <名称>` 则会在 Android TV 模拟器或 adb 能连上的电视上运行：见[电视](tv.md)。
 
-**手表**：`asuka dev --platform watchos` 会在 Apple Watch 模拟器上运行应用，`asuka dev --platform wearos` 会在 Wear OS 模拟器或 adb 能连上的手表上运行应用：见 [Apple Watch 与 Wear OS](watch.md)。
+**手表**：`asuka dev --target watchos` 会在 Apple Watch 模拟器上运行应用，`asuka dev --target wearos` 会在 Wear OS 模拟器或 adb 能连上的手表上运行应用：见 [Apple Watch 与 Wear OS](watch.md)。
 
-**手机浏览器**：`asuka dev --platform web --lan` 会向局域网提供应用，并打印可以打开的地址，第一个还附有二维码，用手机相机扫一下即可。
+**手机浏览器**：`asuka dev --target web --lan` 会向局域网提供应用，并打印可以打开的地址，第一个还附有二维码，用手机相机扫一下即可。
 
 ## 资源
 
@@ -168,13 +168,13 @@ asuka: the debugger (an editor's, by DAP): 127.0.0.1:8791
 
 端口默认是 8791；如果已被另一个 `asuka dev` 占用，就换一个空闲的端口，也可以用 `--debug-port` 指定。
 
-在 **VS Code** 中，`editors/vscode` 里的扩展（见[编辑器](#编辑器)）会在 `launch.json` 中加入两种配置。**Asuka: Run and Debug** 会在终端里为应用运行 `asuka dev`，等应用跑起来后连接上去；`platform`、`device` 和 `args` 决定在哪里、以什么方式运行，停止调试时 `asuka dev` 也会随之停止。**Asuka: Attach to asuka dev** 则连接到你自己启动的 `asuka dev`，用的是它的 `port`。没有 `launch.json` 时，在 `.asuka` 文件中按 F5，就会在当前电脑上运行并调试工作区里的应用。
+在 **VS Code** 中，`editors/vscode` 里的扩展（见[编辑器](#编辑器)）会在 `launch.json` 中加入两种配置。**Asuka: Run and Debug** 会在终端里为应用运行 `asuka dev`，等应用跑起来后连接上去；`target`、`device` 和 `args` 决定在哪里、以什么方式运行，停止调试时 `asuka dev` 也会随之停止。**Asuka: Attach to asuka dev** 则连接到你自己启动的 `asuka dev`，用的是它的 `port`。没有 `launch.json` 时，在 `.asuka` 文件中按 F5，就会在当前电脑上运行并调试工作区里的应用。
 
 ```json
 {
   "version": "0.2.0",
   "configurations": [
-    { "type": "asuka", "request": "launch", "name": "Asuka: Run and Debug", "app": "${workspaceFolder}", "platform": "ios" },
+    { "type": "asuka", "request": "launch", "name": "Asuka: Run and Debug", "app": "${workspaceFolder}", "target": "ios" },
     { "type": "asuka", "request": "attach", "name": "Asuka: Attach to asuka dev", "port": 8791 }
   ]
 }
@@ -198,7 +198,7 @@ dap.configurations.asuka = {
 - **停下的位置**：调用栈，以及每一层的变量（参数、`let` 和 `var`、`self`、组件当前的各个 `state`），按 Asuka 的写法显示；结构体的字段、枚举的关联值，以及数组、map 和 set 的元素都可以展开查看。
 - **求值**：应用暂停时，可以在你正在查看的那一层里对表达式求值：鼠标悬停在名字上、监视（Watch）视图、调试控制台。表达式会像那一行上的代码一样被编译，在设备上运行，结果的显示方式和变量一样，各个部分也可以展开。它就是应用的代码：调用的东西会真的运行（一个函数、store 的方法），也会产生相应的效果（写入的 state 会改变，应用继续运行后就会显示出来）；运行期间不会在断点或错误处停下。给这一层的变量赋值不是表达式，所以不能用这种方式修改值。表达式里不能 `await`。
 - **继续、单步跳过、单步进入、单步跳出和暂停。** 暂停会让应用在下一次运行代码时停下（一次点击、一个定时器）；空闲的应用不运行任何代码。
-- **每台设备是一个线程**：在 `asuka dev --platform ios,android` 下，iPhone 和模拟器各自停下、各自继续。
+- **每台设备是一个线程**：在 `asuka dev --target ios,android` 下，iPhone 和模拟器各自停下、各自继续。
 - 应用的输出会显示在编辑器的调试控制台里。
 - 应用暂停时保存文件，应用会继续运行，并在加载的新代码中照样在断点处停下；断点的条件和日志点也会为新代码重新编译。
 
@@ -208,7 +208,7 @@ dap.configurations.asuka = {
 
 - 在编辑器里修改变量的值。
 - 某个表达式会把应用里的类型当作某个接口的值来用，而应用自己的代码从来没有这样用过（比如应用里 `Circle` 从未被当作 `Shape`，却求值 `let s: Shape = circle`）：调试器会说明这一点。
-- Web（`--platform web`）：应用暂停时，页面无法让主线程停下来等待。
+- Web（`--target web`）：应用暂停时，页面无法让主线程停下来等待。
 - `spawn` 在 worker 上运行的代码不会停下。
 - 应用暂停时，设备上不会有任何提示，只有编辑器里能看到。
 - 同一时间只能连接一个编辑器：后连接的会接管。
@@ -288,13 +288,13 @@ app.asuka:14:9: error[write-in-binding]: can't assign to count here
 
 `asuka explain write-in-binding` 会在终端里用你的语言（`LANG`）显示这个页面，内容与所装的版本一致：这条规则为什么存在、违反时如何修正，以及一个违反它的程序和一个不违反它的程序。[错误代码](errors/README.md)列出了全部代码。
 
-`asuka check --json` 和 `asuka test --json` 则改为每行输出一个 JSON 对象，供工具和编程智能体使用：`code`、`severity`、`file`、`range`（行号和列号从 1 开始）、`message`、`help` 和 `url`；只在部分平台上出现的诊断还有 `platforms`。编辑器也会显示代码，并链接到它的页面。
+`asuka check --json` 和 `asuka test --json` 则改为每行输出一个 JSON 对象，供工具和编程智能体使用：`code`、`severity`、`file`、`range`（行号和列号从 1 开始）、`message`、`help` 和 `url`；只在部分目标上出现的诊断还有 `targets`。编辑器也会显示代码，并链接到它的页面。
 
 在 `asuka dev`、`asuka run` 或 `asuka test` 下运行时，核心还会报告它在状态中发现的问题，同样带有代码：不断互相触发的 effect（`effect-loop`，附带 effect 所在的行和它最后写入的状态）、等待了另一个它并不使用的 load 的 load（`load-waterfall`）、显示上一次结果已达两秒却没有任何地方读取 `loading` 的 load（`long-hold`）、两次让 1,000 多个绑定重新运行的写入（`wide-fanout`），以及让绑定在同一次更新里再运行一次的 effect 写入（`effect-in-effect-pass`）。代码里的每个位置只报告一次，随开发 App 的日志一起输出。发布构建不做这些检查；崩溃报告会带上 panic 的代码。
 
 ## 编辑器
 
-`asuka lsp` 是 Asuka 的语言服务器，为 `.asuka` 文件提供：输入时的诊断、补全、带 `///` 文档的悬停提示、跳转到定义、查找引用、重命名、格式化（与 `asuka fmt` 相同）、符号、签名帮助和语义高亮。它会带着你尚未保存的修改检查正在编辑的包，以及导入它的包。
+`asuka lsp` 是 Asuka 的语言服务器，为 `.asuka` 文件提供：输入时的诊断、补全、带 `///` 文档的悬停提示（悬停在 import 上时，还会显示这个包是纯包还是平台包，以及原因）、跳转到定义、查找引用、重命名、格式化（与 `asuka fmt` 相同）、符号、签名帮助和语义高亮。它会带着你尚未保存的修改检查正在编辑的包，以及导入它的包。
 
 VS Code 的扩展在 `editors/vscode` 中：它为这门语言加上语法高亮，运行 `asuka lsp`（使用 `PATH` 中的 `asuka`，或 `asuka.server.path` 指定的那个），能显示预览，还能调试 `asuka dev` 运行的应用（见[调试器](#调试器)）。
 
@@ -341,6 +341,7 @@ ASUKA_SCRIPT="tap:Add;tap:Add" ASUKA_SNAPSHOT=shot.png asuka dev    # 先执行�
 
 - `asuka cache stats` 显示缓存的位置、大小，以及构建时在其中命中所需内容的次数。
 - `asuka cache clean` 清空缓存；之后的构建会重新编译所有内容。
+- 它还保存构建时生成的值（[文件里的值](language/declarations.md#文件里的值)）和 `asuka test` 通过的测试（[保留的结果](testing.md#保留的结果)），代码没变时这两样都不会重做。在构建时生成值需要核心的运行器，第一次会用你的 C 编译器构建它；没有 C 编译器时，`asuka check` 会提示一次，这些值改在应用启动时生成。
 - 缓存会保持在 10 GB 以内，优先删除最久没用到的内容。用 `ASUKA_CACHE_MAX` 设置别的上限（`ASUKA_CACHE_MAX=20G`、`500M`；`0` 表示不设上限），用 `ASUKA_CACHE` 把它放到别的位置。
 
 ## 常见问题
@@ -356,7 +357,7 @@ ASUKA_SCRIPT="tap:Add;tap:Add" ASUKA_SNAPSHOT=shot.png asuka dev    # 先执行�
 - **Java**：Gradle 需要 17 到 24 版的 JDK：`JAVA_HOME` 是其中之一时优先用它，否则使用 Android Studio 自带的 JDK，无论 Android Studio 是用安装程序还是 JetBrains Toolbox 装的（在 Windows 上，位于 Program Files 或 `%LOCALAPPDATA%\Programs` 下），再不然就用电脑上装的其他 JDK 中符合版本的最新一个。一个都没有时，构建会直接说明：把 `JAVA_HOME` 设成其中一个即可。
 - **第一次 Android 构建很慢**：Gradle 要下载它自己和 Android 的库，这只发生一次。
 - **手机上装有发布构建**：为了安装开发 App，由 `asuka build` 安装的应用（签名密钥不同）会被卸载，其数据也会一起删除。
-- **`asuka dev --platform windows runs the app on this computer`**：`asuka dev` 只能在 Windows 上运行 Windows 应用。在其他系统上可以用 `asuka build --platform windows` 构建，再把生成的文件夹复制到 PC 上。
+- **`asuka dev --target windows runs the app on this computer`**：`asuka dev` 只能在 Windows 上运行 Windows 应用。在其他系统上可以用 `asuka build --target windows` 构建，再把生成的文件夹复制到 PC 上。
 - **Linux 上提示 `... isn't installed`**：应用需要 GTK 4.14 和 libadwaita 1.5 或更高版本，某些包还需要各自的库：`WebView` 需要 WebKitGTK 6.0，视频和音频需要 GStreamer，安全存储需要 libsecret。错误信息会指出缺少的是哪个，用发行版的包管理器安装即可。
 - **Linux 应用打不开**：它需要一个显示服务器。通过 SSH 或在 CI 中运行时，请在 Xvfb 下运行（`xvfb-run -a`），对于需要 D-Bus 的功能，还要加上会话总线（`dbus-run-session`）。
 - **从头开始**：Asuka 的构建产物、缓存以及各应用的开发数据都存放在 Asuka 的缓存目录中：Mac 上是 `~/Library/Caches/asuka`，Linux 上是 `~/.cache/asuka`，Windows 上是 `%LocalAppData%\asuka`。用 `asuka cache clean` 清空它，就能在没有任何数据的情况下全部重新构建。

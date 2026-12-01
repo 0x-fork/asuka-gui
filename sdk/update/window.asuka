@@ -3,6 +3,7 @@
 
 import std/i18n
 import std/markdown
+import platform/device
 
 // The window's sizes: a status's, and a release's, with its notes.
 let statusWidth = 440.0
@@ -267,7 +268,10 @@ component ReleaseView(icon: string) {
         borderColor: .separator
         radius: 6
         background: .secondaryBackground
-        markdown.View(notes) { padding: 12 }
+        markdown.View(notes) {
+          padding: 12
+          on link(url) { device.openURL(url) }
+        }
       }
     } else {
       View { grow: 1 }
@@ -316,7 +320,7 @@ pub component CheckForUpdates {
 /// the app's menu (a menu titled as the app puts its items there, after
 /// About); elsewhere Help, as Windows and GNOME apps have it.
 pub component AppMenu {
-  Menu(if environment().platform == .macOS { appName() } else { "Help" }) {
+  Menu(if environment().target == .macOS { appName() } else { "Help" }) {
     CheckForUpdates()
   }
 }

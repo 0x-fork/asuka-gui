@@ -175,8 +175,8 @@ profile = "Notes Dev"
 
 ```sh
 asuka dev --variant dev                        # Notes Dev, com.example.notes.dev
-asuka build --platform android --variant dev   # its .aab, in dist/dev
-asuka publish --platform ios                   # the file's own: Notes
+asuka build --target android --variant dev     # its .aab, in dist/dev
+asuka publish --target ios                     # the file's own: Notes
 ```
 
 Tables merge key by key, all the way down: `[variant.dev.ios]` above
@@ -633,12 +633,12 @@ banner = "banner.png"
 | `banner` | path | made from `icon` | A landscape PNG (16:9, 1920 × 1080 or larger), the TV launchers' image of the app: Android TV's banner (320 × 180), Apple TV's icon and top shelf, each cut to its shape from the middle. Without it, the icon in the middle of `background`. |
 | `background` | color | the icon's corner's | `"#rrggbb"`: what a banner made from the icon has behind it, the back layer of Apple TV's icon. |
 
-An Apple TV build (`asuka build --platform tvos`) needs no key: it's
+An Apple TV build (`asuka build --target tvos`) needs no key: it's
 the iOS app's, signed with a tvOS profile. See [TVs](tv.md).
 
 ## watch
 
-What the Apple Watch's build takes (`asuka build --platform watchos`).
+What the Apple Watch's build takes (`asuka build --target watchos`).
 
 ```toml
 [watch]
@@ -648,7 +648,7 @@ profile = "Counter Watch"
 
 | Key | Type | Default | What it is |
 |---|---|---|---|
-| `companion` | boolean | `false` | The iPhone app carries the watch app: `asuka build --platform ios` builds both into one `.ipa`, and they talk with `platform/companion`. Without it, `asuka build --platform watchos` makes a watch-only app. |
+| `companion` | boolean | `false` | The iPhone app carries the watch app: `asuka build --target ios` builds both into one `.ipa`, and they talk with `platform/companion`. Without it, `asuka build --target watchos` makes a watch-only app. |
 | `profile` | string | the best match installed | The watch app's provisioning profile: its name, UUID or path, a watchOS one for the app's ID with `.watchkitapp`. `--profile` overrides it for a watch-only app; `ios.profile` is the iPhone app's that carries it. |
 | `widgetProfile` | string | the best match installed | The watch's widget extension's (its complications'), for the ID `<id>.watchkitapp.widgets`. |
 
@@ -700,7 +700,7 @@ developer.
 | `debDepends` | strings | none | More packages the `.deb` depends on, in Debian's syntax: `"libfoo1 (>= 1.2)"`, `"a \| b"`. |
 | `rpmRequires` | strings | none | More packages the `.rpm` requires, in RPM's: `"foo >= 1.2"`, `"(a or b)"`. |
 | `signingKey` | path | none | The OpenPGP secret key (`asuka linux keygen`'s `asuka-linux.key`; `~/` the home directory) that signs the `.rpm`, the AppImage (as `appimagetool --sign` does) and the apt and dnf repository, for builds on your machine. `ASUKA_LINUX_GPG_KEY` (the key, or its path) overrides it; `ASUKA_LINUX_GPG_PASSPHRASE` decrypts an encrypted one. |
-| `repository` | table | none | The apt and dnf repository `asuka publish --platform linux` writes the `.deb` and the `.rpm` into: `url`, the HTTPS URL that serves it (in the `.repo` file and the lines users run); `s3`, the bucket that serves it (`bucket`, `prefix`, `region`, `endpoint`, `pathStyle`, as `updates.s3`), or `dir`, a directory. `--repo` overrides where. |
+| `repository` | table | none | The apt and dnf repository `asuka publish --target linux` writes the `.deb` and the `.rpm` into: `url`, the HTTPS URL that serves it (in the `.repo` file and the lines users run); `s3`, the bucket that serves it (`bucket`, `prefix`, `region`, `endpoint`, `pathStyle`, as `updates.s3`), or `dir`, a directory. `--repo` overrides where. |
 
 See [Shipping](shipping.md#linux) and [Signed packages and
 repositories](shipping.md#signed-packages-and-repositories).
@@ -953,7 +953,7 @@ output = "index/target/{target}/release/notes-index{exe}"
 with the app's. A desktop build puts them in the app: the Mac's
 `Contents/Helpers`, Linux's `bin`, beside the Windows `.exe`; phones and
 the web leave them out, and `asuka dev` builds them once as it starts.
-The app finds one with `command.bundled(name)` (std/command). An
+The app finds one with `command.bundled(name)` (platform/command). An
 app's program keeps its data where the app does. `asuka run`, `test`
 and `build --bin` take the Asuka ones; a program `build` makes is its
 toolchain's to run and test. See [An app's

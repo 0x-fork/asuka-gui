@@ -27,11 +27,11 @@ import (
 // Zig builds it from any system; on Windows, clang or MinGW's gcc too
 // (ASUKA_CC).
 //
-// asuka dev --platform windows runs the player here (the host and the
+// asuka dev --target windows runs the player here (the host and the
 // core without an app, a console program), which loads the app's
 // bytecode from asuka dev and again on each save, keeping its state
 // (Windows can't send a process SIGINT, so Asuka closes its standard
-// input to stop it, ASUKA_STOP=stdin). asuka build --platform windows
+// input to stop it, ASUKA_STOP=stdin). asuka build --target windows
 // makes a folder with the .exe, its icon, manifest and version
 // information built in (a COFF object of resources linked into it), the
 // app's settings (asuka-app.json) and its assets beside it. With
@@ -179,7 +179,7 @@ func buildWindows(app *asukaApp, o *buildOptions) error {
 
 // windowsRelease builds a release's executable for t at exe: the host,
 // the core and the app compiled to C, with the C it calls (its externs',
-// the std packages': std/sqlite's SQLite) and the resources (a COFF
+// the std packages': platform/sqlite's SQLite) and the resources (a COFF
 // object) linked in.
 func windowsRelease(app *asukaApp, t cbuild.Target, res []byte, exe string, verbose bool) error {
 	m, err := app.compile(target.Windows)

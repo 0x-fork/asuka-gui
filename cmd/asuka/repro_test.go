@@ -132,7 +132,7 @@ func TestLinuxReleaseReproducible(t *testing.T) {
 			os.WriteFile(p, bytes.Replace(b, []byte(`"up to date"`), []byte(change), 1), 0o644)
 		}
 		out := t.TempDir()
-		if err := cmdBuild([]string{"--platform", "linux", "--arch", arch, "--version", version, "-o", out, dir}); err != nil {
+		if err := cmdBuild([]string{"--target", "linux", "--arch", arch, "--version", version, "-o", out, dir}); err != nil {
 			t.Fatal(err)
 		}
 		return filepath.Join(out, "linux-"+arch)

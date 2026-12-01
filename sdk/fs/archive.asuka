@@ -1,0 +1,255 @@
+// Archives and compressed files, read and written a piece at a time: the
+// file forms of std/archive and std/compress (which are pure, of bytes).
+// A file of any size takes little memory; the calls block while they
+// work, so call them in spawn { }, which runs them on another thread:
+//
+//   let entries = try await spawn { try fs.listArchive("site.zip") }
+//   try await spawn { try fs.extractArchive("site.zip", to: dir) }
+//   try await spawn { try fs.createArchive("backup.tar.gz", from: notesDir) }
+//   try await spawn { try fs.compressFile(from: "app.log", to: "app.log.gz") }
+//
+// They throw std/archive's ArchiveError and std/compress's
+// CompressError, as the bytes forms do, or the file's FsError.
+
+import std/archive
+import std/compress
+import std/time
+
+/// The entries of the archive at path, in its order. A zip's are read
+/// from its directory at its end; a tar's, from end to end.
+pub fn listArchive(path: string) throws -> [archive.Entry] {
+  if let names = scanFile(path) {
+    return archiveEntries(names, scanInfo())
+  }
+  throw archiveFailure(-1)
+}
+
+/// The data of the file named name in the archive at path; none when it
+/// has no such file. It throws as extractArchive does.
+///
+///   let readme = try await spawn { try fs.readFromArchive("pkg.tar.gz", name: "README.md") }
+pub fn readFromArchive(path: string, name: string, limit: int = archive.defaultLimit) throws -> bytes? {
+  if let data = entryFile(path, name, limit) {
+    return data
+  }
+  if failed() {
+    throw archiveFailure(limit)
+  }
+  return none
+}
+
+/// Extracts the archive at path into the directory to (made if it isn't
+/// there), entry by entry: files (their permissions and times kept),
+/// directories, and links whose target stays inside to (where the system
+/// lets the app make links; a tar's hard link is a copy of its file).
+/// What's there already is replaced, a directory merged.
+///
+/// It's safe with an archive from anywhere: an entry that would land
+/// outside to ("../../.profile", "/etc/passwd", a path through a link)
+/// throws unsafePath and nothing is written there, and it throws
+/// tooLarge once what it writes passes limit bytes (a "zip bomb"): what
+/// it extracted before stays.
+///
+///   try await spawn { try fs.extractArchive(download, to: fs.join([fs.appDir(), "maps"])) }
+pub fn extractArchive(path: string, to: string, limit: int = archive.defaultLimit) throws {
+  if !extractFile(path, to, limit) {
+    throw archiveFailure(limit)
+  }
+}
+
+/// Makes the archive at path (replacing what's there) of from: a
+/// directory's tree, its entries named from inside it ("notes/a.md" for
+/// from's notes/a.md), or one file. A link in it is archived as what it
+/// links to. format is told from path's name (.zip, .tar, .tar.gz or
+/// .tgz) unless it's said; level is the zip's or the gzip's: 0 to 9, 6
+/// unless it says.
+///
+///   try await spawn { try fs.createArchive("backup.zip", from: fs.appDir()) }
+pub fn createArchive(path: string, from: string, format: archive.Format? = none, level: int = 6) throws {
+  let f = try formatOf(path, format)
+  let top = try stat(from)
+  var files: [Entry] = []
+  var names: [string] = []
+  if top.isDir {
+    let root = clean(from)
+    let skip = try abs(path)
+    for e in try walk(from) {
+      if !e.isDir && (try abs(e.path)) == skip {
+        continue // the archive itself, when it's made inside from
+      }
+      files.push(e)
+      names.push(if root == "." { e.path } else { e.path.trimPrefix(root).trimPrefix("/").trimPrefix("\\") })
+    }
+  } else {
+    files.push(top)
+    names.push(base(from))
+  }
+  var targets: [string] = []
+  var sources: [string] = []
+  var info: [int] = []
+  for e in files {
+    targets.push("")
+    sources.push(e.path)
+    for x in infoOf(if e.isDir { 1 } else { 0 }, e.modified) {
+      info.push(x)
+    }
+  }
+  if !createFile(path, formatCode(f), level, names, targets, sources, info) {
+    throw archiveFailure(-1)
+  }
+}
+
+/// Compresses the file at from into the file at to (made, or emptied
+/// first), a piece at a time, in format at level (std/compress's
+/// encode's). to may not be from.
+///
+///   try await spawn { try fs.compressFile(from: "app.log", to: "app.log.gz") }
+pub fn compressFile(from: string, to: string, format: compress.Format = .gzip, level: int = 6) throws {
+  if !deflateFile(from, to, compressionCode(format), level) {
+    throw compressFailure(0)
+  }
+}
+
+/// Decompresses the file at from into the file at to (made, or emptied
+/// first), a piece at a time. It throws as std/compress's decode does
+/// (tooLarge past limit bytes), or the file's FsError; what it made of
+/// to before it failed is removed.
+///
+///   try await spawn { try fs.decompressFile(from: "dump.sql.gz", to: "dump.sql", limit: 8 << 30) }
+pub fn decompressFile(from: string, to: string, format: compress.Format = .gzip, limit: int = compress.defaultLimit) throws {
+  if !inflateFile(from, to, compressionCode(format), limit) {
+    throw compressFailure(limit)
+  }
+}
+
+fn formatOf(path: string, format: archive.Format?) throws -> archive.Format {
+  if let f = format {
+    return f
+  }
+  let name = base(path).lower()
+  if name.hasSuffix(".zip") {
+    return .zip
+  }
+  if name.hasSuffix(".tar") {
+    return .tar
+  }
+  if name.hasSuffix(".tar.gz") || name.hasSuffix(".tgz") {
+    return .tarGz
+  }
+  throw archive.ArchiveError.unsupported("{path}: its name doesn't say a format (.zip, .tar, .tar.gz, .tgz): say format:")
+}
+
+fn formatCode(f: archive.Format) -> int = match f {
+  .zip => 0
+  .tar => 1
+  .tarGz => 2
+}
+
+fn compressionCode(f: compress.Format) -> int = match f {
+  .gzip => 0
+  .zlib => 1
+  .deflate => 2
+}
+
+// The C's wire, as std/archive's (archive.asuka's infoOf, listed and
+// timeOf): an entry's kind, mode, time in ns and its MS-DOS time (UTC's
+// clock), and back.
+fn infoOf(kind: int, modified: time.Time) -> [int] {
+  let t = modified.utc()
+  let year = t.year()
+  var dos = 0
+  if year < 1980 {
+    dos = (1 << 5 | 1) << 16
+  } else if year > 2107 {
+    dos = (127 << 25 | 12 << 21 | 31 << 16) | (23 << 11 | 59 << 5 | 29)
+  } else {
+    let date = (year - 1980) << 9 | t.month() << 5 | t.day()
+    dos = date << 16 | (t.hour() << 11 | t.minute() << 5 | t.second() / 2)
+  }
+  return [kind, -1, modified.unixNano(), dos]
+}
+
+fn archiveEntries(names: [string], info: [int]) -> [archive.Entry] {
+  var out: [archive.Entry] = []
+  var i = 0
+  while i * 2 < names.count() {
+    let n = info.slice(i * 6, i * 6 + 6)
+    out.push(archive.Entry(name: names[i * 2], kind: kindOf(n[0]), size: n[1], compressedSize: n[2], modified: timeOf(n[4], n[5]), mode: n[3], target: names[i * 2 + 1]))
+    i += 1
+  }
+  return out
+}
+
+fn kindOf(k: int) -> archive.Kind = match k {
+  0 => .file
+  1 => .dir
+  2 => .symlink
+  3 => .hardLink
+  _ => .other
+}
+
+fn timeOf(kind: int, t: int) -> time.Time {
+  if kind == 0 {
+    return time.unixNano(t)
+  }
+  let date = t >> 16
+  let clock = t & 0xffff
+  return time.date((date >> 9) + 1980, date >> 5 & 15, date & 31, hour: clock >> 11, minute: clock >> 5 & 63, second: (clock & 31) * 2)
+}
+
+// The error of the last archive or compress call that failed on this
+// thread: the file's, or the format's.
+fn fileFailure(kind: int, path: string, reason: string) -> Error? = match kind {
+  2 => FsError.notFound(path)
+  3 => FsError.exists(path)
+  4 => FsError.denied(path)
+  5 => FsError.notDirectory(path)
+  6 => FsError.isDirectory(path)
+  7 => FsError.notEmpty(path)
+  _ => none
+}
+
+fn archiveFailure(limit: int) -> Error {
+  let p = archiveFailurePath()
+  let r = archiveFailureReason()
+  let said = if p.isEmpty() { r } else { "{p}: {r}" }
+  let k = archiveFailureKind()
+  if let e = fileFailure(k, p, r) {
+    return e
+  }
+  return match k {
+    10 => archive.ArchiveError.corrupt(said)
+    11 => archive.ArchiveError.tooLarge(limit)
+    12 => archive.ArchiveError.unsafePath(name: p, reason: r)
+    13 => archive.ArchiveError.unsupported(said)
+    _ => FsError.failed(path: p, reason: r)
+  }
+}
+
+fn compressFailure(limit: int) -> Error {
+  let p = compressFailurePath()
+  let k = compressFailureKind()
+  if let e = fileFailure(k, p, compressFailureReason()) {
+    return e
+  }
+  return match k {
+    10 => compress.CompressError.corrupt(compressFailureReason())
+    11 => compress.CompressError.tooLarge(limit)
+    _ => FsError.failed(path: p, reason: compressFailureReason())
+  }
+}
+
+platform(archive) fn scanFile(path: string) -> [string]?
+platform(archive) fn scanInfo() -> [int]
+platform(archive) fn entryFile(path: string, name: string, limit: int) -> bytes?
+platform(archive) fn extractFile(path: string, dir: string, limit: int) -> bool
+platform(archive) fn createFile(path: string, format: int, level: int, names: [string], targets: [string], sources: [string], info: [int]) -> bool
+platform(archive) fn failed() -> bool
+platform(archive) fn archiveFailureKind() -> int
+platform(archive) fn archiveFailureReason() -> string
+platform(archive) fn archiveFailurePath() -> string
+platform(compress) fn deflateFile(from: string, to: string, format: int, level: int) -> bool
+platform(compress) fn inflateFile(from: string, to: string, format: int, limit: int) -> bool
+platform(compress) fn compressFailureKind() -> int
+platform(compress) fn compressFailureReason() -> string
+platform(compress) fn compressFailurePath() -> string

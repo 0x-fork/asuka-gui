@@ -6,7 +6,7 @@
 import std/encoding
 import platform/notify
 import platform/push as remotePush
-import std/storage
+import platform/storage
 
 let ana = notify.Person(id: "ana", name: "Ana", image: "https://i.pravatar.cc/128?u=ana")
 let bo = notify.Person(id: "bo", name: "Bo", image: "https://i.pravatar.cc/128?u=bo")
@@ -197,7 +197,7 @@ screen Messages {
 fn pushHelp() -> string {
   let box = encoding.base64Encode("See you at the crag at 9".bytes())
   let keys = "\"box\":\"{box}\",\"sender\":\"Ana\",\"senderID\":\"ana\",\"chat\":\"climbing\",\"chatTitle\":\"Climbing\""
-  if environment().platform == .android { return "A rewritten push: an FCM data message with {keys}." }
+  if environment().target == .android { return "A rewritten push: an FCM data message with {keys}." }
   return "A rewritten push, from APNs: aps \{\"alert\":\{\"title\":\"New message\",\"body\":\"(encrypted)\"},\"mutable-content\":1}, with {keys} beside it."
 }
 

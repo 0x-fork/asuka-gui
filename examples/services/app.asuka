@@ -5,7 +5,7 @@
 // the battery, the system's accent and a progress on the app's icon
 // (platform/screen, platform/power, platform/appearance, platform/dock).
 //
-//   asuka dev --platform ios examples/services
+//   asuka dev --target ios examples/services
 
 import platform/agerange
 import platform/appearance
@@ -35,7 +35,8 @@ import std/url
 import platform/tracking
 import platform/transcribe
 import platform/widget
-import std/fs
+import platform/fs
+import platform/clock
 
 /// What the last service said: the app's, as notifications and links
 /// that open the app say something too.
@@ -115,13 +116,13 @@ async fn adas() throws -> [contacts.Contact] = (try await contacts.list(name: "A
 
 /// The demo's repeating event's occurrences in the coming week.
 async fn standups() throws -> [calendar.Event] {
-  let now = time.now()
+  let now = clock.now()
   return (try await calendar.events(from: now, to: now + 8 * 24h)).filter(e => e.title.hasPrefix("Asuka standup"))
 }
 
 /// The live activity started last, and when its trip ends.
 state trip: liveactivity.Activity? = none
-state tripEnd = time.now()
+state tripEnd = clock.now()
 
 screen Services {
   state recording = false
@@ -328,7 +329,7 @@ screen Services {
       Item("Steps today") {
         on press {
           await run(() => {
-            let now = time.now()
+            let now = clock.now()
             return "{(try await sensors.steps(from: now.startOfDay(), to: now)).steps} steps today"
           })
         }
@@ -399,7 +400,7 @@ screen Services {
       }
       Item("Add an event") {
         on press {
-          let start = (time.now() + 1h).truncate(1h)
+          let start = (clock.now() + 1h).truncate(1h)
           await run(() => {
             let saved = try await calendar.add(calendar.Event(title: "Asuka demo", location: "Online", start: start, end: start + 30min))
             return "event saved: {saved}"
@@ -421,7 +422,7 @@ screen Services {
           await run(() => {
             let access = try await calendar.request()
             if access != .full { return "calendar access: {access}" }
-            let now = time.now()
+            let now = clock.now()
             let es = try await calendar.events(from: now - 12h, to: now + 12h)
             let lines = es.map(e => if e.allDay {
               "{e.title} (all day {e.start.format("MMM d")})"
@@ -436,7 +437,7 @@ screen Services {
         on press {
           await run(() => {
             if try await calendar.request() != .full { return "calendar access: not full" }
-            let start = (time.now() + 24h).truncate(1h)
+            let start = (clock.now() + 24h).truncate(1h)
             let id = try await calendar.create(calendar.Event(
               title: "Asuka standup", location: "Online", start: start, end: start + 15min,
               recurrence: calendar.Recurrence(frequency: .daily, count: 5), alarms: [10min],
@@ -519,10 +520,10 @@ screen Services {
             symbol: "bolt.fill",
             value: "72%",
             body: "Moving well today",
-            caption: time.now().format("HH:mm"),
+            caption: clock.now().format("HH:mm"),
             progress: 0.72,
             showProgress: true,
-            until: time.now() + 25min,
+            until: clock.now() + 25min,
             url: "asukaservices://speak",
           ))
           status = "Widget updated"
@@ -532,7 +533,7 @@ screen Services {
         on press {
           await run(() => {
             widget.setImage("cover", try await fs.readAsset("cover.png"))
-            let now = time.now()
+            let now = clock.now()
             widget.set("energy", widget.Entry(url: "asukaservices://speak", layout: energyLayout(at: now), sizes: [
               .small: widget.column([
                 widget.row([widget.symbol("bolt.fill", size: 13, color: .orange), widget.text("Energy", font: .caption.bold(), color: .secondaryLabel)], spacing: 4),
@@ -548,7 +549,7 @@ screen Services {
       }
       Item("Start a live activity") {
         on press {
-          let start = time.now()
+          let start = clock.now()
           tripEnd = start + 10min
           await run(() => {
             trip = try await liveactivity.start(liveactivity.Content(
@@ -664,7 +665,7 @@ fn describePower(p: power.Status, a: appearance.Appearance) -> string {
 /// Speaks, pauses a second in, resumes, then stops: the speaking ends
 /// with .stopped.
 async fn pauseResumeStop() {
-  let began = time.now()
+  let began = clock.now()
   let (spoken, steps) = await all(speakLong(began), pauseResumeAndStop())
   status = (steps + [spoken]).joined("; ")
 }
@@ -672,9 +673,9 @@ async fn pauseResumeStop() {
 async fn speakLong(began: time.Time) -> string {
   do {
     try await speech.speak("This sentence is long enough that it is still being spoken when the demo stops it: it goes on, and on, about nothing in particular, for a good while longer.")
-    return "done at {(time.now() - began).rounded(100ms)}"
+    return "done at {(clock.now() - began).rounded(100ms)}"
   } catch e {
-    return "done: {e.message} at {(time.now() - began).rounded(100ms)}"
+    return "done: {e.message} at {(clock.now() - began).rounded(100ms)}"
   }
 }
 

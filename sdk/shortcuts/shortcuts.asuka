@@ -25,7 +25,7 @@ pub struct Entity {
 }
 
 /// The platform's side.
-native interface Store {
+platform interface Store {
   /// Keeps the kind's entities (JSON: an array of objects with id,
   /// title, subtitle) where the shortcuts read them.
   fn set(kind: string, json: string)

@@ -8,7 +8,7 @@ import (
 
 // usesTestApp writes an app that calls platform/location's current() and
 // platform/icloud's remove(), with a local function named delete, and a
-// dependency (@test/sync) that calls location.requestAlways and
+// dependency (sync) that calls location.requestAlways and
 // icloud.readFile; it returns the app's directory.
 func usesTestApp(t *testing.T) string {
 	t.Helper()
@@ -24,7 +24,7 @@ func usesTestApp(t *testing.T) string {
 	write(filepath.Join(app, "app.asuka"), `import platform/icloud
 import platform/location
 import platform/notify
-import @test/sync
+import sync
 
 async fn clear() {
   let _ = try? await icloud.remove("k")
@@ -49,7 +49,7 @@ app {
   }
 }
 `)
-	write(filepath.Join(app, "asuka.toml"), "id = \"dev.asuka.journal\"\n\n[dependencies]\n\"@test/sync\" = \"file:../sync\"\n")
+	write(filepath.Join(app, "asuka.toml"), "id = \"dev.asuka.journal\"\n\n[dependencies]\nsync = \"../sync\"\n")
 	write(filepath.Join(sync, "sync.asuka"), `import platform/icloud
 import platform/location
 
@@ -60,7 +60,7 @@ pub async fn pull() throws -> bytes {
   return try await icloud.readFile("notes.txt")
 }
 `)
-	write(filepath.Join(sync, "asuka.toml"), "name = \"@test/sync\"\nversion = \"0.1.0\"\n")
+	write(filepath.Join(sync, "asuka.toml"), "name = \"sync\"\nversion = \"0.1.0\"\n")
 	return app
 }
 
@@ -74,12 +74,12 @@ func TestUses(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := p.Uses("")
-	for _, imp := range []string{"platform/icloud", "platform/location", "@test/sync"} {
+	for _, imp := range []string{"platform/icloud", "platform/location", "sync"} {
 		if !u.Import(imp) {
 			t.Errorf("no import %s: %v", imp, u.ImportList())
 		}
 	}
-	for _, r := range [][2]string{{"platform/icloud", "remove"}, {"platform/location", "current"}, {"@test/sync", "name"},
+	for _, r := range [][2]string{{"platform/icloud", "remove"}, {"platform/location", "current"}, {"sync", "name"},
 		{"platform/location", "requestAlways"}, {"platform/icloud", "readFile"}, {"", "Text"},
 		{"platform/notify", "Notification.from"}, {"platform/notify", "Person"}, {"platform/notify", "Notification.sender"},
 		{"platform/notify", "Notification.body"}, {"platform/notify", "Person.name"},

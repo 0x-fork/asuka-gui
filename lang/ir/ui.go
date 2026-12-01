@@ -962,7 +962,7 @@ func (b *fb) builderItems(ctx *check.FuncCtx, items []syntax.Item, extra ...*che
 	}})
 }
 
-// knownView builds the views of the branch of a view's if that @platform
+// knownView builds the views of the branch of a view's if that @target
 // takes (val: its then's), once: the other branch's never exist.
 func (b *fb) knownView(s *syntax.IfStmt, val bool) int {
 	var build int
@@ -1179,7 +1179,7 @@ func (b *fb) matchView(s *syntax.MatchStmt) int {
 	st := b.rawType(s.Subject)
 	arms := b.matchArms(s.Subject, s.Arms)
 	if check.IsPlatformConst(s.Subject) && len(arms) <= 1 && (len(arms) == 0 || len(patternVars(arms[0].Pattern, b.l.info)) == 0) {
-		// A match of @platform: the views of the arm it takes, once.
+		// A match of @target: the views of the arm it takes, once.
 		if len(arms) == 0 {
 			return b.callB(uiFragment, bc.KRef)
 		}

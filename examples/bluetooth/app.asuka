@@ -5,7 +5,7 @@
 // monitor itself: it serves the Heart Rate and Battery services and
 // advertises them, for another phone running it to find.
 //
-//   asuka dev --platform ios examples/bluetooth
+//   asuka dev --target ios examples/bluetooth
 
 import platform/bluetooth
 

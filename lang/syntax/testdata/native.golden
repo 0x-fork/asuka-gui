@@ -1,7 +1,7 @@
 SourceFile 1:1-22:3
   Decls: [3]
     InterfaceDecl 2:1-5:2 comments="/// Taps the user feels." pub native
-      Name: Ident "Haptics" 2:22-2:29
+      Name: Ident "Haptics" 2:24-2:31
       Members: [2]
         FuncDecl 3:3-3:27
           Name: Ident "impact" 3:6-3:12
@@ -19,15 +19,15 @@ SourceFile 1:1-22:3
             Path: [1]
               Ident "bool" 4:32-4:36
     ComponentDecl 7:1-10:2 blank pub native
-      Name: Ident "MapView" 7:22-7:29
-      Params: ParamList 7:29-7:45
+      Name: Ident "MapView" 7:24-7:31
+      Params: ParamList 7:31-7:47
         List: [1]
-          Param 7:30-7:44
-            Name: Ident "region" 7:30-7:36
-            Type: NamedType 7:38-7:44
+          Param 7:32-7:46
+            Name: Ident "region" 7:32-7:38
+            Type: NamedType 7:40-7:46
               Path: [1]
-                Ident "Region" 7:38-7:44
-      Body: Block 7:46-10:2
+                Ident "Region" 7:40-7:46
+      Body: Block 7:48-10:2
         Items: [2]
           PropDecl 8:3-8:24
             Name: Ident "pins" 8:8-8:12

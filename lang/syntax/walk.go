@@ -149,6 +149,9 @@ func Walk(v Visitor, n Node) {
 		walk(n.Name)
 		walkTypeParams(v, n.TypeParams)
 		walk(n.Params)
+		for _, t := range n.ThrowsTypes {
+			walk(t)
+		}
 		if n.Result != nil {
 			walk(n.Result)
 		}

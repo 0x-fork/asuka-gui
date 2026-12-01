@@ -32,11 +32,11 @@ These pages cover the whole language, a topic each. For a first look, read [A to
 
 ## The pages
 
-- [Files, packages and imports](packages.md): files, packages and imports; files for one platform; apps, programs and libraries
+- [Files, packages and imports](packages.md): files, packages and imports; files for one target; apps, programs and libraries
 - [Values and types](types.md): values and types, operators, built-in methods, value semantics
 - [Declarations](declarations.md): let, var, state and the rest; structs and enums; what's private
 - [Functions and closures](functions.md): functions and closures; interfaces and generics
-- [Control flow](control-flow.md): if, match, loops and patterns; code for one platform (@platform) and for development builds (@debug); values from the build (@define)
+- [Control flow](control-flow.md): if, match, loops and patterns; code for one target (@target) and for development builds (@debug); values from the build (@define)
 - [Components](components.md): components: their bodies, handlers, two-way bindings, lists of views, effects and tasks
 - [Stores](stores.md): state shared by the components that use it
 - [Async](async.md): async functions, tasks, streams, spawn; data that loads
@@ -47,7 +47,7 @@ These pages cover the whole language, a topic each. For a first look, read [A to
 - [The system](system.md): what the app asks of the system (alerts, windows; the share sheet and haptics in the platform SDK) and the events it hears (URLs, files, quitting)
 - [Navigation](navigation.md): screens, tabs and stacks; push, present, pop and dismiss
 - [Text in other languages](languages.md): text in other languages
-- [Native code](native.md): native interfaces and components
+- [Platform code](native.md): platform interfaces and components, and C
 - [Tests](tests.md): test blocks, mount, and driving and checking an app
 
 ## Memory and performance
@@ -66,7 +66,7 @@ belong to the component that made them, and go with it.
 
 `app as async await bind break catch component continue defer do effect
 else emit enum event extend extern false fn for if import in interface
-key let load match mut native none on prop provide pub reload return
+key let load match mut none on prop provide pub reload return
 screen self spawn state store struct style task test throw throws true
 try type use var while worker`
 
@@ -75,9 +75,13 @@ try type use var while worker`
 
 `shader` (a [shader](../components.md#shaders)'s declaration), `at` (a
 routed screen's pattern), `static` (a type's function: `static fn`) and
-`variant` (a component's variant) and `preview` (a
+`variant` (a component's variant), `preview` (a
 [preview](components.md#previews), at the top level before its name's
-string) are keywords only there: elsewhere they're names.
+string), `pure` (before the standard library's `platform fn`s that
+compute from their arguments alone) and `platform` (before `fn`,
+`async`, `interface`, `component` or `(`: [platform
+code](native.md)) are keywords only there: elsewhere they're names
+(`import platform/camera`).
 
 `load` followed by a call is the [load](async.md#data-that-loads)
 keyword's (`load api.user(id)`, or `load (api.user(id))`), and so are

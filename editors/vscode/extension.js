@@ -49,7 +49,7 @@ async function start() {
   // TransportKind.stdio adds --stdio, which asuka lsp takes.
   const run = { command: cmd, args, transport: TransportKind.stdio };
   const serverOptions = { run, debug: { ...run, args: [...args, "--verbose"] } };
-  const watcher = vscode.workspace.createFileSystemWatcher("**/{*.asuka,asuka.toml,asuka.lock}");
+  const watcher = vscode.workspace.createFileSystemWatcher("**/{*.asuka,asuka.toml}");
   const clientOptions = {
     documentSelector: [{ scheme: "file", language: "asuka" }],
     // Files changed outside the editor (a git checkout, asuka add):

@@ -1,4 +1,5 @@
 import std/time
+import platform/clock
 
 // A Saturday, 2026-03-07 15:04 UTC.
 let sat = time.date(2026, 3, 7, hour: 15, minute: 4, zone: .utc)
@@ -120,7 +121,7 @@ test "a notification's sound, interruption, relevance and progress go to the hos
 }
 
 test "the wire's triggers come back as they went" {
-  expect(triggerOf(wireTrigger(.at(sat), sat)) == .at(sat.local()))
+  expect(triggerOf(wireTrigger(.at(sat), sat)) == .at(sat.inZone(clock.zone())))
   for t in [Trigger.every(2h), .daily(hour: 7, minute: 15), .weekly(weekday: .saturday, hour: 1, minute: 2), .weekly(weekday: .sunday, hour: 0, minute: 0),
     .monthly(day: 31, hour: 23, minute: 59), .yearly(month: 2, day: 29, hour: 6, minute: 0)] {
     expect(triggerOf(wireTrigger(t, sat)) == t)

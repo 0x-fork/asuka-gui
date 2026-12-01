@@ -427,7 +427,7 @@ component ValuesDemo {
 }
 
 test "a slider steps by the keyboard, and jumps where its track's pressed" {
-  let app = mount(ValuesDemo(), platform: .macOS)
+  let app = mount(ValuesDemo(), target: .macOS)
   app.tab()
   app.pressKey("right")
   app.expect("volume 41")

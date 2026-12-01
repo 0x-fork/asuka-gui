@@ -21,7 +21,7 @@ async fn loadThread(id: string) throws -> Thread {
     return pages.map(p => p.text())
   }
   ```
-- `spawn { … }` 在另一个线程上运行一段代码，用于会拖住主线程的工作（解析、图片处理）。这段代码只能使用值，不能使用状态、文件里的 var、store、视图、原生对象或 C 指针，也不能使用保存着它们的文件级 `let`（比如一个数据库）：如果用了，编译器会报错。在 Web 上，它运行在页面的一个 Web Worker 里；Worker 只会自己生成文件里的值，不会生成其他东西。如果工作需要在多次调用之间保留某样东西（一个索引、一个它打开的数据库），就用 [worker](#worker)。
+- `spawn { … }` 在另一个线程上运行一段代码，用于会拖住主线程的工作（解析、图片处理）。这段代码只能使用值，不能使用状态、文件里的 var、store、视图、平台对象或 C 指针，也不能使用保存着它们的文件级 `let`（比如一个数据库）：如果用了，编译器会报错。在 Web 上，它运行在页面的一个 Web Worker 里；Worker 只会自己生成文件里的值，不会生成其他东西。如果工作需要在多次调用之间保留某样东西（一个索引、一个它打开的数据库），就用 [worker](#worker)。
 - `for await message in socket.messages { … }` 读取一个流，也就是 `Stream<T>`：随时间陆续到来的值。`Stream(send => { … })` 创建一个流：流第一次被读取时，这个代码块作为 task 开始运行，每次 `send(x)` 就是一个值；代码块返回时流结束，代码块抛出错误时流也以这个错误失败。离开循环（`break`、出错、owner 被销毁）会取消这个代码块。一个流只能有一个读取者。
 
   ```asuka
@@ -65,7 +65,7 @@ store Notes {
 
 - worker 的 `var`、`let` 和参数（`worker Index(language: string)`）都是它自己的：只有它的 fn 会在它的线程上读取和修改它们。worker 没有 `state`（视图不会读它），也没有 props、事件和视图。
 - 从外部调用时，它的 `pub fn` 是异步的：`await index.find(q)`。参数以值的形式传过去，调用按发出的顺序一个接一个地运行，结果（或者 `throws` 函数抛出的错误）也以值的形式传回来。在 worker 内部，它们就是普通函数，不会 `await`；其他 fn 只供 worker 自己使用。
-- 能传过去的东西和 `spawn` 一样：只能是值，不能是状态、store、视图、闭包或原生对象；worker 的 fn 也不能读取主线程的状态。worker 可以自己创建并保存 C 句柄（一个 [extern type](../c.md#c-持有的类型)，比如它打开的数据库）：这个句柄永远不会离开 worker，也在那里释放。
+- 能传过去的东西和 `spawn` 一样：只能是值，不能是状态、store、视图、闭包或平台对象；worker 的 fn 也不能读取主线程的状态。worker 可以自己创建并保存 C 句柄（一个 [extern type](../c.md#c-持有的类型)，比如它打开的数据库）：这个句柄永远不会离开 worker，也在那里释放。
 - worker 属于创建它的组件或 store。组件或 store 消失时，worker 就会停止：正在运行的调用会执行完，还在排队的调用会被取消；调用方的 task 看到的是自己被取消，而不是一个错误。没有 owner 的 worker 会在不再被引用、并且交给它的调用都执行完之后停止。
 - 在 Web 上，每个 worker 都是一个独立的 Web Worker。
 

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,9 +51,8 @@ func buildFlags(o *buildOptions) *flagSet {
 	fs.about = "Makes a release build of the app, in dist in its directory; of a program\n" +
 		"(fn main, or --bin), an executable for this computer (or --target's)."
 	fs.String(&o.bin, "bin", 0, "", "build the `program` asuka.toml's [bin.<name>] names, instead of the app")
-	fs.String(&o.target, "target", 0, "", "a program's `os-arch`: darwin-amd64, darwin-arm64, linux-amd64, linux-arm64, windows-amd64 or windows-arm64 (default: this computer's; another needs Zig)")
-	platformFlag(fs, &o.platform, []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS, platformWearOS},
-		"the `platform` to build for: ios, an .ipa for the App Store (or --distribution); tvos, an Apple TV's .ipa in dist/tvos (--simulator: an .app for its simulator); watchos, an Apple Watch app's .ipa in dist/watchos, a watch-only app (--simulator: an .app for its simulator); android, an .aab for Google Play (a TV's too with asuka.toml's tv.android); wearos, a Wear OS app's .aab in dist/wearos, a standalone watch app (--apk: an .apk); mac, an .app, its .zip and a .dmg in dist/darwin-<arch> (Apple silicon's; --arch amd64: Intel's); windows, a folder in dist/windows-<arch> with the .exe (its icon and version built in) and its assets, its .zip and an installer (a per-user setup .exe), with --package msi an .msi (per machine, for msiexec and IT's deployments), with --package msix an .msix; linux, a folder in dist/linux-<arch> laid out to install (the executable, its desktop file, icons, metainfo and assets), a .tar.gz of it, a .deb, an .rpm, an AppImage, a Flatpak manifest and, with flatpak-builder, its .flatpak bundle; web, a static site (the core and the app as WebAssembly, and the web host) in dist/web. Default on macOS, Windows and Linux: this computer's")
+	buildTargetFlag(fs, o,
+		"the `target` to build for: ios, an .ipa for the App Store (or --distribution); tvos, an Apple TV's .ipa in dist/tvos (--simulator: an .app for its simulator); watchos, an Apple Watch app's .ipa in dist/watchos, a watch-only app (--simulator: an .app for its simulator); android, an .aab for Google Play (a TV's too with asuka.toml's tv.android); wearos, a Wear OS app's .aab in dist/wearos, a standalone watch app (--apk: an .apk); mac, an .app, its .zip and a .dmg in dist/darwin-<arch> (Apple silicon's; --arch amd64: Intel's); windows, a folder in dist/windows-<arch> with the .exe (its icon and version built in) and its assets, its .zip and an installer (a per-user setup .exe), with --package msi an .msi (per machine, for msiexec and IT's deployments), with --package msix an .msix; linux, a folder in dist/linux-<arch> laid out to install (the executable, its desktop file, icons, metainfo and assets), a .tar.gz of it, a .deb, an .rpm, an AppImage, a Flatpak manifest and, with flatpak-builder, its .flatpak bundle; web, a static site (the core and the app as WebAssembly, and the web host) in dist/web; or a desktop's `os-arch`, darwin-arm64, darwin-amd64, linux-amd64, linux-arm64, windows-amd64 or windows-arm64: a program's executable for it (another computer's needs Zig), an app's mac, linux or windows build for that arch. Default: this computer's")
 	fs.String(&o.sign, "sign", 0, "", "macOS: a signing `identity`, e.g. \"Developer ID Application: ...\" (default: ad hoc)")
 	fs.String(&o.notarize, "notarize", 0, "", "macOS: notarize the signed app and staple the ticket: a notarytool keychain `profile` (xcrun notarytool store-credentials), or \"env\" for ASUKA_APPLE_ID, ASUKA_APPLE_PASSWORD (app-specific) and ASUKA_TEAM_ID")
 	fs.Bool(&o.simulator, "simulator", 0, "iOS, tvOS, watchOS: a release .app for the simulator instead (not signed for devices)")
@@ -72,6 +72,27 @@ func buildFlags(o *buildOptions) *flagSet {
 	variantFlags(fs)
 	return fs
 }
+
+// buildTargetFlag is build's --target: an app's target (ios, mac...),
+// or a desktop's os-arch (linux-arm64), for a program or an app.
+func buildTargetFlag(fs *flagSet, o *buildOptions, usage string) {
+	names := []string{platformIOS, platformAndroid, platformMac, platformWindows, platformLinux, platformWeb, platformTVOS, platformWatchOS, platformWearOS}
+	fs.Func("target", 't', usage, func(s string) error {
+		switch {
+		case slices.Contains(names, s):
+			o.platform = s
+		case slices.Contains(programTargets, s):
+			o.target = s
+		default:
+			return fmt.Errorf("--target %s: one of %s, or a desktop's os-arch: %s", s, strings.Join(names, ", "), strings.Join(programTargets, ", "))
+		}
+		return nil
+	})
+}
+
+// desktopOS is a desktop target's os, as an os-arch names it (mac:
+// darwin), and back.
+var desktopOS = map[string]string{platformMac: "darwin", platformLinux: "linux", platformWindows: "windows"}
 
 // packageFlag is --package: the packages a desktop build makes,
 // comma separated or the flag given again.
@@ -113,7 +134,21 @@ func cmdBuild(args []string) error {
 	if fs.Arg(0) != "" {
 		dir = fs.Arg(0)
 	}
-	if o.bin != "" || o.target != "" || (o.platform == "" && isProgramDir(dir)) {
+	program := o.bin != "" || isProgramDir(dir)
+	if o.target != "" && !program {
+		// An app's desktop build for an os-arch: its target and --arch.
+		goos, arch, _ := strings.Cut(o.target, "-")
+		for p, g := range desktopOS {
+			if g == goos {
+				o.platform = p
+			}
+		}
+		if o.arch != "" && o.arch != arch {
+			return fmt.Errorf("--target %s and --arch %s: one arch", o.target, o.arch)
+		}
+		o.arch, o.target = arch, ""
+	}
+	if program && (o.platform == "" || desktopPlatform(o.platform)) || o.target != "" {
 		proj, err := appbuild.Load(dir)
 		if err != nil {
 			return err
@@ -129,11 +164,11 @@ func cmdBuild(args []string) error {
 	}
 	if o.platform == "" {
 		if o.platform = thisComputer(); o.platform == "" {
-			return errors.New("usage: asuka build --platform ios|android|mac|windows|linux|web [flags] [dir]")
+			return errors.New("usage: asuka build --target ios|android|mac|windows|linux|web [flags] [dir]")
 		}
 	}
 	if len(o.packages) > 0 && !desktopPlatform(o.platform) {
-		return errors.New("--package is for --platform mac, windows or linux")
+		return errors.New("--package is for --target mac, windows or linux")
 	}
 	app, err := loadRelease(dir, o.platform)
 	if err != nil {

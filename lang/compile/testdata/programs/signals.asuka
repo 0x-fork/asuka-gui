@@ -1,6 +1,6 @@
 // signal: interrupt
 // A program that reads os.signals handles Ctrl-C itself: it doesn't end.
-import std/os
+import platform/os
 
 async fn main() throws {
   defer { print("cleaned up") }

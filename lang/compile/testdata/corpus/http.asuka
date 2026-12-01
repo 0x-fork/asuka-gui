@@ -1,4 +1,4 @@
-// A stub of std/http.
+// A stub of platform/http.
 pub struct Response {
   status: int
   body: string

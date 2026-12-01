@@ -7,10 +7,10 @@ should see; note anything that doesn't match.
 ## Getting the apps on a phone
 
 - **Android**: plug the phone in with USB debugging on, then
-  `go run ./cmd/asuka dev --platform android examples/gallery` (the player: it loads the app's bytecode
+  `go run ./cmd/asuka dev --target android examples/gallery` (the player: it loads the app's bytecode
   from the Mac and reloads on save), or add `--once` to launch it once,
   without watching.
-- **iPhone**: `go run ./cmd/asuka build --platform ios examples/gallery` makes a
+- **iPhone**: `go run ./cmd/asuka build --target ios examples/gallery` makes a
   signed `.ipa` (it needs your team in `asuka.toml`'s `ios.team` and a
   provisioning profile); install it with Xcode's Devices window or
   `xcrun devicectl device install app`.
@@ -97,9 +97,9 @@ fix what didn't match.
 ## Languages
 
 - On an iPhone: choose the app's language in Settings; the app relaunches in it, with
-  UIKit's own words. `i18n.setLocale`, then relaunch.
+  UIKit's own words. `locale.set` (platform/locale), then relaunch.
 - iOS 16: the navigation bar's back chevron in a language forced against the system's.
-- On Android 12 or earlier: `i18n.setLocale`, kill the app, relaunch (Asuka's preferences).
+- On Android 12 or earlier: `locale.set`, kill the app, relaunch (Asuka's preferences).
 - Android, in Arabic: predictive back, a sheet, dragging selection handles, TalkBack.
 - Windows: Arabic and English Windows, the mirrored title
   and menu bars, clicks landing on the right views, a runtime switch with a sheet and a

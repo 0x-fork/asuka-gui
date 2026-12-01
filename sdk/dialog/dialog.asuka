@@ -56,7 +56,7 @@ struct Request {
 
 /// The system's dialogs. Each answers once the user has chosen or
 /// cancelled (none).
-native interface Chooser {
+platform interface Chooser {
   async fn open(r: Request) -> [string]
   async fn save(r: Request) -> string?
   async fn folder(r: Request) -> [string]

@@ -173,13 +173,13 @@ func (c *Checker) typeMembers(t *TypeName) {
 			c.nextTP++
 		}
 		if t.Native && len(d.TypeParams) > 0 {
-			c.errorf(d.Name, diag.InvalidModifier, "a native interface isn't generic: its platforms' code can't be")
+			c.errorf(d.Name, diag.InvalidModifier, "a platform interface isn't generic: its platforms' code can't be")
 		}
 		for _, m := range d.Members {
 			switch m := m.(type) {
 			case *syntax.Field:
 				if t.Native {
-					c.errorf(m.Name, diag.MisplacedDeclaration, "a native interface has methods only")
+					c.errorf(m.Name, diag.MisplacedDeclaration, "a platform interface has methods only")
 				}
 				t.Iface.Fields = append(t.Iface.Fields, &Field{Name: m.Name.Name, Type: c.typeExpr(m.Type), Pos: m.Name.Start})
 			case *syntax.FuncDecl:
@@ -204,7 +204,7 @@ func (c *Checker) typeMembers(t *TypeName) {
 				im := &IfaceMethod{Name: m.Name.Name, Sig: sig}
 				switch {
 				case t.Native && (m.Body != nil || m.Value != nil):
-					c.errorf(m.Name, diag.FnBody, "a native interface's methods have no bodies: its platforms' code implements them")
+					c.errorf(m.Name, diag.FnBody, "a platform interface's methods have no bodies: its platforms' code implements them")
 				case m.Body != nil || m.Value != nil:
 					// Provided: a method of the interface's own, checked
 					// with self as the interface.
@@ -265,7 +265,7 @@ func (c *Checker) conforms(t *TypeName, list []syntax.Type) {
 		ty := c.typeExpr(ct)
 		if n, ok := ty.(*Named); ok && n.Obj.Kind == InterfaceType {
 			if n.Obj.Native {
-				c.errorf(ct, diag.InvalidConformance, "%s is a native interface: its platforms' code implements it (https://asuka.egoist.dev/docs/native)", n.Obj.name)
+				c.errorf(ct, diag.InvalidConformance, "%s is a platform interface: its platforms' code implements it (https://asuka.egoist.dev/docs/native)", n.Obj.name)
 				continue
 			}
 			t.Conforms = append(t.Conforms, n.Obj)
@@ -346,6 +346,30 @@ func (c *Checker) staticFunc(t *TypeName, d *syntax.FuncDecl) {
 // scope (with the function's type parameters declared).
 func (c *Checker) signature(d *syntax.FuncDecl, f *Function) *Signature {
 	s := &Signature{Async: d.Async.IsValid(), Throws: d.Throws.IsValid(), Result: Void, Mut: d.Mut.IsValid()}
+	if len(d.ThrowsTypes) > 0 {
+		// throws(MailError, ParseError): the set callers see (errsets.go).
+		set := &ErrorSet{}
+		for _, te := range d.ThrowsTypes {
+			switch t := c.typeExpr(te).(type) {
+			case *Named:
+				switch {
+				case t.Obj == c.errT:
+					set.Any = true
+				case t.Obj.IsError:
+					set.add(t.Obj, nil)
+				default:
+					c.errorf(te, diag.NotAnError, "%s isn't an error type: throws(…) names types declared : Error", typeString(t))
+				}
+			default:
+				if !IsInvalid(t) {
+					c.errorf(te, diag.NotAnError, "%s isn't an error type: throws(…) names types declared : Error", typeString(t))
+				}
+			}
+		}
+		if f != nil {
+			f.declared = set
+		}
+	}
 	if s.Mut && s.Async {
 		c.errorf(d.Name, diag.InvalidModifier, "a mut fn can't be async: change a store's state from an async fn instead")
 	}
@@ -417,7 +441,7 @@ func (c *Checker) mutDecl(f *Function) {
 	case f.Recv == nil && !f.IsExtMethod():
 		c.errorf(d.Name, diag.MisplacedDeclaration, "mut fn is a method that changes its value: declare it in a struct, an enum or an extend")
 	case d.Native.IsValid() || d.Extern.IsValid():
-		c.errorf(d.Name, diag.InvalidModifier, "a native fn can't be mut")
+		c.errorf(d.Name, diag.InvalidModifier, "a platform fn can't be mut")
 	}
 }
 
@@ -587,11 +611,11 @@ func (c *Checker) funcBody(f *Function) {
 	if d.Native.IsValid() {
 		switch {
 		case d.Body != nil || d.Value != nil:
-			c.errorf(d.Name, diag.FnBody, "a native fn has no body: the runtime implements it")
+			c.errorf(d.Name, diag.FnBody, "a platform fn has no body: the runtime implements it")
 		case f.Pkg == nil || !StdPath(f.Pkg.Path):
-			c.errorf(d.Name, diag.MisplacedDeclaration, "native fn is the standard library's (its runtime implements it); a package's platform code is a native interface (https://asuka.egoist.dev/docs/native)")
+			c.errorf(d.Name, diag.MisplacedDeclaration, "platform fn is the standard library's (its runtime implements it); a package's platform code is a platform interface (https://asuka.egoist.dev/docs/native)")
 		case len(f.TypeParams) > 0 && f.Recv != nil:
-			c.errorf(d.Name, diag.InvalidModifier, "a method's native fn isn't generic")
+			c.errorf(d.Name, diag.InvalidModifier, "a method's platform fn isn't generic")
 		}
 	} else if d.Extern.IsValid() {
 		c.externFunc(f)
@@ -915,7 +939,7 @@ func (c *Checker) implementsMembers(t Type, iface *Named) string {
 	return ""
 }
 
-// nativeComponent checks a package's native component: a view its
+// nativeComponent checks a package's platform component: a view its
 // platforms' code shows (docs/native.md), declared by its header
 // parameters, props and events, whose values cross the native wire.
 func (c *Checker) nativeComponent(t *TypeName) {
@@ -925,7 +949,7 @@ func (c *Checker) nativeComponent(t *TypeName) {
 			switch it.(type) {
 			case *syntax.PropDecl, *syntax.EventDecl, *syntax.BadItem:
 			default:
-				c.errorf(it, diag.MisplacedDeclaration, "a native component declares props and events only: its platforms' code shows it")
+				c.errorf(it, diag.MisplacedDeclaration, "a platform component declares props and events only: its platforms' code shows it")
 			}
 		}
 	}

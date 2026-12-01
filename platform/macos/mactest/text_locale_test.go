@@ -72,7 +72,7 @@ func runRTL(t *testing.T, src string) *App {
 // langButtons, on the locale player.
 func runLive(t *testing.T, src string) *App {
 	t.Helper()
-	return RunWith(t, "import std/i18n\n"+Dedent(src)+langButtons, Options{Player: localePlayer(t)})
+	return RunWith(t, "import std/i18n\nimport platform/locale\n"+Dedent(src)+langButtons, Options{Player: localePlayer(t)})
 }
 
 // langButtons are buttons that show the app in English and in Arabic (the
@@ -80,8 +80,8 @@ func runLive(t *testing.T, src string) *App {
 const langButtons = `
 component Lang {
   Row {
-    Button("Arabic") { on press { i18n.setLanguages(["en", "ar"]); i18n.setLocale("ar") } }
-    Button("English") { on press { i18n.setLanguages(["en", "ar"]); i18n.setLocale("en") } }
+    Button("Arabic") { on press { locale.setLanguages(["en", "ar"]); locale.set("ar") } }
+    Button("English") { on press { locale.setLanguages(["en", "ar"]); locale.set("en") } }
     Text("locale {i18n.locale()}")
   }
 }
@@ -548,8 +548,9 @@ func TestLocaleScrollerSide(t *testing.T) {
 func TestLocaleEnvironment(t *testing.T) {
 	a := Run(t, `
 		import std/i18n
+		import platform/locale
 		app {
-		  Text("langs {i18n.preferredLanguages().count()} fw {i18n.region().firstWeekday} hc {i18n.region().hourCycle}")
+		  Text("langs {locale.preferred().count()} fw {locale.region().firstWeekday} hc {locale.region().hourCycle}")
 		}
 	`)
 	tr := a.Until(func(tr *Tree) bool { return len(tr.Kind("Text")) == 1 })
@@ -570,9 +571,9 @@ func TestLocaleSave(t *testing.T) {
 		app {
 		  Column {
 		    Lang()
-		    Text("preferred {i18n.preferredLanguages().joined(separator: ",")}")
-		    Button("German") { on press { i18n.setLanguages(["en", "de"]); i18n.setLocale("de") } }
-		    Button("System") { on press { i18n.setLocale("") } }
+		    Text("preferred {locale.preferred().joined(separator: ",")}")
+		    Button("German") { on press { locale.setLanguages(["en", "de"]); locale.set("de") } }
+		    Button("System") { on press { locale.set("") } }
 		  }
 		}
 	`)

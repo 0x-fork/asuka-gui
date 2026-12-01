@@ -18,7 +18,7 @@ What follows is how to write a package of either. A package is one of
 three kinds:
 
 - **Plain Asuka**, with functions the runtime implements declared as
-  `native fn` (no body: the builtin `<name>.<fn>`, implemented in C in
+  `platform fn` (no body: the builtin `<name>.<fn>`, implemented in C in
   core/src; see lang/LOWERING.md, "The standard library's native fns"):
   time, url, regex, encoding, crypto, fs, ... A build links a table of
   builtins only when its app calls one of them, so what's large and not
@@ -26,8 +26,8 @@ three kinds:
   fn` (the builtins `prefix.<fn>`, a table in core/src/std/std.h and
   core/link/link.c under `AK_USES_<PREFIX>`): std/crypto's
   `crypto_aead`, `crypto_password` and `crypto_pk`.
-- **A native package** (docs/native.md), for what only the platform can
-  do: its `native interface`s (modules) and `native component`s (views),
+- **A platform package** (docs/native.md), for what only the platform can
+  do: its `platform interface`s (modules) and `platform component`s (views),
   implemented by each platform in its own language. `sdk/network` is the
   model to follow.
 - **Plain Asuka over a host's own module**, for what a host does as the
@@ -42,7 +42,7 @@ three kinds:
   fallback. Events a host reports come back through a long poll (a
   module's `next`) in a `Stream`, shared through `live()` (sdk/hotkey).
 
-## A native package, as sdk/network does it
+## A platform package, as sdk/network does it
 
 ```
 network/
@@ -64,7 +64,7 @@ network/
   desktop/network.asuka.h   generated (and network.asuka.c)
 ```
 
-`go run ./cmd/asuka native generate ./sdk/<name>` (or `./std/<name>`) writes the generated
+`go run ./cmd/asuka platform generate ./sdk/<name>` (or `./std/<name>`) writes the generated
 files for each platform whose project exists (create Package.swift,
 android/build.gradle.kts, web/ and desktop/ first). Commit them. A
 package with no C for Windows or Linux has none of desktop/'s for it,
@@ -83,7 +83,7 @@ and answers there as a platform without the package's code does.
   m.watch(changed: send) })`), and, for what a view shows, a tracked
   function through `live(initial, source)`: the platform is watched only
   while something reads it.
-- Views are `native component`s (appleauth's SignInButton, pay's
+- Views are `platform component`s (appleauth's SignInButton, pay's
   PayButton): the compiler makes them Native views, their props on the
   native wire by name, their events back by name (lang/LOWERING.md).
 - An error enum's cases carry their message twice: the `///` doc (what
@@ -115,7 +115,7 @@ a peripheral) offers a fake the tests drive, in Asuka:
   never a loop of sleeps, which the fake host takes for a ticker.
 - An async call that waits for the test (pay's sheet, nfc's next tag) is
   a `Stream` of what happens, read until the answer comes.
-- A native component shows on the fake host as its name; a test's tap on
+- A platform component shows on the fake host as its name; a test's tap on
   it is its `press` event.
 
 ```asuka
@@ -210,8 +210,8 @@ periodic, background, liveactivity and widget are such. Moving a
 module's code into its package (as above) can come after, one platform
 at a time, without changing the package's API.
 
-A package whose work the runtime does is plain Asuka with `native fn`s
-in C: std/sqlite (core/src/sqlite) calls SQLite, std/sqlite's own C
+A package whose work the runtime does is plain Asuka with `platform fn`s
+in C: platform/sqlite (core/src/sqlite) calls SQLite, platform/sqlite's own C
 (its asuka.toml's `[c]`: SQLite's amalgamation, `[c.download.sqlite]`,
 and csrc/asq.c), which the apps that import it link statically (on the web,
 the page's SQLite worker runs it, built to a module of its own);

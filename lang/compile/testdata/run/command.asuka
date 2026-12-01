@@ -1,7 +1,7 @@
-// std/command in tests: command.fake answers for the programs, which
+// platform/command in tests: command.fake answers for the programs, which
 // don't run; what was run is kept.
 
-import std/command
+import platform/command
 
 test "run answers from the fake, and says what ran" {
   let f = command.fake()

@@ -192,11 +192,11 @@ func TestPlatformFilesTwice(t *testing.T) {
 func TestPlatformBranchesChecked(t *testing.T) {
 	files := map[string]string{"main.asuka": `
 fn tray() {
-  if @platform == .linux {
+  if @target == .linux {
     showTrya()
   }
 }
-let x = match @platform {
+let x = match @target {
   .web => 1 + "one"
   _ => 2
 }
@@ -208,37 +208,37 @@ test "t" { tray() }
 			t.Errorf("%s: %q", p, d)
 		}
 	}
-	if d := diagsFor(map[string]string{"main.asuka": "let p = @os\n"}, target.IOS); len(d) != 1 || !strings.Contains(d[0], "no compile-time constant @os: there's @platform") {
+	if d := diagsFor(map[string]string{"main.asuka": "let p = @os\n"}, target.IOS); len(d) != 1 || !strings.Contains(d[0], "no compile-time constant @os: there's @target") {
 		t.Errorf("@os: %q", d)
 	}
-	if d := diagsFor(map[string]string{"main.asuka": "test \"t\" { @platform = .linux }\n"}, target.IOS); len(d) != 1 {
+	if d := diagsFor(map[string]string{"main.asuka": "test \"t\" { @target = .linux }\n"}, target.IOS); len(d) != 1 {
 		t.Errorf("assigned: %q", d)
 	}
-	// A match of @platform covers it without .unknown; one of another
-	// Platform doesn't.
+	// A match of @target covers it without .unknown; one of another
+	// Target doesn't.
 	if d := diagsFor(map[string]string{"main.asuka": `
-let a = match @platform { .iOS | .android => 1; .macOS | .windows | .linux => 2; .web => 3 }
-fn b(p: Platform) -> int { return match p { .iOS | .android => 1; .macOS | .windows | .linux => 2; .web => 3 } }
+let a = match @target { .iOS | .android => 1; .macOS | .windows | .linux => 2; .web => 3 }
+fn b(p: Target) -> int { return match p { .iOS | .android => 1; .macOS | .windows | .linux => 2; .web => 3 } }
 `}, target.IOS); len(d) != 1 || !strings.Contains(d[0], "match doesn't cover .unknown") {
 		t.Errorf("exhaustive: %q", d)
 	}
 }
 
-// What @platform doesn't take is left out of the module: its code, its
+// What @target doesn't take is left out of the module: its code, its
 // strings, the builtins only it calls.
 func TestPlatformFolds(t *testing.T) {
 	files := map[string]string{"main.asuka": `
-let banner = if @platform == .linux { "penguin".upper() } else { "apple" }
-let both = @platform == .linux && "and linux".count() > 0
-let either = @platform != .linux || "or linux".isEmpty()
+let banner = if @target == .linux { "penguin".upper() } else { "apple" }
+let both = @target == .linux && "and linux".count() > 0
+let either = @target != .linux || "or linux".isEmpty()
 
 fn shout() -> string {
-  if @platform == .windows {
+  if @target == .windows {
     return "windows".lower()
-  } else if @platform == .linux {
+  } else if @target == .linux {
     return "{[3, 1, 2].sorted().count()}linux elif"
   }
-  return match @platform {
+  return match @target {
     .web => "the web"
     _ => "elsewhere"
   }
@@ -246,12 +246,12 @@ fn shout() -> string {
 
 component Tray {
   Column {
-    if @platform == .linux {
+    if @target == .linux {
       Text("Linux tray")
     } else {
       Text("Another tray")
     }
-    match @platform {
+    match @target {
       .macOS => Text("Menu bar extra")
       _ => Text("No menu bar")
     }
@@ -311,7 +311,7 @@ test "t" {
 	}
 }
 
-// @debug is a development build's (Options.Debug), folded as @platform
+// @debug is a development build's (Options.Debug), folded as @target
 // is: a release has nothing of what only a development build does.
 func TestDebugFolds(t *testing.T) {
 	src := `
@@ -322,7 +322,7 @@ let shown: bool = @debug
 fn mode() -> string {
   if !@debug {
     return "release mode"
-  } else if @platform == .linux {
+  } else if @target == .linux {
     return "linux debug"
   }
   return "{[3, 1, 2].sorted().count()}debug mode"
@@ -330,7 +330,7 @@ fn mode() -> string {
 
 // What comes after a branch that leaves is never lowered either.
 fn early() -> string {
-  if @platform != .linux {
+  if @target != .linux {
     return "not linux"
   }
   print("after".upper())
@@ -339,7 +339,7 @@ fn early() -> string {
 
 fn arms(xs: [int]) -> int {
   for x in xs {
-    match @platform {
+    match @target {
       .linux => continue
       _ => return x
     }
@@ -350,7 +350,7 @@ fn arms(xs: [int]) -> int {
 
 component Menu {
   Column {
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Debug menu")
     }
     Text("Settings")
@@ -400,7 +400,7 @@ test "t" {
 			t.Errorf("the release calls %s", b)
 		}
 	}
-	// On iOS, what follows a branch @platform takes and leaves.
+	// On iOS, what follows a branch @target takes and leaves.
 	for _, m := range []*bc.Module{dev, release} {
 		for _, s := range []string{"after", "linux only", "after the match"} {
 			if hasString(m, s) {

@@ -14,9 +14,9 @@
 //                    code)
 //   AK_FFI           the glue of the app's extern declarations (lang/cffi's
 //                    asuka_ffi_register)
-//   AK_STD_SQLITE    std/sqlite's C (its asuka.toml's [c]: SQLite and asq,
+//   AK_SDK_SQLITE    platform/sqlite's C (its asuka.toml's [c]: SQLite and asq,
 //                    asq_call), which core/src/sqlite calls: an app that
-//                    imports std/sqlite links it, one that doesn't doesn't
+//                    imports platform/sqlite links it, one that doesn't doesn't
 //   AK_USES_<NAME>   the app calls builtins named <name>.… (fs.join: FS),
 //                    so the std packages' table of them is registered;
 //                    AK_USES_ALL, or no app (a player, which loads any
@@ -65,7 +65,7 @@ void (*const ak_link_ffi)(void) = asuka_ffi_register;
 void (*const ak_link_ffi)(void) = NULL;
 #endif
 
-#if defined(AK_STD_SQLITE)
+#if defined(AK_SDK_SQLITE)
 intptr_t asq_call(uintptr_t op, uintptr_t conn, uintptr_t arg, const uint8_t *in, uintptr_t inLen, uint8_t *out, uintptr_t outCap);
 intptr_t (*const ak_link_sqlite)(uintptr_t, uintptr_t, uintptr_t, const uint8_t *, uintptr_t, uint8_t *, uintptr_t) = asq_call;
 #else
@@ -82,6 +82,9 @@ intptr_t (*const ak_link_sqlite)(uintptr_t, uintptr_t, uintptr_t, const uint8_t 
 const ak_lib_entry *const ak_std_libs[] = {
 #if defined(AK_USES_EVERY) || defined(AK_USES_TIME)
 	ak_std_time,
+#endif
+#if defined(AK_USES_EVERY) || defined(AK_USES_CLOCK)
+	ak_std_clock,
 #endif
 #if defined(AK_USES_EVERY) || defined(AK_USES_URL)
 	ak_std_url,
@@ -142,6 +145,9 @@ const ak_lib_entry *const ak_std_libs[] = {
 #endif
 #if defined(AK_USES_EVERY) || defined(AK_USES_TERM)
 	ak_std_term,
+#endif
+#if defined(AK_USES_EVERY) || defined(AK_USES_TEXT)
+	ak_std_text,
 #endif
 #if defined(AK_USES_EVERY) || defined(AK_USES_OS)
 	ak_std_signals,

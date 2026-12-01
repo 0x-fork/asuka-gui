@@ -1,4 +1,4 @@
-// std/http's server (std/httpserver.c): its parser on what clients send
+// platform/http's server (std/httpserver.c): its parser on what clients send
 // and what they shouldn't, and the server over real sockets, its
 // dispatch a C closure here and its clients threads that write raw
 // bytes: keep-alive, pipelining, HTTP/1.0, HEAD, bodies (a length,
@@ -666,7 +666,7 @@ static bool settle_f(ak_future *f) {
 
 static const char *fail_text(ak_future *f) { return f->state == AK_FUT_FAILED ? ak_error_message(f->error)->data : ""; }
 
-// The server with TLS (std/net's configuration): a request over std/net's
+// The server with TLS (platform/net's configuration): a request over platform/net's
 // TLS client is answered; one in plaintext isn't.
 TEST(http_server_tls) {
 	ak_signal_bind_thread();

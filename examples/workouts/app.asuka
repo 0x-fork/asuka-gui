@@ -3,8 +3,8 @@
 // tapped, with a Stepper, a Toggle and a Slider, and an alert. It runs on
 // phones too; on a watch, environment().watch is true.
 //
-//   asuka dev --platform watchos examples/workouts
-//   asuka dev --platform ios examples/workouts
+//   asuka dev --target watchos examples/workouts
+//   asuka dev --target ios examples/workouts
 
 struct Workout {
   id: int

@@ -154,7 +154,7 @@ const (
 
 // linuxDeps are the system packages the .deb (deb) or the .rpm needs:
 // glibc (the newest symbol version the executables use), GTK 4,
-// libadwaita and libsoup (HTTP: images, std/http, updates), GStreamer's
+// libadwaita and libsoup (HTTP: images, platform/http, updates), GStreamer's
 // for a Video, WebKitGTK for a WebView, the app's packages' (their
 // manifests' linux.deb and linux.rpm), and asuka.toml's linux.debDepends
 // or linux.rpmRequires.

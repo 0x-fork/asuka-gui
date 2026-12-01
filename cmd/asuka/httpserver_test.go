@@ -15,7 +15,7 @@ import (
 	"github.com/egoist/asuka/internal/testserver"
 )
 
-// A program that serves HTTP and calls itself with std/http's own
+// A program that serves HTTP and calls itself with platform/http's own
 // client, built for this computer: URLSession on macOS, libsoup on
 // Linux, WinHTTP on Windows against the core's server. JSON both ways, a
 // body read as it streams, server-sent events, the router's 404 and
@@ -27,7 +27,7 @@ func TestProgramHTTPServer(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "notes")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte("name = \"notes\"\nversion = \"0.1.0\"\n"), 0o644)
-	main := `import std/http
+	main := `import platform/http
 
 struct Note {
   id: int
@@ -127,7 +127,7 @@ closed
 	}
 }
 
-// A program whose packages have platform code (std/http: Swift on the
+// A program whose packages have platform code (platform/http: Swift on the
 // Mac, which runs it on the main queue's loop) and whose async main ends
 // without awaiting anything exits: its end was ready, not
 // posted, and the host's loop calls back only for what's posted.
@@ -138,8 +138,8 @@ func TestProgramAsyncMainEndsAtOnce(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "quick")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte("name = \"quick\"\nversion = \"0.1.0\"\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "main.asuka"), []byte(`import std/http
-import std/os
+	os.WriteFile(filepath.Join(dir, "main.asuka"), []byte(`import platform/http
+import platform/os
 
 async fn main() throws {
   if os.args().count() > 5 {
@@ -179,7 +179,7 @@ async fn main() throws {
 // test authority's certificates (testserver.NewPKI's, made for the run:
 // Apple's systems trust no server certificate valid for more than 825
 // days, so the TLS tests' committed ones, valid until 2100, won't do) and
-// calls itself with std/http's client and its TLS settings, built for
+// calls itself with platform/http's client and its TLS settings, built for
 // this computer: URLSession on macOS, libsoup on Linux, WinHTTP on
 // Windows. The test root trusted (alone, with the system's), not trusted
 // by the system nor by another root, nothing checked; a server that asks
@@ -202,9 +202,9 @@ func TestProgramHTTPSClient(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "server.pem"), []byte(pki.ServerCert), 0o644)
 	os.WriteFile(filepath.Join(dir, "server.key"), []byte(pki.ServerKey), 0o644)
 	os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte("name = \"secure\"\nversion = \"0.1.0\"\n"), 0o644)
-	main := `import std/fs
-import std/http
-import std/net
+	main := `import platform/fs
+import platform/http
+import platform/net
 
 async fn get(url: string, tls: http.TLS?) -> string {
   do {

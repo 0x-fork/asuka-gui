@@ -7,7 +7,7 @@
 // of its rows and the outline a list of indented rows.
 //
 //   asuka dev examples/tables
-//   asuka dev --platform web examples/tables
+//   asuka dev --target web examples/tables
 
 struct File {
   id: int

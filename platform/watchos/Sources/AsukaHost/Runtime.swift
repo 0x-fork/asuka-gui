@@ -196,7 +196,7 @@ struct AsukaDevError: Equatable {
             #else
             let os = ProcessInfo.processInfo.operatingSystemVersionString
             #endif
-            // @platform is .iOS on the watch, as on an Apple TV: the app's
+            // @target is .iOS on the watch, as on an Apple TV: the app's
             // iOS code runs, and environment().watch tells the watch.
             let hello = "{\"platform\":\"ios\",\"device\":\"\(kind)\",\"os\":\"\(os)\",\"watch\":true}"
             rc = asuka_dev_connect(hosts, port, hello, &err)

@@ -42,10 +42,10 @@ component Pair {
   Text("b")
 }
 
-// One element on each platform: an if on @platform picks it as the
+// One element on each platform: an if on @target picks it as the
 // program compiles, so the caller's style goes on it.
 component PerPlatform {
-  if @platform == .windows || @platform == .linux {
+  if @target == .windows || @target == .linux {
     Text("a")
   } else {
     View {}
@@ -64,7 +64,7 @@ component Either {
 }
 
 component OnlyOne {
-  if @platform == .iOS {
+  if @target == .iOS {
     Text("a")
   }
 }

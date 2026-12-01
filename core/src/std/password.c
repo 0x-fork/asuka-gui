@@ -135,19 +135,21 @@ static long b64_decode(const char *s, size_t n, uint8_t *out) {
 	return o;
 }
 
-// hashArgon2(password, memory, iterations, parallelism): argon2id of
-// password with a 16-byte salt from the system's randomness and a 32-byte
-// tag (RFC 9106's), as a PHC string; none (failure says why) when memory
-// can't be had.
+// hashArgon2(password, memory, iterations, parallelism, salt): argon2id
+// of password with salt (16 random bytes, the caller's) and a 32-byte tag
+// (RFC 9106's), as a PHC string; none (failure says why) when memory
+// can't be had or the salt isn't 16 bytes.
 static ak_val hash_argon2(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
 	const ak_str *pw = STR(0);
 	if (!argon2_params(args[1].i, args[2].i, args[3].i)) return (ak_val){.p = NULL};
-	uint8_t salt[16], tag[32];
-	if (!ak_os_random(salt, sizeof salt)) {
-		fail("the system gave no randomness");
+	const ak_bytes *given = args[4].p;
+	if (!given || given->len != 16) {
+		fail("the salt is 16 random bytes");
 		return (ak_val){.p = NULL};
 	}
+	uint8_t salt[16], tag[32];
+	memcpy(salt, given->data, sizeof salt);
 	uint32_t m = (uint32_t)args[1].i, t = (uint32_t)args[2].i, p = (uint32_t)args[3].i;
 	if (!argon2(CRYPTO_ARGON2_ID, (const uint8_t *)pw->data, pw->len, salt, sizeof salt, m, t, p, tag, sizeof tag))
 		return (ak_val){.p = NULL};
@@ -220,8 +222,8 @@ static int verify_argon2(const ak_str *pw, const char *h) {
 
 // ---- bcrypt ----
 
-// hashBcrypt(password, cost): $2b$ with a 16-byte salt from the system's
-// randomness; none (failure says why) for a password crypt_blowfish
+// hashBcrypt(password, cost, salt): $2b$ with salt (16 random bytes, the
+// caller's); none (failure says why) for a password crypt_blowfish
 // can't take whole: over 72 bytes, or with a NUL in it.
 static ak_val hash_bcrypt(ak_val *args, uint32_t n) {
 	AK_UNUSED(n);
@@ -236,11 +238,13 @@ static ak_val hash_bcrypt(ak_val *args, uint32_t n) {
 				  : "bcrypt can't hash a password with a NUL character in it");
 		return (ak_val){.p = NULL};
 	}
-	uint8_t salt[16];
-	if (!ak_os_random(salt, sizeof salt)) {
-		fail("the system gave no randomness");
+	const ak_bytes *given = args[2].p;
+	if (!given || given->len != 16) {
+		fail("the salt is 16 random bytes");
 		return (ak_val){.p = NULL};
 	}
+	uint8_t salt[16];
+	memcpy(salt, given->data, sizeof salt);
 	char setting[32], out[64];
 	if (!_crypt_gensalt_blowfish_rn("$2b$", (unsigned long)cost, (const char *)salt, sizeof salt, setting, sizeof setting) ||
 	    !_crypt_blowfish_rn(pw->data, setting, out, sizeof out)) {

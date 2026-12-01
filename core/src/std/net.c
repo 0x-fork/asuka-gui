@@ -1,4 +1,4 @@
-// net.c: std/net's builtins: TCP connections and listeners, UDP sockets
+// net.c: platform/net's builtins: TCP connections and listeners, UDP sockets
 // and name lookups, the same C on every system that has sockets (macOS,
 // iOS, Linux, Android, Windows); the web has none, and says so.
 //
@@ -33,7 +33,7 @@
 // Every socket belongs to the task that made it (the owner current
 // when its op began): when that ends, the socket closes. A server's
 // connections belong to the server, each served by a task the server
-// owns, as std/http's are, and closed as that task ends.
+// owns, as platform/http's are, and closed as that task ends.
 //
 // A test's loop (core/runner, the fake host's) waits for work other
 // threads will post back while the scheduler is held, and otherwise
@@ -71,8 +71,8 @@
 //	net.serveClose(server, graceNs) -> Task<void>
 //	net.serveWait(server) -> Task<void>
 //
-// A failure rejects with "std/net:<case>:<detail>" (net.h's ak_net_err),
-// which std/net's Asuka throws as its NetError.
+// A failure rejects with "platform/net:<case>:<detail>" (net.h's ak_net_err),
+// which platform/net's Asuka throws as its NetError.
 //
 // TLS is a layer between a connection's socket and its buffers (lsock's
 // in, and what a write sends), on the net thread: the reads and writes
@@ -266,9 +266,9 @@ static ak_val ip_text_fn(ak_val *args, uint32_t n) {
 	return (ak_val){.p = ak_str_c(t)};
 }
 
-// fail makes an error of e and detail, as std/net's Asuka reads it.
+// fail makes an error of e and detail, as platform/net's Asuka reads it.
 static void *net_error(ak_net_err e, const char *detail) {
-	ak_throw_msg("std/net:%s:%s", ak_net_err_name(e), detail ? detail : "");
+	ak_throw_msg("platform/net:%s:%s", ak_net_err_name(e), detail ? detail : "");
 	return ak_error_take();
 }
 
@@ -282,7 +282,7 @@ static void throw_net(ak_net_err e, const char *detail) { ak_throw(net_error(e, 
 
 #if defined(__wasm__)
 
-// A page has no sockets: std/net's Asuka checks available() first.
+// A page has no sockets: platform/net's Asuka checks available() first.
 static ak_val available_fn(ak_val *args, uint32_t n) {
 	AK_UNUSED(args), AK_UNUSED(n);
 	return (ak_val){.i = 0};

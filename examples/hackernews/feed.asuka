@@ -4,10 +4,11 @@
 import platform/device
 import std/i18n
 import std/time
+import platform/clock
 
 /// When a story or comment was posted (Unix seconds), said relative to
 /// now in the language shown: "3 hours ago".
-fn posted(seconds: int) -> string = i18n.formatRelative(time.unix(seconds))
+fn posted(seconds: int) -> string = i18n.formatRelative(time.unix(seconds), now: clock.now())
 
 /// A feed's stories, as far as the user has scrolled. It belongs to the
 /// app (Feeds), not to a screen: going to another feed and back shows
@@ -27,7 +28,7 @@ store FeedModel(feed: Feed, hn: HN) {
   /// The feed, loaded unless it was in the last five minutes: as a
   /// screen shows it.
   pub async fn show() {
-    if loading || (!stories.isEmpty() && time.now().sub(loadedAt) < 5min) { return }
+    if loading || (!stories.isEmpty() && clock.now().sub(loadedAt) < 5min) { return }
     await refresh()
   }
 
@@ -46,7 +47,7 @@ store FeedModel(feed: Feed, hn: HN) {
       ids = fresh
       stories = first
       problem = ""
-      loadedAt = time.now()
+      loadedAt = clock.now()
     } catch e {
       problem = e.message
     }

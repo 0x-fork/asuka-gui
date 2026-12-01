@@ -2,9 +2,8 @@
 // env: ASUKA_LOG=debug
 // env: NO_COLOR=1
 // exit: 0
-import std/flag
-import std/log
-import std/os
+import platform/log
+import platform/os
 
 /// Counts files.
 struct Options {
@@ -15,7 +14,7 @@ struct Options {
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   log.setFormat(if o.json { .json } else { .text }, time: false)
   let run = log.with(["run": "1"])
   for f in o.files {

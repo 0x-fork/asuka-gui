@@ -20,6 +20,11 @@ fn main() throws {
     print("caught: {e.message}")
   }
   do {
+    print(try ["1", "2", "q"].flatMap(s => [try parse(s), 0]))
+  } catch e {
+    print("caught: {e.message}")
+  }
+  do {
     print(steps([0, 1, 2]))
   } catch e {
     print("caught: {e.message}")

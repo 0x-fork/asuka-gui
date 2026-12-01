@@ -27,7 +27,7 @@ import (
 )
 
 // TestPublishLinuxS3 publishes e2e/testdata/updater with asuka publish
-// --platform linux to a real S3-compatible server: the bucket of
+// --target linux to a real S3-compatible server: the bucket of
 // ASUKA_E2E_S3 (its endpoint and bucket: http://127.0.0.1:9000/pkgs, whose
 // objects anyone may read, as a CDN serves them, with AWS_ACCESS_KEY_ID and
 // AWS_SECRET_ACCESS_KEY), else RustFS's, started in Docker
@@ -100,7 +100,7 @@ func TestPublishLinuxS3(t *testing.T) {
 	var logs sync.Map // version → what its publish printed
 	publish := func(dir, version string, env []string, args ...string) (string, error) {
 		out := filepath.Join(t.TempDir(), "dist")
-		c := exec.Command("go", append([]string{"run", "./cmd/asuka", "publish", "--platform", "linux", "--version", version, "-o", out}, append(args, dir)...)...)
+		c := exec.Command("go", append([]string{"run", "./cmd/asuka", "publish", "--target", "linux", "--version", version, "-o", out}, append(args, dir)...)...)
 		c.Dir, c.Env = root(t), env
 		b, err := c.CombinedOutput()
 		t.Logf("asuka publish %s:\n%s", version, b)

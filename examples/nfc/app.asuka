@@ -3,7 +3,7 @@
 // Android. On Android, a tag with a link under https://asuka.dev/nfc/
 // opens the app (asuka.toml's nfc), which shows it.
 //
-//   asuka dev --platform android examples/nfc
+//   asuka dev --target android examples/nfc
 
 import platform/nfc
 

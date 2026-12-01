@@ -157,7 +157,7 @@ component AppRow(app: apps.App) {
 }
 
 test "the panel searches as the user types" {
-  let app = mount(Launcher(), platform: .macOS)
+  let app = mount(Launcher(), target: .macOS)
   app.expect("Search apps")
   app.type("sa", into: "Search apps")
   await app.idle()

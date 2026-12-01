@@ -205,9 +205,9 @@ Its look and its links are the app's:
   view, or `none` for Markdown's own. A code block highlighted, a
   diagram drawn from its code, an image of the app's.
 - `on link(url)` hears a link tapped, its destination as written (a
-  relative one too): what it opens is the app's to say. Without it, a
-  web, mail or phone link opens in the app that takes it, and other
-  links do nothing.
+  relative one too): what it opens is the app's to say (`platform/device`'s
+  `openURL` for a web, mail or phone link, `navigate` for one of its
+  own). Without it, a tap does nothing.
 
 ```asuka
 import std/markdown
@@ -558,6 +558,7 @@ row does. A `Toggle`'s `title` is what screen readers call it, and a
 
 ```asuka
 import std/time
+import platform/clock
 
 component Settings {
   state wifi = true
@@ -567,7 +568,7 @@ component Settings {
   state size = 1
   state milk = -1
   state tint: Color = .blue
-  state when = time.now()
+  state when = clock.now()
 
   Column {
     gap: 16
@@ -610,7 +611,7 @@ component Settings {
       time.Picker {
         bind value: when
         mode: .dateTime
-        min: time.now()
+        min: clock.now()
       }
     }
   }
@@ -739,12 +740,13 @@ readers read a filter chip as a toggle button, on or off.
 `DateRangePicker` picks a range of days, in the device's time zone:
 `bind start` and `bind end`, milliseconds since 1970 (the first and last
 day's midnight once the user chooses; 0: none chosen yet). `std/time`'s
-`time.RangePicker` binds them as `time.Time?`. `min` and `max` bound
+`time.RangePicker` binds them as `time.Time?`, the days' midnights in its `zone` (`platform/clock`'s `zone()`: the device's). `min` and `max` bound
 the days, and `on change(start, end)` hears a choice once both ends are
 chosen; the end is never before the start.
 
 ```asuka
 import std/time
+import platform/clock
 
 component Stay {
   state from: time.Time? = none
@@ -753,7 +755,8 @@ component Stay {
   time.RangePicker {
     bind start: from
     bind end: to
-    min: time.now()
+    zone: clock.zone()
+    min: clock.now()
   }
 }
 ```
@@ -1078,10 +1081,12 @@ SVG the app gets as it runs (from the network, a file, what the user
 picks or pastes) is an `svg.Document`. Asuka reads it, the same on every
 platform, and each platform draws it with its own vector graphics, as it
 does a `Canvas`. `svg.parse(markup)` reads markup, and throws if it
-isn't SVG; `svg.load(source)` fetches an http(s) URL, a file or an asset
-and reads it off the main thread; `svg.Picture(document)` shows one:
+isn't SVG (the markup fetched with `platform/http` or read with
+`platform/fs`, and parsed off the main thread with `spawn`);
+`svg.Picture(document)` shows one:
 
 ```asuka check
+import platform/http
 import std/svg
 
 let heart = r"""<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>"""
@@ -1090,7 +1095,8 @@ component Logos {
   state logo: svg.Document? = none
 
   task {
-    logo = try? await svg.load("https://example.com/logo.svg")
+    let markup = (try await http.get("https://example.com/logo.svg")).text()
+    logo = try? await spawn { try svg.parse(markup) }
   }
 
   Row {
@@ -1305,7 +1311,7 @@ serve the video from the app's own origin.
 
 ## Lottie animations
 
-`std/lottie` plays Lottie animations (After Effects animations
+`platform/lottie` plays Lottie animations (After Effects animations
 exported as Lottie JSON, `.json`, or as dotLottie, `.lottie`) with each
 platform's own player: lottie-ios on iOS and the Mac, lottie-android on
 Android, lottie-web on the web. Windows and Linux have no player of
@@ -1314,7 +1320,7 @@ trim paths, repeaters, stars, precompositions and alpha mattes. Masks,
 the other mattes, images and text aren't drawn there.
 
 ```asuka
-import std/lottie
+import platform/lottie
 
 component Success {
   state playing = true
@@ -1359,7 +1365,7 @@ component Success {
 An app that imports the package is built with these players: a Swift
 package (lottie-spm), a Gradle library (`com.airbnb.android:lottie`) and
 lottie-web's script, loaded once a view shows; apps that don't import it
-go without. It's a [native package](native.md), so under `asuka dev` on
+go without. It's a [platform package](native.md), so under `asuka dev` on
 a phone, an app with it runs as a build of its own rather than in the
 player.
 
@@ -2765,6 +2771,6 @@ one.
 ## Your own views
 
 When a platform has a widget Asuka doesn't, write it yourself as a
-`native component`: in Swift on iOS and macOS, Kotlin on Android, C on
-Windows and Linux, and JavaScript on the web. See [Native
-code](native.md).
+`platform component`: in Swift on iOS and macOS, Kotlin on Android, C on
+Windows and Linux, and JavaScript on the web. See [Platform
+packages](native.md).

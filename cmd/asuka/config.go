@@ -379,7 +379,7 @@ type appConfig struct {
 		// directory); ASUKA_LINUX_GPG_KEY, the key itself or its path,
 		// overrides it, and ASUKA_LINUX_GPG_PASSPHRASE decrypts it.
 		SigningKey string `json:"signingKey"`
-		// Repository is the apt and dnf repository asuka publish --platform
+		// Repository is the apt and dnf repository asuka publish --target
 		// linux writes the .deb and the .rpm into (linux_repo.go).
 		Repository *linuxRepository `json:"repository"`
 	} `json:"linux"`

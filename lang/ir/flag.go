@@ -15,7 +15,7 @@ import (
 // std/flag's spec<T>() (std/flag): what the compiler knows of T, a
 // struct of options or an enum of commands, written as JSON for the
 // parser (std/flag/flag.asuka), in place of the descriptor a generic
-// native fn gets. A struct's field with a default is an option
+// platform fn gets. A struct's field with a default is an option
 // (--kebab-case), its doc comment its help (a first word -x its short
 // name), its default the value when it isn't given; a field without one
 // is an argument, in order. An enum's cases are commands, each with its

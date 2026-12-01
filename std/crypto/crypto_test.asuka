@@ -2,6 +2,10 @@ import std/encoding
 
 fn hex(s: string) -> bytes = (try? encoding.hexDecode(s)) ?? bytes()
 
+// some is n bytes that stand for random ones: fixed, so a test's output
+// is the same each run (of picks another n).
+fn some(n: int, of: int = 7) -> bytes = bytes((0..<n).map(i => (i * 31 + of * 17) % 256))
+
 test "hashes" {
   expect(sha384("abc".bytes()).hex() == "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7")
   expect(md5("message digest".bytes()).hex() == "f96b697d7cb7938d525a2f31aaf161d0")
@@ -37,15 +41,17 @@ test "seal and open" {
   let message = "the note".bytes()
   let id = "note 7".bytes()
   for c in [Cipher.xChaCha20Poly1305, .chaCha20Poly1305, .aes256GCM, .aes128GCM] {
-    let key = newKey(cipher: c)
-    expect(key.count() == c.keySize())
-    let sealed = try seal(key, message, additionalData: id, cipher: c)
+    let key = some(c.keySize())
+    let nonce = some(c.nonceSize(), of: 3)
+    let sealed = try seal(key, message, nonce: nonce, additionalData: id, cipher: c)
     expect(sealed.count() == c.nonceSize() + message.count() + tagSize)
+    expect(sealed.slice(0, c.nonceSize()) == nonce)
     expect(try open(key, sealed, additionalData: id, cipher: c) == message)
-    // Each seal's nonce is its own.
-    expect(try seal(key, message, cipher: c) != try seal(key, message, cipher: c))
+    // The same key, nonce and message seal alike; another nonce, otherwise.
+    expect(try seal(key, message, nonce: nonce, cipher: c) == try seal(key, message, nonce: nonce, cipher: c))
+    expect(try seal(key, message, nonce: nonce, cipher: c) != try seal(key, message, nonce: some(c.nonceSize(), of: 4), cipher: c))
     // Another key, other additional data, a changed byte, a cut: not authentic.
-    let other = newKey(cipher: c)
+    let other = some(c.keySize(), of: 9)
     var changed: [int] = []
     for i in 0..<sealed.count() {
       changed.push(if i == sealed.count() - 1 { sealed[i] ^ 1 } else { sealed[i] })
@@ -67,16 +73,17 @@ test "seal and open" {
     }
   }
   // The default is XChaCha20-Poly1305: a 24-byte nonce first.
-  let key = newKey()
-  expect((try seal(key, message)).count() == 24 + 8 + 16)
+  let key = some(32)
+  expect((try seal(key, message, nonce: some(24))).count() == 24 + 8 + 16)
   // A key of the wrong size throws invalidKey; a nonce, invalidArgument.
   do {
-    let _ = try seal(randomBytes(16), message)
+    let _ = try seal(some(16), message, nonce: some(24))
     expect(false)
   } catch e {
     expect(e.message == CryptoError.invalidKey("XChaCha20-Poly1305 takes a key of 32 bytes, not 16").message())
   }
-  expect((try? sealWithNonce(key, nonce: randomBytes(12), plaintext: message)) == none)
+  expect((try? sealWithNonce(key, nonce: some(12), plaintext: message)) == none)
+  expect((try? seal(key, message, nonce: some(12))) == none)
   // RFC 8439's 2.8.2, with its nonce.
   let rfcKey = hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
   let plain = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.".bytes()
@@ -86,14 +93,16 @@ test "seal and open" {
 }
 
 test "passwords" {
-  let stored = try await hashPassword("correct horse", memory: 64, iterations: 1, parallelism: 1)
-  expect(stored.hasPrefix("$argon2id$v=19$m=64,t=1,p=1$"))
+  let stored = try await hashPassword("correct horse", salt: some(16), memory: 64, iterations: 1, parallelism: 1)
+  expect(stored.hasPrefix("$argon2id$v=19$m=64,t=1,p=1${encoding.base64Encode(some(16)).trimSuffix("=").trimSuffix("=")}$"))
+  expect(stored == try await hashPassword("correct horse", salt: some(16), memory: 64, iterations: 1, parallelism: 1))
+  expect((try? await hashPassword("x", salt: some(15))) == none)
   expect(try await verifyPassword("correct horse", hash: stored))
   expect(!(try await verifyPassword("correct horsf", hash: stored)))
   // What Go's x/crypto made.
   expect(try await verifyPassword("password", hash: "$argon2id$v=19$m=256,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$yrdGtGIZk/3JHsUHh5gLQUqQppLwvGjf4Z+cJbPLqew"))
   expect(try await verifyPassword("correct horse", hash: "$2a$04$VejEAP.xI73txC6VB4Y3rOZ61EZHlpUFMV2Vx7JfXfCPiL45lIGVm"))
-  let b = try await hashPasswordBcrypt("correct horse", cost: 4)
+  let b = try await hashPasswordBcrypt("correct horse", salt: some(16), cost: 4)
   expect(b.hasPrefix("$2b$04$") && b.count() == 60)
   expect(try await verifyPassword("correct horse", hash: b))
   // What isn't a hash, and what can't be hashed, throw invalidArgument.
@@ -103,8 +112,8 @@ test "passwords" {
   } catch e {
     expect(e.message.hasPrefix("invalid argument: it isn't an argon2 hash"))
   }
-  expect((try? await hashPassword("x", memory: 4)) == none)
-  expect((try? await hashPasswordBcrypt("a".repeat(73))) == none)
+  expect((try? await hashPassword("x", salt: some(16), memory: 4)) == none)
+  expect((try? await hashPasswordBcrypt("a".repeat(73), salt: some(16))) == none)
   // A key from a password: argon2id's raw output.
   let k = try await argon2id("password".bytes(), salt: "somesaltsomesalt".bytes(), memory: 256, iterations: 2, parallelism: 1)
   expect(k.hex() == "cab746b4621993fdc91ec50787980b414a90a692f0bc68dfe19f9c25b3cba9ec")
@@ -151,8 +160,11 @@ test "JWTs" {
 
 test "keys in PEM and JWK, made and read back" {
   for kind in [KeyKind.ecdsaP256, .ecdsaP384, .ecdsaP521, .ed25519] {
-    let key = try newPrivateKey(kind: kind)
+    let key = try newPrivateKey(kind: kind, random: some(32))
     expect(key.kind == kind)
+    // The same random bytes make the same key; others, another.
+    expect(key == try newPrivateKey(kind: kind, random: some(32)))
+    expect(key != try newPrivateKey(kind: kind, random: some(32, of: 2)))
     let scheme = if kind == .ed25519 { SignatureScheme.ed25519 } else { SignatureScheme.ecdsa(.sha256) }
     let message = "pay 10 to 7".bytes()
     let signature = try sign(key, message, scheme: scheme)
@@ -168,7 +180,7 @@ test "keys in PEM and JWK, made and read back" {
     expect(key.pem().hasPrefix("-----BEGIN PRIVATE KEY-----\n"))
   }
   do {
-    let _ = try newPrivateKey(kind: .rsa)
+    let _ = try newPrivateKey(kind: .rsa, random: some(32))
     expect(false)
   } catch e {
     expect(e.message.hasPrefix("invalid argument: RSA keys aren't made here"))
@@ -219,8 +231,8 @@ test "encrypted private keys" {
   let sshRaw = (try sshPlain.publicKey()).der
   expect(encoding.hexEncode(sshRaw.slice(sshRaw.count() - 32, sshRaw.count())) == "577420b7d0f94261fd5404c6c74056e5491631dd987473b089f53f8eb6cadae5")
   // Written encrypted, and read back.
-  for key in [plain, try newPrivateKey(kind: .ed25519)] {
-    let text = await key.encryptedPEM(password: "s3cret")
+  for key in [plain, try newPrivateKey(kind: .ed25519, random: some(32))] {
+    let text = try await key.encryptedPEM(password: "s3cret", random: some(32))
     expect(text.hasPrefix("-----BEGIN ENCRYPTED PRIVATE KEY-----\n"))
     expect((try await decryptPrivateKey(text, password: "s3cret")) == key)
     expect((try? await decryptPrivateKey(text, password: "s3cre")) == none)

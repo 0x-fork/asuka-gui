@@ -3,18 +3,18 @@
 // written. On a desktop, a global shortcut (⌥⌘N, Ctrl+Alt+N) adds
 // what's on the clipboard as a note, from whichever app is in front.
 //
-//   asuka dev --platform ios examples/notes
+//   asuka dev --target ios examples/notes
 //
 // It ships a command, notes (cli/, asuka.toml's [bin.notes]), which
 // lists and adds the same notes from a terminal.
 
 import platform/device
 import platform/dialog
-import std/fs
+import platform/fs
 import platform/hotkey
 import platform/shell
 import platform/shortcuts
-import std/sqlite
+import platform/sqlite
 import std/url
 import ./model.{Note, openDB, search}
 

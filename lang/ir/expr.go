@@ -1184,7 +1184,7 @@ func (b *fb) binary(e *syntax.BinaryExpr, dst int) int {
 	}
 	switch e.Op {
 	case syntax.LAND, syntax.LOR:
-		// A side @platform decides that doesn't decide the whole: the
+		// A side @target decides that doesn't decide the whole: the
 		// whole is the other side (true && x, x || false).
 		if f := b.l.fold(e.X); f.known {
 			b.effects(f)
@@ -1641,7 +1641,7 @@ func (b *fb) ifValue(cond syntax.Expr, then *syntax.Block, els syntax.Node, r in
 		return
 	}
 	if f := b.l.foldCond(cond); f.known {
-		// Only the branch @platform takes.
+		// Only the branch @target takes.
 		b.effects(f)
 		if f.val {
 			b.openScope()
@@ -1702,6 +1702,18 @@ func (b *fb) matchValue(n syntax.Node, subject syntax.Expr, arms []*syntax.Match
 		b.jmp(end)
 		b.f.Place(next)
 	}
-	b.throwMsg("no arm of the match matched (" + b.where(n) + ")")
+	if mi := b.l.info.Matches[n]; mi != nil && mi.Rethrow {
+		// A caught error no arm takes (a fault): thrown on.
+		b.rethrow(subj)
+	} else {
+		b.throwMsg("no arm of the match matched (" + b.where(n) + ")")
+	}
 	b.f.Place(end)
+}
+
+// rethrow throws on the error in e, a copy (THROW moves its register).
+func (b *fb) rethrow(e int) {
+	t := b.temp(bc.KRef)
+	b.move(t, e)
+	b.emit(op("THROW"), t)
 }

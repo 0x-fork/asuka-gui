@@ -1,6 +1,6 @@
 // stdin: Ann\n
 // exit: 3
-import std/os
+import platform/os
 
 // A Writer's output: in order with print and os.writeTo, a prompt out
 // before stdin is read, out before work goes to another thread (whose

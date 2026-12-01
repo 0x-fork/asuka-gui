@@ -5,7 +5,10 @@ enum MailError: Error {
   missing(id: string)
 }
 
-fn fetch(n: int) throws -> int = n
+fn fetch(n: int) throws -> int {
+  if n < 0 { throw Error("negative") }
+  return n
+}
 
 fn fallsThrough(m: [string: int]) -> int {
   let v = m["a"] else {

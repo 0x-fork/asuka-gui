@@ -1,0 +1,72 @@
+// exit: 1
+// Error sets (rfcs/0018): a catch chain that takes every error its body
+// can throw takes everything, so the function needs no throws; a fault
+// (an overflow) is in no set, and goes on past it to main's end.
+
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 500)
+}
+
+fn status(online: bool) -> int {
+  do {
+    return try send(online: online)
+  } catch MailError.offline {
+    return 0
+  } catch MailError.server(code) {
+    return code
+  }
+}
+
+fn label(online: bool) -> string = try "{send(online: online)}" catch MailError.offline { "offline" } catch MailError.server(code) { "{code}" }
+
+fn bumped(n: int) -> int {
+  do {
+    let m = n + 1
+    return try send(online: m > 0)
+  } catch MailError.offline {
+    return 0
+  } catch MailError.server(code) {
+    return code
+  }
+}
+
+// A match of what catch e binds needs no _ when its arms take every
+// error the body throws; a fault no arm takes is thrown on.
+fn describe(n: int) -> string {
+  do {
+    let m = n + 1
+    return "{try send(online: m > 1)}"
+  } catch e {
+    return match e {
+      MailError.offline => "offline"
+      MailError.server(code) => "server {code}"
+    }
+  }
+}
+
+fn main() {
+  print(status(online: false), status(online: true), label(online: false), label(online: true))
+  print(bumped(1))
+  print(describe(0), describe(5))
+  do {
+    print(describe(9223372036854775807))
+  } catch e {
+    print("caught: {e.message}")
+  }
+  print(bumped(9223372036854775807))
+}
+
+// Stdout:
+// 0 500 offline 500
+// 500
+// offline server 500
+// caught: integer overflow
+// Stderr:
+// error: integer overflow
+// …

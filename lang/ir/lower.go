@@ -15,13 +15,17 @@ import (
 
 // A Lowerer lowers a checked program.
 type Lowerer struct {
-	lastNode syntax.Node // the last node a function lowered (fb.at), for an error in one that has none
-	noFuse   bool        // seqfuse.go's loops are off
-	prog     *check.Program
-	info     *check.Info
-	fset     *syntax.FileSet
-	out      *Program
-	mod      *bc.Module
+	// Values made at build time (consts.go): the lets the ConstEval
+	// module makes, and the native fns' builtins lowered, pure or not.
+	constLets, constInits    []*check.Global
+	pureNatives, nativeNames map[string]bool
+	lastNode                 syntax.Node // the last node a function lowered (fb.at), for an error in one that has none
+	noFuse                   bool        // seqfuse.go's loops are off
+	prog                     *check.Program
+	info                     *check.Info
+	fset                     *syntax.FileSet
+	out                      *Program
+	mod                      *bc.Module
 
 	strs      map[string]int // a string → its index in the module's
 	funcs     map[string]int // a function's instantiation → its index
@@ -82,12 +86,12 @@ type Options struct {
 	// --version.
 	Version string
 	// Platform is the platform the program is compiled for: what
-	// @platform is, which decides the branches it folds (fold.go).
+	// @target is, which decides the branches it folds (fold.go).
 	// "": target.Default.
 	Platform string
 	// Debug is what @debug is: a development build's (asuka dev, run,
 	// test), not a release's. It decides the branches it folds, as
-	// @platform does.
+	// @target does.
 	Debug bool
 	// NoFuse: Seq pipelines and arrays' closure methods are the
 	// runtime's calls, not loops (seqfuse.go).
@@ -106,6 +110,14 @@ type Options struct {
 	// (Func.Locals, bytecode.Local): a build the optimizer won't change
 	// (asuka dev's).
 	Locals bool
+	// ConstEval lowers the module that makes, at build time, the lets
+	// that may be made then (consts.go): its init makes only those, and
+	// what isn't pure stops them. Program.ConstLets lists them.
+	ConstEval bool
+	// Consts are the values of lets made at build time, each its bytes
+	// (rt/consts.h) as hex: init reads them back (const.load) rather
+	// than computing them.
+	Consts map[*check.Global]string
 }
 
 // Lower lowers prog (checked without errors) to a program.
@@ -130,6 +142,9 @@ func Lower(prog *check.Program, opts *Options) (*Program, []check.Diagnostic) {
 		flows:       map[string][]*check.Named{},
 		methodFrom:  map[int]map[string]string{},
 		catalog:     -1,
+
+		pureNatives: map[string]bool{},
+		nativeNames: map[string]bool{},
 	}
 	l.out = &Program{Mod: l.mod, l: l}
 	l.opts = opts
@@ -141,6 +156,9 @@ func Lower(prog *check.Program, opts *Options) (*Program, []check.Diagnostic) {
 		l.cov = newCoverer(l, opts.Cover)
 	}
 	l.lower()
+	if opts.ConstEval {
+		l.trapImpure()
+	}
 	if l.cov != nil {
 		l.cov.branches(l)
 		l.out.Cover = l.cov.out
@@ -749,6 +767,10 @@ func (l *Lowerer) global(g *check.Global) int {
 // initBody makes the module's init: each package's state, memos and
 // constants, dependencies first.
 func (l *Lowerer) initBody(b *fb) {
+	if l.opts.ConstEval {
+		l.constsInit(b)
+		return
+	}
 	// The case-name tables the lowering asks for as it goes are made by
 	// a function init calls first; its body is written at the end.
 	l.stringsFn = l.newFunc("init.strings", "", 0, bc.KVoid)
@@ -914,7 +936,13 @@ func (l *Lowerer) initGlobal(b *fb, g *check.Global) {
 		b.emit(op("GSET"), slot, b.valueReg(b.value(g.Value, -1), k), int(k))
 	default:
 		k := l.kind(g.Type)
-		v := b.valueReg(b.value(g.Value, -1), k)
+		var v int
+		if hex, ok := l.opts.Consts[g]; ok {
+			// Made at build time: read back, not computed (consts.go).
+			v = b.callB("const.load", k, b.kstr(hex), b.kstr(l.desc(g.Type)))
+		} else {
+			v = b.valueReg(b.value(g.Value, -1), k)
+		}
 		if k == bc.KRef && !isObject(g.Type) {
 			v = b.freeze(v, k)
 		}

@@ -13,6 +13,7 @@ Asuka が報告するエラーと警告には、すべてコードがありま�
 - [cannot-infer-type](cannot-infer-type.md): 書かれた内容から値の型を判断できない。
 - [cleanup-reads-what-it-follows](cleanup-reads-what-it-follows.md): エフェクトが追従するものを読むエフェクトの cleanup。
 - [closure-keeps-itself](closure-keeps-itself.md): 自分を保存した変数を通して自分を呼ぶクロージャー。
+- [constant-throws](constant-throws.md): ビルド時に作られる値がエラーを投げる。
 - [constraint-not-met](constraint-not-met.md): ジェネリックやメソッドが必要とするものを型が持っていない。
 - [deprecated-syntax](deprecated-syntax.md): 置き換えられた古い書き方（`asuka fmt` が書き直す）。
 - [duplicate-declaration](duplicate-declaration.md): 同じ場所で 2 回宣言された名前。
@@ -38,7 +39,7 @@ Asuka が報告するエラーと警告には、すべてコードがありま�
 - [invalid-entry](invalid-entry.md): 実行のされ方と違う形で宣言されたプログラムの `fn main`。
 - [invalid-extension](invalid-extension.md): 拡張できないものの `extend`、または受け付けない形の `extend`。
 - [invalid-extern](invalid-extern.md): C が裏付けられない extern 宣言。
-- [invalid-flag-spec](invalid-flag-spec.md): `flag.parse` がコマンドラインを読み込めない型。
+- [invalid-flag-spec](invalid-flag-spec.md): `flag.parse`（と `os.flags`）がコマンドラインを読み込めない型。
 - [invalid-for](invalid-for.md): `for` がたどれないものをたどっている。
 - [invalid-literal](invalid-literal.md): 正しく書かれていない数値、色、時間、エスケープ。
 - [invalid-modifier](invalid-modifier.md): 当てはまらない場所にある `pub`、`mut`、`async`、`throws`、型パラメーター。
@@ -107,6 +108,7 @@ Asuka が報告するエラーと警告には、すべてコードがありま�
 - [tr-in-package](tr-in-package.md): アプリではないパッケージでの `tr`。
 - [type-arguments](type-arguments.md): 型引数の数が違う。
 - [type-mismatch](type-mismatch.md): 期待とは違う型の値。
+- [undeclared-error](undeclared-error.md): 関数が throws(…) に書かれていないエラーを投げる。
 - [undefined-name](undefined-name.md): 使われている場所で何も宣言していない名前。
 - [unexpected-block](unexpected-block.md): ブロックを取らない呼び出しのあとにあるブロック。
 - [unhandled-error](unhandled-error.md): 受け取り手のいない場所からエラーが出ていきうる。

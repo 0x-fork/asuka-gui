@@ -42,7 +42,7 @@ func TestUpdater(t *testing.T) {
 	os.MkdirAll(feed, 0o755)
 	build := func(version string) string {
 		out := filepath.Join(t.TempDir(), "dist")
-		c := exec.Command("go", "run", "./cmd/asuka", "build", "--platform", "windows", "--arch", w.arch, "--version", version, "-o", out, "e2e/testdata/updater")
+		c := exec.Command("go", "run", "./cmd/asuka", "build", "--target", "windows", "--arch", w.arch, "--version", version, "-o", out, "e2e/testdata/updater")
 		c.Dir, c.Env = root, env
 		b, err := c.CombinedOutput()
 		if err != nil {

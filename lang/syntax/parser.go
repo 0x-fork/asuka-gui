@@ -258,8 +258,35 @@ func (p *parser) init(fset *FileSet, filename string, src []byte) {
 		}
 	}
 	p.comments = s.Comments()
+	platformKeywords(p.toks)
 	t := p.toks[0]
 	p.tok, p.pos, p.lit = t.tok, t.pos, t.lit
+}
+
+// platformKeywords makes each platform that starts a platform
+// declaration the keyword (NATIVE): before fn, async, interface or
+// component, or (name) and then fn or async, where a name can't be.
+// Anywhere else it's a name.
+func platformKeywords(toks []tokRec) {
+	at := func(i int) Token {
+		if i < len(toks) {
+			return toks[i].tok
+		}
+		return EOF
+	}
+	for i, t := range toks {
+		if t.tok != IDENT || t.lit != "platform" {
+			continue
+		}
+		switch at(i + 1) {
+		case FN, ASYNC, INTERFACE, COMPONENT:
+			toks[i].tok = NATIVE
+		case LPAREN:
+			if at(i+2) == IDENT && at(i+3) == RPAREN && (at(i+4) == FN || at(i+4) == ASYNC) {
+				toks[i].tok = NATIVE
+			}
+		}
+	}
 }
 
 // ---------------------------------------------------------------------
@@ -663,7 +690,7 @@ func (p *parser) declAhead() bool {
 	case TYPE:
 		return isIdentTok(next)
 	case IDENT:
-		return tok == p.tok && (p.benchAhead() || p.previewAhead())
+		return tok == p.tok && (p.benchAhead() || p.previewAhead() || p.pureAhead())
 	}
 	return false
 }
@@ -716,12 +743,18 @@ func (p *parser) parseFile() *SourceFile {
 	return f
 }
 
+// pureAhead reports whether "pure" starts a pure platform fn: a keyword
+// only before native (rfcs/0018); elsewhere it's a name.
+func (p *parser) pureAhead() bool {
+	return p.tok == IDENT && p.lit == "pure" && p.peek(1) == NATIVE
+}
+
 // describeNode names a node's kind for a message.
 func describeNode(n Node) string {
 	switch n := n.(type) {
 	case *ComponentDecl:
 		if n.Native.IsValid() {
-			return "native component"
+			return "platform component"
 		}
 		return "component"
 	case *ScreenDecl:
@@ -839,7 +872,7 @@ func (p *parser) parseImport() *ImportDecl {
 		}
 	}
 	for {
-		seg := p.importSegment(!d.Relative && len(d.Path) == 0)
+		seg := p.importSegment()
 		if seg == nil {
 			p.errorExpected("an import path")
 			break
@@ -870,18 +903,11 @@ func (p *parser) parseImport() *ImportDecl {
 }
 
 // importSegment is one segment of an import path: a name, or a
-// package's name on the registry, which may have hyphens and dots
-// (line-charts) and, first, a scope (@acme). Its parts are adjacent.
-func (p *parser) importSegment(first bool) *Ident {
+// directory's, which may have hyphens and dots (./line-charts). Its
+// parts are adjacent.
+func (p *parser) importSegment() *Ident {
 	start := p.pos
 	var b strings.Builder
-	if first && p.tok == AT {
-		b.WriteByte('@')
-		p.next()
-		if p.pos != p.prevEnd {
-			return nil
-		}
-	}
 	if !p.isName() {
 		return nil
 	}
@@ -936,6 +962,12 @@ func (p *parser) parseDecl() Decl {
 		setSpan(d, p.span(start))
 		return d
 	}
+	var pure Pos
+	if p.pureAhead() {
+		// pure platform fn: "pure" is a keyword only here (rfcs/0018).
+		pure = p.pos
+		p.next()
+	}
 	if p.tok == IDENT && p.lit == "shader" && p.peek(1) == IDENT {
 		// shader Name { … }: "shader" is a keyword only here.
 		d = p.parseShader(start)
@@ -980,23 +1012,23 @@ func (p *parser) parseDecl() Decl {
 			d = p.parseComponent(start, native)
 		case FN, ASYNC:
 			f := p.parseFunc(start)
-			f.Native = native
+			f.Native, f.Pure = native, pure
 			d = f
 		case LPAREN:
-			// native(prefix) fn: the builtin prefix.f, a table of its own.
+			// platform(prefix) fn: the builtin prefix.f, a table of its own.
 			p.next()
 			prefix := p.ident()
 			p.expect(RPAREN)
 			if p.tok != FN && p.tok != ASYNC {
-				p.errorExpected("'fn' after 'native(" + prefix.Name + ")'")
+				p.errorExpected("'fn' after 'platform(" + prefix.Name + ")'")
 				p.sync()
 				return &BadDecl{Span: p.span(start)}
 			}
 			f := p.parseFunc(start)
-			f.Native, f.NativePrefix = native, prefix
+			f.Native, f.NativePrefix, f.Pure = native, prefix, pure
 			d = f
 		default:
-			p.errorExpected("'interface', 'component' or 'fn' after 'native'")
+			p.errorExpected("'interface', 'component' or 'fn' after 'platform'")
 			p.sync()
 			return &BadDecl{Span: p.span(start)}
 		}
@@ -1048,6 +1080,9 @@ func (p *parser) parseDecl() Decl {
 		}
 		p.sync()
 		return &BadDecl{Span: p.span(start)}
+	}
+	if f, ok := d.(*FuncDecl); pure.IsValid() && (!ok || !f.Pure.IsValid()) {
+		p.error(pure, diag.InvalidModifier, "pure goes before platform fn: a platform interface or component isn't pure")
 	}
 	setPub(d, pub)
 	p.setPrivate(d, priv)
@@ -1459,6 +1494,15 @@ func (p *parser) parseFieldOrMethod(what string, constants bool) Node {
 		f := p.parseFunc(start)
 		f.Native = native
 		n = f
+	case p.pureAhead() && (p.peek(2) == FN || p.peek(2) == ASYNC):
+		// pure platform fn, a method's (rfcs/0018).
+		pure := p.pos
+		p.next()
+		native := p.pos
+		p.next()
+		f := p.parseFunc(start)
+		f.Native, f.Pure = native, pure
+		n = f
 	case (p.tok == LET || p.tok == VAR) && constants:
 		// A constant of the type (Font.title), in a struct's or an
 		// enum's body.
@@ -1637,6 +1681,21 @@ func (p *parser) parseFunc(start Pos) *FuncDecl {
 	if p.tok == THROWS {
 		d.Throws = p.pos
 		p.next()
+		if p.tok == LPAREN {
+			// throws(MailError, ParseError): the errors it may throw.
+			lparen := p.pos
+			p.next()
+			for p.tok != RPAREN && p.tok != EOF {
+				d.ThrowsTypes = append(d.ThrowsTypes, p.parseType())
+				if !p.got(COMMA) {
+					break
+				}
+			}
+			d.ThrowsRparen = p.expectClose(RPAREN, lparen, "throws list")
+			if len(d.ThrowsTypes) == 0 {
+				p.error(lparen, diag.SyntaxError, "throws() names no error: name them, throws(MailError), or leave the parentheses out for the errors the body throws")
+			}
+		}
 	}
 	if p.got(ARROW) {
 		d.Result = p.parseType()
@@ -1991,7 +2050,7 @@ func (p *parser) itemAfterPub(start Pos) Item {
 		case APP, ENUM, INTERFACE, IMPORT:
 			what = "an " + p.tok.String()
 		case NATIVE:
-			what = "a native " + p.peek(1).String()
+			what = "a platform " + p.peek(1).String()
 		case EXTERN:
 			what = "an extern " + p.peek(1).String()
 		}
@@ -3046,10 +3105,10 @@ func (p *parser) parsePrimary() Expr {
 		p.next()
 		return &SelfExpr{Span: p.span(start)}
 	case AT:
-		// @platform: a compile-time constant, its name right after the @.
+		// @target: a compile-time constant, its name right after the @.
 		p.next()
 		if p.pos != p.prevEnd || !isIdentTok(p.tok) && !p.tok.IsKeyword() {
-			p.errorExpected("a compile-time constant's name right after @ (@platform)")
+			p.errorExpected("a compile-time constant's name right after @ (@target)")
 			return &BadExpr{Span: p.span(start)}
 		}
 		name := p.lit

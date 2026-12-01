@@ -8,7 +8,7 @@
 // and read the screen through the debug hosts' automation
 // (platform/ios/Sources/AsukaHost/Automation.swift, a notification;
 // platform/android/asuka/src/main/java/dev/asuka/Automation.kt, a broadcast;
-// platform/web/src/automation.js, through asuka dev --platform web's server;
+// platform/web/src/automation.js, through asuka dev --target web's server;
 // platform/linux/src/automation.c, a file).
 //
 //	go test -tags e2e ./e2e -run IOS      # a booted simulator, else the newest iPhone
@@ -83,7 +83,7 @@ func launch(t *testing.T, platform, app string) string {
 	start := time.Now()
 	run(t, "go", "build", "-C", root(t), "-o", cli, "./cmd/asuka")
 	built := time.Since(start)
-	args := []string{"dev", "--platform", platform}
+	args := []string{"dev", "--target", platform}
 	if d := os.Getenv("ASUKA_DEVICE"); d != "" {
 		args = append(args, "--device", d)
 	}
@@ -111,7 +111,7 @@ func launch(t *testing.T, platform, app string) string {
 			<-exited
 		}
 		if t.Failed() {
-			t.Logf("asuka dev --platform %s:\n%s", platform, logs.String())
+			t.Logf("asuka dev --target %s:\n%s", platform, logs.String())
 		}
 	})
 	// The first build of a platform's host takes a while.
@@ -122,11 +122,11 @@ func launch(t *testing.T, platform, app string) string {
 	for !strings.Contains(logs.String(), "watching for changes") || !strings.Contains(logs.String(), " connected\n") {
 		select {
 		case <-exited:
-			t.Fatalf("asuka dev --platform %s %s quit:\n%s", platform, appDir(app), logs.String())
+			t.Fatalf("asuka dev --target %s %s quit:\n%s", platform, appDir(app), logs.String())
 		case <-time.After(200 * time.Millisecond):
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("asuka dev --platform %s %s didn't launch the app:\n%s", platform, appDir(app), logs.String())
+			t.Fatalf("asuka dev --target %s %s didn't launch the app:\n%s", platform, appDir(app), logs.String())
 		}
 	}
 	// Where a slow launch's time went (go test -v shows it): the CLI's
@@ -684,7 +684,7 @@ func TestLanguagesAndroid(t *testing.T) {
 
 // Web
 
-// webScreen is a page asuka dev --platform web serves, open in headless Chrome; the
+// webScreen is a page asuka dev --target web serves, open in headless Chrome; the
 // automation's commands go through the dev server to the page.
 type webScreen struct {
 	t   *testing.T
@@ -764,7 +764,7 @@ func webApp(t *testing.T, example string) *webScreen {
 	return &webScreen{t: t, url: url}
 }
 
-// webServer serves an app (appDir) with asuka dev --platform web, and
+// webServer serves an app (appDir) with asuka dev --target web, and
 // returns its URL.
 func webServer(t *testing.T, example string) string {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -780,14 +780,14 @@ func webServer(t *testing.T, example string) string {
 	if b, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the CLI: %v\n%s", err, b)
 	}
-	dev := exec.Command(cli, "dev", "--platform", "web", "--no-open", "--port", fmt.Sprint(port), appDir(example))
+	dev := exec.Command(cli, "dev", "--target", "web", "--no-open", "--port", fmt.Sprint(port), appDir(example))
 	dev.Dir = root(t)
 	out, _ := dev.StdoutPipe()
 	var logs strings.Builder
 	dev.Stderr = &logs
 	t.Cleanup(func() {
 		if t.Failed() {
-			t.Logf("asuka dev --platform web:\n%s", logs.String())
+			t.Logf("asuka dev --target web:\n%s", logs.String())
 		}
 	})
 	if err := dev.Start(); err != nil {
@@ -803,7 +803,7 @@ func webServer(t *testing.T, example string) string {
 		}
 	}
 	if url == "" {
-		t.Fatal("asuka dev --platform web printed no URL")
+		t.Fatal("asuka dev --target web printed no URL")
 	}
 	go io.Copy(io.Discard, out)
 	return url
@@ -991,7 +991,7 @@ func TestProgressRingWeb(t *testing.T) {
 
 // Linux
 
-// linuxScreen is an app asuka dev --platform linux runs on this
+// linuxScreen is an app asuka dev --target linux runs on this
 // machine's display (xvfb-run's, in CI), until it's stopped (which stops
 // the app); the automation's commands go through a directory
 // (ASUKA_COMMANDS), as on iOS.
@@ -1023,7 +1023,7 @@ func (b *syncBuffer) String() string {
 }
 
 func (s *linuxScreen) start() {
-	c := exec.Command(s.cli, "dev", "--platform", "linux", appDir(s.app))
+	c := exec.Command(s.cli, "dev", "--target", "linux", appDir(s.app))
 	c.Dir = root(s.t)
 	c.Env = append(os.Environ(), "ASUKA_COMMANDS="+s.dir)
 	c.Stdout, c.Stderr = &s.logs, &s.logs
@@ -1128,7 +1128,7 @@ func linuxApp(t *testing.T, example string) *linuxScreen {
 	t.Cleanup(func() {
 		s.stop()
 		if t.Failed() {
-			t.Logf("asuka dev --platform linux:\n%s", s.logs.String())
+			t.Logf("asuka dev --target linux:\n%s", s.logs.String())
 		}
 	})
 	return s

@@ -81,10 +81,10 @@ func devDesktop(dir string, o *devOptions, stop <-chan os.Signal, platform strin
 	var wrap []string
 	if goos != runtime.GOOS {
 		if platform != platformLinux {
-			return fmt.Errorf("asuka dev --platform %s runs the app on this computer: run it on %s (asuka build --platform %s builds from anywhere)", platform, map[string]string{platformMac: "a Mac", platformWindows: "Windows"}[platform], platform)
+			return fmt.Errorf("asuka dev --target %s runs the app on this computer: run it on %s (asuka build --target %s builds from anywhere)", platform, map[string]string{platformMac: "a Mac", platformWindows: "Windows"}[platform], platform)
 		}
 		if wrap = strings.Fields(os.Getenv("ASUKA_LINUX_RUN")); len(wrap) == 0 {
-			return errors.New("a Linux app runs only on Linux: run asuka dev there, or set ASUKA_LINUX_RUN to a command that runs a program on a Linux machine with a display that sees this computer's files at the same paths (orb -m ubuntu, limactl shell default). asuka build --platform linux builds a release from here")
+			return errors.New("a Linux app runs only on Linux: run asuka dev there, or set ASUKA_LINUX_RUN to a command that runs a program on a Linux machine with a display that sees this computer's files at the same paths (orb -m ubuntu, limactl shell default). asuka build --target linux builds a release from here")
 		}
 	}
 	app, err := loadApp(dir, platform)
@@ -280,7 +280,7 @@ func buildDesktopPlayer(app *asukaApp, platform string, t cbuild.Target, work st
 	if t.OS == "windows" {
 		// One console program: the host, the core, every standard
 		// package's C and the app's own, and the C it calls (its
-		// externs', std/sqlite's SQLite); no app.
+		// externs', platform/sqlite's SQLite); no app.
 		exe := filepath.Join(dir, "asuka-player.exe")
 		natives, err := appbuild.DesktopNatives(t, append(stdNativeDirs(), desktopNativeDirs(app)...))
 		if err != nil {
@@ -337,7 +337,7 @@ func stdNativeDirs() []string {
 	return out
 }
 
-// devDirs is the environment that puts an app's directories (std/fs's
+// devDirs is the environment that puts an app's directories (platform/fs's
 // appDir, configDir, cacheDir, logDir) in its work directory under
 // development, not the user's, the data directory made.
 func devDirs(work string) []string {

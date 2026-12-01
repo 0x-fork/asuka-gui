@@ -31,9 +31,9 @@
 /// past int's range), or nests arrays and objects more than 512 deep, its
 /// message saying what. T comes from what's expected of the call (let
 /// notes: [Note] = try json.decode(text)) or is given: json.decode<[Note]>(text).
-pub native fn decode<T>(text: string) throws -> T
+pub platform fn decode<T>(text: string) throws -> T
 
 /// value as JSON text: on one line, or with indent spaces per level.
 /// Fields are written in their declaration order, a map's entries in its
 /// own order.
-pub native fn encode<T>(value: T, indent: int = 0) -> string
+pub platform fn encode<T>(value: T, indent: int = 0) -> string

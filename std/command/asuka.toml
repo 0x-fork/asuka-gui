@@ -1,3 +1,0 @@
-name = "std/command"
-version = "0.1.0"
-description = "Other programs, run: their output read as it comes, their exit codes"

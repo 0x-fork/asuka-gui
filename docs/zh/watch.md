@@ -2,30 +2,30 @@
 
 Asuka 应用可以运行在 Apple Watch 上，使用的是手表自己的控件，就像在手机上使用手机的控件一样：按钮、开关、滑块、步进器、选择器和列表都是 SwiftUI 的，导航和提醒框也由 watchOS 自己绘制，能滚动的内容用数码表冠来滚动。Asuka 在手表上的布局方式和在其他地方一样，所以为手机写的界面到了手腕上还是同一个界面，只是缩放到合适的大小。
 
-手表上跑的是同一份代码。手表应用由 iOS 应用的代码构建而成，所以在那里 `@platform == .iOS`，和 Apple TV 一样，你为 iOS 写的文件和分支都可以照常使用。`environment().watch` 会告诉你应用正运行在手表上，方便你只显示更少、更大的内容。
+手表上跑的是同一份代码。手表应用由 iOS 应用的代码构建而成，所以在那里 `@target == .iOS`，和 Apple TV 一样，你为 iOS 写的文件和分支都可以照常使用。`environment().watch` 会告诉你应用正运行在手表上，方便你只显示更少、更大的内容。
 
 应用也能运行在 Wear OS 手表上，用的是 Android 应用的代码：见 [Wear OS](#wear-os)。在那一节之前的内容都是关于 Apple Watch 的。
 
 ## 运行
 
 ```sh
-asuka dev --platform watchos .                # 在手表模拟器上运行，保存即重新加载
-asuka build --platform watchos --simulator .  # 用于模拟器的发布版 .app
-asuka build --platform watchos .              # 独立手表应用的 .ipa，位于 dist/watchos
-asuka publish --platform watchos .            # 构建并上传到 App Store Connect，供 TestFlight 使用
+asuka dev --target watchos .                  # 在手表模拟器上运行，保存即重新加载
+asuka build --target watchos --simulator .    # 用于模拟器的发布版 .app
+asuka build --target watchos .                # 独立手表应用的 .ipa，位于 dist/watchos
+asuka publish --target watchos .              # 构建并上传到 App Store Connect，供 TestFlight 使用
 ```
 
-`asuka dev --platform watchos` 会在 Apple Watch 模拟器上运行应用：优先使用已经启动的那台，否则使用最新的 Apple Watch Series 模拟器，没有的话就新建一台并启动它（用 `--device` 可以指定其他模拟器）。保存后应用会重新加载，状态保持不变，和在手机上一样。手表模拟器随 Xcode 的 watchOS 平台一起安装：在 Xcode › Settings › Components 中安装，或者运行 `xcodebuild -downloadPlatform watchOS`。在模拟器里，滚动鼠标滚轮或在触控板上滑动，就相当于转动数码表冠。
+`asuka dev --target watchos` 会在 Apple Watch 模拟器上运行应用：优先使用已经启动的那台，否则使用最新的 Apple Watch Series 模拟器，没有的话就新建一台并启动它（用 `--device` 可以指定其他模拟器）。保存后应用会重新加载，状态保持不变，和在手机上一样。手表模拟器随 Xcode 的 watchOS 平台一起安装：在 Xcode › Settings › Components 中安装，或者运行 `xcodebuild -downloadPlatform watchOS`。在模拟器里，滚动鼠标滚轮或在触控板上滑动，就相当于转动数码表冠。
 
 `asuka dev` 只能在手表模拟器上运行，不能在真实的手表上运行：watchOS 不允许应用建立重新加载所需的、连到你电脑的连接。要在手表上试用应用，请用发布版构建，通过 TestFlight 安装。
 
 ## 构建与发布
 
-`asuka build --platform watchos` 会构建一个独立手表应用：它从手表上的 App Store 安装，不需要 iPhone 应用也能运行（watchOS 10 及以上）。它的可执行文件可以在所有装有 watchOS 10 的 Apple Watch 上运行，也就是 Series 4 及之后的机型。`dist/watchos` 中的 `.ipa` 就是 App Store Connect 接受的独立手表应用的格式：手表应用装在一个只负责携带它的小 iPhone 应用里，这个 iPhone 应用永远不会出现在手机上。（如果手表应用由 iPhone 应用携带，它会和 iPhone 应用一起构建：见[与 iPhone 应用一起](#与-iphone-应用一起)。）
+`asuka build --target watchos` 会构建一个独立手表应用：它从手表上的 App Store 安装，不需要 iPhone 应用也能运行（watchOS 10 及以上）。它的可执行文件可以在所有装有 watchOS 10 的 Apple Watch 上运行，也就是 Series 4 及之后的机型。`dist/watchos` 中的 `.ipa` 就是 App Store Connect 接受的独立手表应用的格式：手表应用装在一个只负责携带它的小 iPhone 应用里，这个 iPhone 应用永远不会出现在手机上。（如果手表应用由 iPhone 应用携带，它会和 iPhone 应用一起构建：见[与 iPhone 应用一起](#与-iphone-应用一起)。）
 
 签名需要你团队的两个描述文件：一个是手表应用的 watchOS 描述文件，它的 ID 是应用 ID 加上 `.watchkitapp`（例如 `dev.asuka.counter.watchkitapp`）；另一个是应用 ID 本身的 iOS 描述文件，也就是 App Store Connect 中那条记录的 ID。两者都在 developer.apple.com 上创建（Profiles › +），默认使用 App Store 分发，也可以用 `--distribution` 选择。`--profile` 或 `asuka.toml` 中 `[watch]` 的 `profile` 用来指定手表应用的描述文件（[asuka.toml](asuka-toml.md#watch)），`ios.profile` 指定 iPhone 应用的。
 
-`asuka publish --platform watchos` 会生成这个构建并上传到 App Store Connect，和 `--platform ios` 上传 iPhone 应用一样（[发布到应用商店](shipping.md#发布到应用商店)），选项也相同：`--groups` 把构建交给 TestFlight 的测试组，`--notes` 写明新内容，`--review` 提交 App 审核，`--no-wait` 在上传完成后就结束，`--file` 上传之前构建好的 `.ipa`。独立手表应用在 App Store Connect 中是一条 iOS 应用的记录（像 iPhone 应用一样用应用的 ID 创建）：它的构建、版本和审核都属于这条记录的 iOS 平台，App Store 只在手表上提供它。
+`asuka publish --target watchos` 会生成这个构建并上传到 App Store Connect，和 `--target ios` 上传 iPhone 应用一样（[发布到应用商店](shipping.md#发布到应用商店)），选项也相同：`--groups` 把构建交给 TestFlight 的测试组，`--notes` 写明新内容，`--review` 提交 App 审核，`--no-wait` 在上传完成后就结束，`--file` 上传之前构建好的 `.ipa`。独立手表应用在 App Store Connect 中是一条 iOS 应用的记录（像 iPhone 应用一样用应用的 ID 创建）：它的构建、版本和审核都属于这条记录的 iOS 平台，App Store 只在手表上提供它。
 
 应用图标就是 `asuka.toml` 中的 `icon`，手表会把它显示成圆形：重要的内容请放在图标中间。
 
@@ -34,8 +34,8 @@ asuka publish --platform watchos .            # 构建并上传到 App Store Con
 在两次 App Store 发布之间，手表应用可以像手机应用一样通过无线方式更新代码（[应用代码的更新](shipping.md#手机应用代码的更新)）：用 `asuka.toml` 中的 `[updates]` 构建，再为手表的构建发布更新。
 
 ```sh
-asuka build --platform watchos --update      # 写入 dist/watchos/updates：签名后的更新及其清单
-asuka publish --platform watchos --update    # 生成更新，并上传到 [updates] 指定的位置
+asuka build --target watchos --update        # 写入 dist/watchos/updates：签名后的更新及其清单
+asuka publish --target watchos --update      # 生成更新，并上传到 [updates] 指定的位置
 ```
 
 手表的更新是独立的：手表构建的指纹来自手表自己的原生部分（它的宿主，以及为 watchOS 构建的包），手表上的 `platform/update` 读取的是更新源中的 `update-watchos-<指纹>.json`，所以 iPhone 和手表永远不会接收对方的更新。一处改动要发到哪些平台，就为每个平台各发布一次。更新保存在应用的目录（Application Support）中；和手机上一样，如果一个更新连续两次在启动后的最初几秒内结束，应用会回到构建自带的代码。
@@ -49,7 +49,7 @@ asuka publish --platform watchos --update    # 生成更新，并上传到 [upda
 companion = true
 ```
 
-这样 `asuka build --platform ios` 也会用同一份代码构建手表应用，并把它放进 iPhone 应用的 `Watch` 文件夹：只有一个 `.ipa`、App Store Connect 中只有一条记录，`asuka publish --platform ios` 会一并上传两者。安装 iPhone 应用后，配对的手表上会提示安装手表应用；手表应用也能单独从手表的 App Store 安装，iPhone 不在身边时同样可以运行。设备构建会用 `<id>.watchkitapp` 的 watchOS 描述文件（`[watch]` 的 `profile`，或最匹配的那个）为它签名，iPhone 应用则用自己的描述文件；`asuka build --platform watchos --simulator` 仍然只为模拟器单独构建手表应用。
+这样 `asuka build --target ios` 也会用同一份代码构建手表应用，并把它放进 iPhone 应用的 `Watch` 文件夹：只有一个 `.ipa`、App Store Connect 中只有一条记录，`asuka publish --target ios` 会一并上传两者。安装 iPhone 应用后，配对的手表上会提示安装手表应用；手表应用也能单独从手表的 App Store 安装，iPhone 不在身边时同样可以运行。设备构建会用 `<id>.watchkitapp` 的 watchOS 描述文件（`[watch]` 的 `profile`，或最匹配的那个）为它签名，iPhone 应用则用自己的描述文件；`asuka build --target watchos --simulator` 仍然只为模拟器单独构建手表应用。
 
 两个应用通过 `platform/companion`（Apple 的 WatchConnectivity）互相通信，两边调用的是同样的函数：在 iPhone 上，对方是手表应用；在手表上，对方是 iPhone 应用。
 
@@ -156,38 +156,38 @@ component Today(steps: int, goal: int) {
 
 ## Apple Watch 上的包
 
-标准库的包都能在手表上运行，带原生代码的包只要 watchOS 有它们调用的功能也能运行：`std/http`（URLSession）、`std/sqlite` 和 `std/store`。`std/websocket` 不行：除了音频流之外，watchOS 不允许应用使用 WebSocket 和其他直接连接，所以它在手表上会抛出 `unsupported`。
+标准库能在手表上运行；平台 SDK 中处理文件、网络和数据的包，只要 watchOS 有它们调用的功能也能运行：`platform/fs`、`platform/http`（URLSession）、`platform/sqlite` 和 `platform/store`。`platform/websocket` 不行：除了音频流之外，watchOS 不允许应用使用 WebSocket 和其他直接连接，所以它在手表上会抛出 `unsupported`。
 
-平台 SDK 中，手表具备相应服务的包都会为手表构建：`platform/device`（设备信息、手腕上的触感、`openURL`）、`secure`、`biometric`、`health`、`location`、`audio`、`speech`、`nowplaying`、`network`、`purchase`、`appleauth`、`notify`、`push`、`crash`、`widget`（复杂功能）和 `companion`。[在 Apple Watch 上](device.md#在-apple-watch-上)列出了每个包和 iPhone 上的不同之处。其余的包在手表上会抛出 `unsupported`，和任何缺少相应功能的平台一样：请检查 `environment().watch`，在手表上不用它们。
+平台 SDK 的其他包中，手表具备相应服务的都会为手表构建：`platform/device`（设备信息、手腕上的触感、`openURL`）、`secure`、`biometric`、`health`、`location`、`audio`、`speech`、`nowplaying`、`network`、`purchase`、`appleauth`、`notify`、`push`、`crash`、`widget`（复杂功能）和 `companion`。[在 Apple Watch 上](device.md#在-apple-watch-上)列出了每个包和 iPhone 上的不同之处。其余的包在手表上会抛出 `unsupported`，和任何缺少相应功能的平台一样：请检查 `environment().watch`，在手表上不用它们。
 
-## watchOS 上的原生包
+## watchOS 上的平台包
 
-原生包的 Swift 只有在 `Package.swift` 的平台列表中列出了 watchOS（或者一个平台都没列）时，才会为 watchOS 构建：
+平台包的 Swift 只有在 `Package.swift` 的平台列表中列出了 watchOS（或者一个平台都没列）时，才会为 watchOS 构建：
 
 ```swift
 platforms: [.iOS("16.0"), .watchOS("10.0"), .macOS("11.0")],
 ```
 
-没有列出 watchOS 的包不会进入手表的构建，它的模块在手表上会抛出 `unsupported`（[原生代码](native.md#ios-和-macosswift)）。在手表与 iOS 不同的地方，包的 Swift 用 `#if os(watchOS)` 区分：手表没有 UIKit 视图，所以包的视图（`//asuka:view`）在那里提供的是 SwiftUI 视图（`AnyView`），颜色也是 SwiftUI 的。`Package.swift` 旁边的 `watchOS.entitlements` 写明它对手表应用的权限要求。
+没有列出 watchOS 的包不会进入手表的构建，它的模块在手表上会抛出 `unsupported`（[平台包](native.md#ios-和-macosswift)）。在手表与 iOS 不同的地方，包的 Swift 用 `#if os(watchOS)` 区分：手表没有 UIKit 视图，所以包的视图（`//asuka:view`）在那里提供的是 SwiftUI 视图（`AnyView`），颜色也是 SwiftUI 的。`Package.swift` 旁边的 `watchOS.entitlements` 写明它对手表应用的权限要求。
 
 ## Wear OS
 
-同一个应用也能运行在 Wear OS 手表上（Wear OS 3 及以上）：用的是 Android 宿主，为手表构建，Android 的视图按照 Wear OS 绘制自家控件的样式来呈现。应用代码就是 Android 应用的代码，所以在那里 `@platform == .android`，你为 Android 写的文件和分支都可以照常使用；`environment().watch` 为 true，和 Apple Watch 上一样。
+同一个应用也能运行在 Wear OS 手表上（Wear OS 3 及以上）：用的是 Android 宿主，为手表构建，Android 的视图按照 Wear OS 绘制自家控件的样式来呈现。应用代码就是 Android 应用的代码，所以在那里 `@target == .android`，你为 Android 写的文件和分支都可以照常使用；`environment().watch` 为 true，和 Apple Watch 上一样。
 
 ### 在 Wear OS 上运行和构建
 
 ```sh
-asuka dev --platform wearos .            # 在 Wear OS 模拟器或手表上运行，保存即重新加载
-asuka build --platform wearos .          # dist/wearos 中的 .aab，用于 Google Play
-asuka build --platform wearos --apk .    # 改为生成 .apk，用 adb install 安装
-asuka publish --platform wearos .        # 构建并上传到 Google Play 的 Wear OS 轨道
+asuka dev --target wearos .              # 在 Wear OS 模拟器或手表上运行，保存即重新加载
+asuka build --target wearos .            # dist/wearos 中的 .aab，用于 Google Play
+asuka build --target wearos --apk .      # 改为生成 .apk，用 adb install 安装
+asuka publish --target wearos .          # 构建并上传到 Google Play 的 Wear OS 轨道
 ```
 
-`asuka dev --platform wearos` 会在 adb 能连上的手表（通过 WLAN 调试连接的手表）上运行应用，没有的话就启动一个 Wear OS 模拟器来运行：在 Android Studio 的 Device Manager 里创建一个（选 Wear OS 设备，圆形或方形都可以，再选一个 Wear OS 系统映像）。用 `--device` 可以指定别的设备。和手机上一样，保存后会重新加载，状态保持不变。在模拟器里，扩展控件中的 Rotary input 可以转动表冠。
+`asuka dev --target wearos` 会在 adb 能连上的手表（通过 WLAN 调试连接的手表）上运行应用，没有的话就启动一个 Wear OS 模拟器来运行：在 Android Studio 的 Device Manager 里创建一个（选 Wear OS 设备，圆形或方形都可以，再选一个 Wear OS 系统映像）。用 `--device` 可以指定别的设备。和手机上一样，保存后会重新加载，状态保持不变。在模拟器里，扩展控件中的 Rotary input 可以转动表冠。
 
-`asuka build --platform wearos` 生成的是独立手表应用：它从手表上的 Play 商店安装，不需要手机就能运行，Google Play 也只会把它提供给手表。它和 Android 构建一样用上传密钥签名（`asuka.toml` 中 `[android]` 的 `keystore` 和 `keyAlias`，以及 `ASUKA_KEYSTORE_PASSWORD`）。它的应用 ID 就是应用本身的 ID，也就是 Android 手机应用的 ID：Google Play 会把两者放在同一个商品详情里。第一次上传之前，先在 Play 管理中心（高级设置 › 设备类型）把 Wear OS 加到这个应用里。`asuka publish --platform wearos` 会把构建上传到 Wear OS 设备类型的轨道，也就是 `wear:` 加上 `--track` 的名字（默认 `wear:internal`），版本代码比这个应用所有构建（包括手机的）都大，因此两者不会抢用对方的版本代码。
+`asuka build --target wearos` 生成的是独立手表应用：它从手表上的 Play 商店安装，不需要手机就能运行，Google Play 也只会把它提供给手表。它和 Android 构建一样用上传密钥签名（`asuka.toml` 中 `[android]` 的 `keystore` 和 `keyAlias`，以及 `ASUKA_KEYSTORE_PASSWORD`）。它的应用 ID 就是应用本身的 ID，也就是 Android 手机应用的 ID：Google Play 会把两者放在同一个商品详情里。第一次上传之前，先在 Play 管理中心（高级设置 › 设备类型）把 Wear OS 加到这个应用里。`asuka publish --target wearos` 会把构建上传到 Wear OS 设备类型的轨道，也就是 `wear:` 加上 `--track` 的名字（默认 `wear:internal`），版本代码比这个应用所有构建（包括手机的）都大，因此两者不会抢用对方的版本代码。
 
-手表的空中更新是它自己的，和 Apple Watch 一样：`asuka build --platform wearos --update` 把更新写到 `dist/wearos/updates`，手表上的 `platform/update` 读取更新源里的 `update-wearos-<fingerprint>.json`。
+手表的空中更新是它自己的，和 Apple Watch 一样：`asuka build --target wearos --update` 把更新写到 `dist/wearos/updates`，手表上的 `platform/update` 读取更新源里的 `update-wearos-<fingerprint>.json`。
 
 手表上没有的东西会被去掉，构建时提示一次：分享面板的目标（`shareTarget`）、启动器的 `shortcuts`、主屏幕小组件（手表的小组件就是它的复杂功能和卡片）、电视的启动器。
 
@@ -227,7 +227,7 @@ asuka publish --platform wearos .        # 构建并上传到 Google Play 的 We
 
 ### Wear OS 没有的 Apple Watch 功能
 
-- `platform/companion` 是 Apple 的 WatchConnectivity：在 Wear OS 上 `available()` 为 false，调用会抛出 `unsupported`。要和手机应用通信，请通过你的服务器，用 `std/http` 或 `std/websocket`。
+- `platform/companion` 是 Apple 的 WatchConnectivity：在 Wear OS 上 `available()` 为 false，调用会抛出 `unsupported`。要和手机应用通信，请通过你的服务器，用 `platform/http` 或 `platform/websocket`。
 - `platform/health` 用的是 Health Connect，它只在手机上：在手表上 `health.available()` 为 false。两种手表上 Asuka 都没有健身记录会话（Apple 的 HKWorkoutSession、Wear OS 的 Health Services）。
 - 复杂功能和卡片显示的是条目的字段：应用自己的小组件 `layout`（以及 `sizes`）在 Apple Watch 和手机上会绘制，在 Wear OS 上不会，因为 Wear OS 的表盘自己绘制复杂功能。小组件的 `params` 不提供：它的复杂功能和卡片显示不带配置设置的条目。
 - `WebView` 什么也不显示，和 Apple Watch 上一样。

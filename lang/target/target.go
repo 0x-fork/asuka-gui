@@ -1,5 +1,5 @@
 // Package target names the platforms an Asuka program is compiled for:
-// what @platform is when it compiles, and which of a package's files
+// what @target is when it compiles, and which of a package's files
 // are part of it (a file whose name ends in _ios.asuka, _desktop.asuka...
 // is only part of its package on those platforms).
 package target
@@ -37,7 +37,7 @@ var Groups = map[string][]Platform{
 }
 
 // Parse reads a platform's name, as file suffixes and the CLI's
-// --platform say it (mac and darwin are macos).
+// --target say it (mac and darwin are macos).
 func Parse(s string) (Platform, bool) {
 	switch strings.ToLower(s) {
 	case "ios":
@@ -64,7 +64,7 @@ func (p Platform) Or() Platform {
 	return p
 }
 
-// Case is p's case of the prelude's enum Platform: what @platform is.
+// Case is p's case of the prelude's enum Platform: what @target is.
 func (p Platform) Case() string {
 	switch p {
 	case IOS:

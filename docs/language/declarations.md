@@ -47,6 +47,31 @@ nothing. It's the main thread's, as state is: `spawn`'s block and a
 `asuka dev` reloads the app, a file's vars are made again from their
 initializers, as its lets are; state keeps its values.
 
+A file's `let` that's computed from nothing the app changes as it runs
+(no state, no file's var, no files, clock or network, no device
+settings) is **made at build time**: `asuka check`, `build`, `dev`,
+`test`, `run` and the editor compute it, and the program starts with it made, as it
+does with a literal. A compiled regex, a table built from a list, a
+parsed date cost the app nothing as it starts, and one that would fail
+fails the build, where it's written
+([constant-throws](../errors/constant-throws.md)):
+
+```asuka check
+import std/regex
+
+let word = regex.must("[a-z]+")                         // compiled once, by the build
+let squares = (1..10).map(n => n * n)
+let byLength = ["one", "three", "five"].grouped(by: s => s.count())
+
+fn isWord(s: string) -> bool = word.matches(s)
+```
+
+A value is made at build time only when nothing the app could see
+changes because of it, and it reads nothing that could differ as the
+app starts; the rest are made as the program starts, as before, with
+nothing to write. A value that isn't data (a closure, a database, a
+platform object) is made as the program starts too.
+
 ## Structs
 
 ```asuka check

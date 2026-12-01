@@ -2,30 +2,30 @@
 
 Asuka のアプリは Apple Watch でも、ウォッチ純正のコントロールを使って動きます。スマートフォンでスマートフォンのコントロールを使うのと同じです。ボタン、トグル、スライダー、ステッパー、ピッカー、リストは SwiftUI のもので、ナビゲーションやアラートも watchOS 自身が描き、スクロールするものは Digital Crown でスクロールします。Asuka はほかのプラットフォームと同じようにアプリをレイアウトするので、スマートフォン向けに書いた画面も、手首の上では同じ画面のまま、サイズに合わせて表示されます。
 
-ウォッチでも同じコードが動きます。ウォッチのアプリは iOS アプリのコードからビルドされるので、Apple TV と同じく `@platform == .iOS` です。iOS 向けのファイルや分岐はそのまま使えます。`environment().watch` を見れば、アプリがウォッチで動いていることがわかります。表示するものを少なく、大きくするのに使います。
+ウォッチでも同じコードが動きます。ウォッチのアプリは iOS アプリのコードからビルドされるので、Apple TV と同じく `@target == .iOS` です。iOS 向けのファイルや分岐はそのまま使えます。`environment().watch` を見れば、アプリがウォッチで動いていることがわかります。表示するものを少なく、大きくするのに使います。
 
 Wear OS のウォッチでも、Android アプリのコードから動きます。[Wear OS](#wear-os) を参照してください。それより前の節は Apple Watch の話です。
 
 ## 実行する
 
 ```sh
-asuka dev --platform watchos .                # ウォッチのシミュレーターで実行し、保存のたびに再読み込み
-asuka build --platform watchos --simulator .  # シミュレーター用のリリース .app
-asuka build --platform watchos .              # ウォッチ単体アプリの .ipa（dist/watchos に出力）
-asuka publish --platform watchos .            # ビルドして App Store Connect にアップロード（TestFlight 用）
+asuka dev --target watchos .                  # ウォッチのシミュレーターで実行し、保存のたびに再読み込み
+asuka build --target watchos --simulator .    # シミュレーター用のリリース .app
+asuka build --target watchos .                # ウォッチ単体アプリの .ipa（dist/watchos に出力）
+asuka publish --target watchos .              # ビルドして App Store Connect にアップロード（TestFlight 用）
 ```
 
-`asuka dev --platform watchos` は、Apple Watch のシミュレーターでアプリを動かします。起動中のものがあればそれを、なければ最新の Apple Watch Series のシミュレーターを使い、一台もなければ作って起動します（`--device` でほかのものを指定できます）。保存するとスマートフォンと同じように、状態を保ったまま再読み込みされます。ウォッチのシミュレーターは Xcode の watchOS プラットフォームと一緒にインストールされます。Xcode › Settings › Components から入れるか、`xcodebuild -downloadPlatform watchOS` を実行してください。シミュレーターでは、マウスのホイールやトラックパッドでのスクロールが Digital Crown を回す操作になります。
+`asuka dev --target watchos` は、Apple Watch のシミュレーターでアプリを動かします。起動中のものがあればそれを、なければ最新の Apple Watch Series のシミュレーターを使い、一台もなければ作って起動します（`--device` でほかのものを指定できます）。保存するとスマートフォンと同じように、状態を保ったまま再読み込みされます。ウォッチのシミュレーターは Xcode の watchOS プラットフォームと一緒にインストールされます。Xcode › Settings › Components から入れるか、`xcodebuild -downloadPlatform watchOS` を実行してください。シミュレーターでは、マウスのホイールやトラックパッドでのスクロールが Digital Crown を回す操作になります。
 
 `asuka dev` が動くのはウォッチのシミュレーターで、実機のウォッチではありません。再読み込みに必要な、コンピューターへの接続を watchOS がアプリに許さないためです。実機のウォッチで試すには、リリースビルドを TestFlight で入れてください。
 
 ## ビルドと公開
 
-`asuka build --platform watchos` は、ウォッチ単体で動くアプリを作ります。ウォッチの App Store からインストールでき、iPhone のアプリがなくても動きます（watchOS 10 以降）。実行ファイルは watchOS 10 が動くすべての Apple Watch、つまり Series 4 以降で動きます。`dist/watchos` の `.ipa` は、App Store Connect がウォッチ単体アプリとして受け付ける形です。ウォッチのアプリを、それを運ぶためだけの小さな iPhone アプリに入れたもので、この iPhone アプリがスマートフォンに表示されることはありません。（iPhone アプリがウォッチのアプリを運ぶ場合は、iPhone アプリと一緒にビルドされます。[iPhone アプリと一緒に](#iphone-アプリと一緒に)を参照してください。）
+`asuka build --target watchos` は、ウォッチ単体で動くアプリを作ります。ウォッチの App Store からインストールでき、iPhone のアプリがなくても動きます（watchOS 10 以降）。実行ファイルは watchOS 10 が動くすべての Apple Watch、つまり Series 4 以降で動きます。`dist/watchos` の `.ipa` は、App Store Connect がウォッチ単体アプリとして受け付ける形です。ウォッチのアプリを、それを運ぶためだけの小さな iPhone アプリに入れたもので、この iPhone アプリがスマートフォンに表示されることはありません。（iPhone アプリがウォッチのアプリを運ぶ場合は、iPhone アプリと一緒にビルドされます。[iPhone アプリと一緒に](#iphone-アプリと一緒に)を参照してください。）
 
 署名には、チームのプロビジョニングプロファイルが二つ必要です。一つはウォッチのアプリ用の watchOS のプロファイルで、その ID はアプリの ID に `.watchkitapp` を付けたものです（`dev.asuka.counter.watchkitapp` など）。もう一つはアプリの ID そのもの、つまり App Store Connect のレコードの ID 用の iOS のプロファイルです。どちらも developer.apple.com で作ってください（Profiles › +）。デフォルトは App Store 配布用で、`--distribution` でも選べます。ウォッチのアプリのプロファイルは `--profile` か `asuka.toml` の `[watch]` の `profile` で（[asuka.toml](asuka-toml.md#watch)）、iPhone アプリのものは `ios.profile` で選べます。
 
-`asuka publish --platform watchos` は、このビルドを作って App Store Connect にアップロードします。`--platform ios` が iPhone アプリをアップロードするのと同じで（[ストアへの公開](shipping.md#ストアへの公開)）、オプションも同じです。`--groups` で TestFlight のグループに配り、`--notes` で新しい内容を書き、`--review` で App 審査に提出し、`--no-wait` でアップロードが済んだところで終わり、`--file` で前にビルドした `.ipa` をアップロードします。ウォッチ単体アプリは App Store Connect では iOS アプリのレコードです（iPhone アプリと同じように、アプリの ID で作ってください）。ビルド、バージョン、審査はそのレコードの iOS プラットフォームのもので、App Store はウォッチにだけそれを提供します。
+`asuka publish --target watchos` は、このビルドを作って App Store Connect にアップロードします。`--target ios` が iPhone アプリをアップロードするのと同じで（[ストアへの公開](shipping.md#ストアへの公開)）、オプションも同じです。`--groups` で TestFlight のグループに配り、`--notes` で新しい内容を書き、`--review` で App 審査に提出し、`--no-wait` でアップロードが済んだところで終わり、`--file` で前にビルドした `.ipa` をアップロードします。ウォッチ単体アプリは App Store Connect では iOS アプリのレコードです（iPhone アプリと同じように、アプリの ID で作ってください）。ビルド、バージョン、審査はそのレコードの iOS プラットフォームのもので、App Store はウォッチにだけそれを提供します。
 
 アプリのアイコンは `asuka.toml` の `icon` で、ウォッチはこれを円形に表示します。大事なものはアイコンの中央に置いてください。
 
@@ -34,8 +34,8 @@ asuka publish --platform watchos .            # ビルドして App Store Connec
 App Store のリリースのあいだ、ウォッチのアプリもスマートフォンのアプリと同じように、コードを無線で更新できます（[アプリのコードのアップデート](shipping.md#スマートフォンアプリのコードのアップデート)）。`asuka.toml` の `[updates]` を付けてビルドし、ウォッチのビルド向けにアップデートを公開します。
 
 ```sh
-asuka build --platform watchos --update      # dist/watchos/updates に、署名したアップデートとそのマニフェストを書き出す
-asuka publish --platform watchos --update    # 作って、[updates] の指定先にアップロードする
+asuka build --target watchos --update        # dist/watchos/updates に、署名したアップデートとそのマニフェストを書き出す
+asuka publish --target watchos --update      # 作って、[updates] の指定先にアップロードする
 ```
 
 ウォッチのアップデートは独立しています。ウォッチのビルドのフィンガープリントはウォッチ自身のネイティブ部分（そのホストと、watchOS 向けにビルドされたパッケージ）から計算され、ウォッチの `platform/update` はフィードの `update-watchos-<フィンガープリント>.json` を読むので、iPhone とウォッチが互いのアップデートを受け取ることはありません。変更を届けたいプラットフォームごとに公開してください。アップデートはアプリのディレクトリ（Application Support）に保存され、あるアップデートの起動が 2 回続けて最初の数秒で終わると、スマートフォンと同じくビルド自身のコードに戻ります。
@@ -49,7 +49,7 @@ iPhone アプリとそのウォッチのアプリの両方を持つアプリは�
 companion = true
 ```
 
-すると `asuka build --platform ios` は同じコードからウォッチのアプリもビルドし、iPhone アプリの `Watch` フォルダに入れます。`.ipa` も App Store Connect のレコードも一つで、`asuka publish --platform ios` が両方をアップロードします。iPhone アプリをインストールすると、ペアリングしたウォッチにウォッチのアプリが提案されます。ウォッチのアプリはウォッチの App Store から単独でもインストールでき、iPhone が近くになくても動きます。実機向けのビルドは、iPhone アプリのプロファイルとは別に、`<id>.watchkitapp` の watchOS のプロファイル（`[watch]` の `profile`、または最も合うもの）で署名します。`asuka build --platform watchos --simulator` は、これまでどおりシミュレーター用にウォッチのアプリだけをビルドします。
+すると `asuka build --target ios` は同じコードからウォッチのアプリもビルドし、iPhone アプリの `Watch` フォルダに入れます。`.ipa` も App Store Connect のレコードも一つで、`asuka publish --target ios` が両方をアップロードします。iPhone アプリをインストールすると、ペアリングしたウォッチにウォッチのアプリが提案されます。ウォッチのアプリはウォッチの App Store から単独でもインストールでき、iPhone が近くになくても動きます。実機向けのビルドは、iPhone アプリのプロファイルとは別に、`<id>.watchkitapp` の watchOS のプロファイル（`[watch]` の `profile`、または最も合うもの）で署名します。`asuka build --target watchos --simulator` は、これまでどおりシミュレーター用にウォッチのアプリだけをビルドします。
 
 二つのアプリは `platform/companion`（Apple の WatchConnectivity）でやりとりします。どちら側でも呼び出しは同じで、iPhone では相手がウォッチのアプリ、ウォッチでは相手が iPhone アプリです。
 
@@ -156,38 +156,38 @@ component Today(steps: int, goal: int) {
 
 ## Apple Watch のパッケージ
 
-標準ライブラリのパッケージはウォッチでも動きます。ネイティブコードを持つものも、呼び出す機能が watchOS にあれば動きます。`std/http`（URLSession）、`std/sqlite`、`std/store` です。`std/websocket` は動きません。watchOS は音声のストリーミング以外で、アプリが WebSocket などの直接の接続を使うことを許さないため、ウォッチでは `unsupported` を投げます。
+標準ライブラリはウォッチでも動きます。ファイル、ネットワーク、データを扱うプラットフォーム SDK のパッケージも、呼び出す機能が watchOS にあれば動きます。`platform/fs`、`platform/http`（URLSession）、`platform/sqlite`、`platform/store` です。`platform/websocket` は動きません。watchOS は音声のストリーミング以外で、アプリが WebSocket などの直接の接続を使うことを許さないため、ウォッチでは `unsupported` を投げます。
 
-プラットフォーム SDK のうち、ウォッチにそのサービスがあるパッケージはウォッチ向けにビルドされます。`platform/device`（端末の情報、手首への触覚、`openURL`）、`secure`、`biometric`、`health`、`location`、`audio`、`speech`、`nowplaying`、`network`、`purchase`、`appleauth`、`notify`、`push`、`crash`、`widget`（コンプリケーション）、`companion` です。それぞれが iPhone とどう違うかは [Apple Watch の場合](device.md#apple-watch-の場合)にあります。ほかのパッケージはウォッチでは、その機能を持たないほかのプラットフォームと同じく `unsupported` を投げます。`environment().watch` を確認して、ウォッチでは使わないようにしてください。
+プラットフォーム SDK のそれ以外のパッケージのうち、ウォッチにそのサービスがあるものはウォッチ向けにビルドされます。`platform/device`（端末の情報、手首への触覚、`openURL`）、`secure`、`biometric`、`health`、`location`、`audio`、`speech`、`nowplaying`、`network`、`purchase`、`appleauth`、`notify`、`push`、`crash`、`widget`（コンプリケーション）、`companion` です。それぞれが iPhone とどう違うかは [Apple Watch の場合](device.md#apple-watch-の場合)にあります。ほかのパッケージはウォッチでは、その機能を持たないほかのプラットフォームと同じく `unsupported` を投げます。`environment().watch` を確認して、ウォッチでは使わないようにしてください。
 
-## watchOS のネイティブパッケージ
+## watchOS のプラットフォームパッケージ
 
-ネイティブパッケージの Swift は、`Package.swift` のプラットフォームに watchOS が挙がっているとき（または一つも挙がっていないとき）に watchOS 向けにビルドされます。
+プラットフォームパッケージの Swift は、`Package.swift` のプラットフォームに watchOS が挙がっているとき（または一つも挙がっていないとき）に watchOS 向けにビルドされます。
 
 ```swift
 platforms: [.iOS("16.0"), .watchOS("10.0"), .macOS("11.0")],
 ```
 
-watchOS を挙げていないパッケージはウォッチのビルドから外れ、そのモジュールはウォッチでは `unsupported` を投げます（[ネイティブコード](native.md#ios-と-macosswift)）。ウォッチが iOS と違うところでは、パッケージの Swift で `#if os(watchOS)` を使って分けます。ウォッチには UIKit のビューがないので、パッケージのビュー（`//asuka:view`）はそこでは SwiftUI のビュー（`AnyView`）を返し、色も SwiftUI のものになります。ウォッチのアプリに必要なエンタイトルメントは、`Package.swift` の隣の `watchOS.entitlements` に書きます。
+watchOS を挙げていないパッケージはウォッチのビルドから外れ、そのモジュールはウォッチでは `unsupported` を投げます（[プラットフォームパッケージ](native.md#ios-と-macosswift)）。ウォッチが iOS と違うところでは、パッケージの Swift で `#if os(watchOS)` を使って分けます。ウォッチには UIKit のビューがないので、パッケージのビュー（`//asuka:view`）はそこでは SwiftUI のビュー（`AnyView`）を返し、色も SwiftUI のものになります。ウォッチのアプリに必要なエンタイトルメントは、`Package.swift` の隣の `watchOS.entitlements` に書きます。
 
 ## Wear OS
 
-同じアプリは Wear OS のウォッチ（Wear OS 3 以降）でも動きます。ウォッチ向けにビルドした Android ホストで、Android のビューを Wear OS 自身のコントロールと同じ見た目で表示します。アプリのコードは Android アプリのものなので `@platform == .android` になり、Android 向けのファイルや分岐はそのまま使えます。Apple Watch と同じく `environment().watch` は true です。
+同じアプリは Wear OS のウォッチ（Wear OS 3 以降）でも動きます。ウォッチ向けにビルドした Android ホストで、Android のビューを Wear OS 自身のコントロールと同じ見た目で表示します。アプリのコードは Android アプリのものなので `@target == .android` になり、Android 向けのファイルや分岐はそのまま使えます。Apple Watch と同じく `environment().watch` は true です。
 
 ### Wear OS での実行とビルド
 
 ```sh
-asuka dev --platform wearos .            # Wear OS のエミュレーターかウォッチで実行し、保存のたびに再読み込み
-asuka build --platform wearos .          # Google Play 向けの .aab を dist/wearos に
-asuka build --platform wearos --apk .    # 代わりに adb install でインストールする .apk を
-asuka publish --platform wearos .        # ビルドして Google Play の Wear OS トラックにアップロード
+asuka dev --target wearos .              # Wear OS のエミュレーターかウォッチで実行し、保存のたびに再読み込み
+asuka build --target wearos .            # Google Play 向けの .aab を dist/wearos に
+asuka build --target wearos --apk .      # 代わりに adb install でインストールする .apk を
+asuka publish --target wearos .          # ビルドして Google Play の Wear OS トラックにアップロード
 ```
 
-`asuka dev --platform wearos` は、adb がつながるウォッチ（Wi-Fi デバッグでつないだウォッチ）があればそこで、なければ Wear OS エミュレーターを起動してアプリを動かします。エミュレーターは Android Studio の Device Manager で作ります（Wear OS のデバイス（丸型でも角型でも）と Wear OS のシステムイメージを選びます）。別のデバイスは `--device` で指定します。スマートフォンと同じく、保存すると状態を保ったまま再読み込みされます。エミュレーターでは、拡張コントロールの Rotary input でクラウンを回せます。
+`asuka dev --target wearos` は、adb がつながるウォッチ（Wi-Fi デバッグでつないだウォッチ）があればそこで、なければ Wear OS エミュレーターを起動してアプリを動かします。エミュレーターは Android Studio の Device Manager で作ります（Wear OS のデバイス（丸型でも角型でも）と Wear OS のシステムイメージを選びます）。別のデバイスは `--device` で指定します。スマートフォンと同じく、保存すると状態を保ったまま再読み込みされます。エミュレーターでは、拡張コントロールの Rotary input でクラウンを回せます。
 
-`asuka build --platform wearos` が作るのはスタンドアロンのウォッチアプリです。ウォッチの Play ストアからインストールされ、スマートフォンなしで動き、Google Play はウォッチにだけ提供します。Android のビルドと同じくアップロード鍵で署名します（`asuka.toml` の `[android]` の `keystore` と `keyAlias`、それに `ASUKA_KEYSTORE_PASSWORD`）。アプリ ID はアプリ自身のもの、つまり Android のスマートフォンアプリと同じで、Google Play は両方を一つのストア掲載情報にまとめます。最初のアップロードの前に、Play Console（詳細設定 › フォーム ファクタ）でこのアプリに Wear OS を追加してください。`asuka publish --platform wearos` はビルドを Wear OS フォーム ファクタのトラック、つまり `wear:` に `--track` の名前を付けたもの（既定は `wear:internal`）にアップロードします。バージョンコードはスマートフォンのものも含めたこのアプリのどのビルドよりも大きくなるので、互いに取り合うことはありません。
+`asuka build --target wearos` が作るのはスタンドアロンのウォッチアプリです。ウォッチの Play ストアからインストールされ、スマートフォンなしで動き、Google Play はウォッチにだけ提供します。Android のビルドと同じくアップロード鍵で署名します（`asuka.toml` の `[android]` の `keystore` と `keyAlias`、それに `ASUKA_KEYSTORE_PASSWORD`）。アプリ ID はアプリ自身のもの、つまり Android のスマートフォンアプリと同じで、Google Play は両方を一つのストア掲載情報にまとめます。最初のアップロードの前に、Play Console（詳細設定 › フォーム ファクタ）でこのアプリに Wear OS を追加してください。`asuka publish --target wearos` はビルドを Wear OS フォーム ファクタのトラック、つまり `wear:` に `--track` の名前を付けたもの（既定は `wear:internal`）にアップロードします。バージョンコードはスマートフォンのものも含めたこのアプリのどのビルドよりも大きくなるので、互いに取り合うことはありません。
 
-ウォッチの無線アップデートは Apple Watch と同じくウォッチ専用です。`asuka build --platform wearos --update` が `dist/wearos/updates` に書き出し、ウォッチ上の `platform/update` はフィードの `update-wearos-<fingerprint>.json` を読みます。
+ウォッチの無線アップデートは Apple Watch と同じくウォッチ専用です。`asuka build --target wearos --update` が `dist/wearos/updates` に書き出し、ウォッチ上の `platform/update` はフィードの `update-wearos-<fingerprint>.json` を読みます。
 
 ウォッチにないものは外され、ビルド時に一度だけ知らされます。共有シートの受け取り先（`shareTarget`）、ランチャーの `shortcuts`、ホーム画面のウィジェット（ウォッチのウィジェットはコンプリケーションとタイルです）、テレビのランチャーです。
 
@@ -227,7 +227,7 @@ asuka publish --platform wearos .        # ビルドして Google Play の Wear 
 
 ### Apple Watch にあって Wear OS にないもの
 
-- `platform/companion` は Apple の WatchConnectivity です。Wear OS では `available()` が false で、呼び出しは `unsupported` を投げます。スマートフォンのアプリとはサーバーを介して、`std/http` や `std/websocket` でやり取りしてください。
+- `platform/companion` は Apple の WatchConnectivity です。Wear OS では `available()` が false で、呼び出しは `unsupported` を投げます。スマートフォンのアプリとはサーバーを介して、`platform/http` や `platform/websocket` でやり取りしてください。
 - `platform/health` はスマートフォンにしかない Health Connect を使うので、ウォッチでは `health.available()` が false です。どちらのウォッチでも、Asuka にはワークアウトのセッション（Apple の HKWorkoutSession、Wear OS の Health Services）がありません。
 - コンプリケーションとタイルが表示するのはエントリの項目です。アプリ独自のウィジェットの `layout`（と `sizes`）は Apple Watch とスマートフォンでは描かれますが、コンプリケーションをウォッチフェイス自身が描く Wear OS では描かれません。種類の `params` も提供されず、コンプリケーションとタイルは構成なしで設定されたエントリを表示します。
 - `WebView` は Apple Watch と同じく何も描きません。

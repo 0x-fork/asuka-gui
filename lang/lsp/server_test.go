@@ -92,7 +92,7 @@ func TestHover(t *testing.T) {
 	}{
 		{"Text(todo.ti|tle)", []string{"title: string", "What to do.", "Field of `Todo`"}},
 		{"component TodoRow(to|do: Todo)", []string{"todo: model.Todo", "parameter of `TodoRow`"}},
-		{"Text|(todo.title)", []string{"native component Text(text: string)", "a text: it wraps", "**Props:**"}},
+		{"Text|(todo.title)", []string{"platform component Text(text: string)", "a text: it wraps", "**Props:**"}},
 		{"color|: .secondaryLabel", []string{"prop color: Color", "text color"}},
 		{"color: .second|aryLabel", []string{"Color.secondaryLabel"}},
 		{"gap|: 8", []string{"prop gap: float", "style prop"}},
@@ -193,7 +193,7 @@ func TestCompletion(t *testing.T) {
 		{"top level", "app { TodoApp() }", "|", []string{"component", "struct", "enum", "fn", "import"}, nil},
 		{"optional chain", "let next = todos.count() + 1", "let next = todos.first().|", []string{"isNone", "title", "label"}, nil},
 		{"string interpolation", "Text(\"{remaining} left\")", "Text(\"{todos.|} left\")", []string{"count"}, nil},
-		{"import", "import ./model\n", "import |\n", []string{"./model", "std/json", "std/http"}, nil},
+		{"import", "import ./model\n", "import |\n", []string{"./model", "std/json", "platform/http"}, nil},
 		{"handler params", "on toggle(on) { add(todo.label()) }", "on toggle(on) { add(o|) }", []string{"on", "todo"}, nil},
 		{"emit", "{ emit toggle(on) }", "{ emit | }", []string{"toggle"}, nil},
 	} {
@@ -299,13 +299,13 @@ func TestDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if line := strings.Split(string(b), "\n")[locs[0].Range.Start.Line]; !strings.Contains(line, "native component Text(") {
+	if line := strings.Split(string(b), "\n")[locs[0].Range.Start.Line]; !strings.Contains(line, "platform component Text(") {
 		t.Errorf("line %q", line)
 	}
 	// Hover works in the prelude's copy too.
 	puri, ptext := c.open(uriToPath(locs[0].URI))
 	var h *Hover
-	hp := tdp(puri, posAt(t, ptext, "native component Text(text: str|ing)"))
+	hp := tdp(puri, posAt(t, ptext, "platform component Text(text: str|ing)"))
 	if err := c.call("textDocument/hover", &hp, &h); err != nil || h == nil || !strings.Contains(h.Contents.Value, "string") {
 		t.Errorf("hover in the prelude: %v %+v", err, h)
 	}

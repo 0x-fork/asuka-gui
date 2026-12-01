@@ -1,4 +1,4 @@
-// term.c: std/term's builtins: the terminal a program runs in (docs/
+// term.c: platform/term's builtins: the terminal a program runs in (docs/
 // programs.md): whether styled text shows on a stream, the terminal's
 // size, and stdin's echo for a secret. termios and ioctl on macOS and
 // Linux, the console's modes on Windows (virtual terminal processing
@@ -10,9 +10,12 @@
 //	term.setChoice(fd, choice)      0 auto, 1 always, 2 never; fd -1: both streams
 //	term.dimension(which) -> int    0 columns, 1 rows; 0 when unknown
 //	term.setEcho(on) -> bool        stdin's echo off, or back; whether it changed
-//	term.textWidth(text) -> int     the columns text takes (rt/unicode.h), escape codes none
-//	term.unstyled(text) -> string   text without its escape codes
-//	term.cut(text, width, ellipsis) -> string  text in width columns, ellipsis where it's cut
+//
+// and std/text's, of text alone:
+//
+//	text.width(text) -> int         the columns text takes (rt/unicode.h), escape codes none
+//	text.unstyled(text) -> string   text without its escape codes
+//	text.cut(text, width, ellipsis) -> string  text in width columns, ellipsis where it's cut
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE
 #elif !defined(_WIN32)
@@ -366,10 +369,16 @@ static ak_val cut_fn(ak_val *args, uint32_t n) {
 	return (ak_val){.p = ak_strb_finish(&b)};
 }
 
+// std/text's: what's pure of a terminal's text (a table of its own, so a
+// program that lays text out but doesn't ask the terminal links no more).
+const ak_lib_entry ak_std_text[] = {
+	{"text.width", text_width_fn},
+	{"text.unstyled", unstyled_fn},
+	{"text.cut", cut_fn},
+	{NULL, NULL},
+};
+
 const ak_lib_entry ak_std_term[] = {
-	{"term.textWidth", text_width_fn},
-	{"term.unstyled", unstyled_fn},
-	{"term.cut", cut_fn},
 	{"term.colorsAt", colors_fn},
 	{"term.setChoice", set_choice_fn},
 	{"term.dimension", dimension_fn},

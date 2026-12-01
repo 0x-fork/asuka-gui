@@ -29,7 +29,7 @@ struct Copy {
 
 fn show(args: [string]) {
   do {
-    let c = try flag.tryParse<Copy>(args, program: "cp")
+    let c = try flag.parse<Copy>(args, program: "cp")
     print("v={c.verbose} f={c.force} t={c.keepTimes} j={c.jobs} l={c.level} r={c.ratio} x={c.exclude} label={c.label} dest={c.dest} src={c.sources}")
   } catch flag.FlagError.usage(problem, _, _) {
     print("usage: {problem}")
@@ -79,17 +79,17 @@ struct Two {
 }
 
 test "an optional argument, and one too many" {
-  let a = try flag.tryParse<Two>(["x"])
+  let a = try flag.parse<Two>(["x"])
   print("{a.first} {a.second}")
-  let b = try flag.tryParse<Two>(["x", "y"])
+  let b = try flag.parse<Two>(["x", "y"])
   print("{b.first} {b.second}")
-  print((try? flag.tryParse<Two>(["x", "y", "z"])) == none)
+  print((try? flag.parse<Two>(["x", "y", "z"])) == none)
 }
 
 test "help" {
   print(flag.help<Copy>(program: "cp"))
   do {
-    let _ = try flag.tryParse<Copy>(["out", "-h"], program: "cp")
+    let _ = try flag.parse<Copy>(["out", "-h"], program: "cp")
   } catch flag.FlagError.help(text) {
     print(text == flag.help<Copy>(program: "cp"))
   }
@@ -125,7 +125,7 @@ struct Cli {
 
 fn run(args: [string]) {
   do {
-    let c = try flag.tryParse<Cli>(args, program: "vc")
+    let c = try flag.parse<Cli>(args, program: "vc")
     match c.command {
       .add(o) => print("add q={c.quiet} f={o.force} {o.paths}")
       .addRemote(o) => print("add-remote {o.name} {o.url}")
@@ -149,7 +149,7 @@ test "commands" {
   run(["status", "x"])
   run(["--help"])
   run(["add", "--help"])
-  let c = try flag.tryParse<Command>(["status"])
+  let c = try flag.parse<Command>(["status"])
   print(c)
 }
 

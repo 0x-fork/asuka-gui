@@ -205,7 +205,7 @@ func TestFormatCases(t *testing.T) {
 		{"let n = - -a + -(-b) - - c", "let n = - -a + -(-b) - -c\n"},
 		// A % length before (, [ or . keeps its space: 0%() is 0 % ().
 		{"let n = 0% () + 5% [1] + 5% .a + 5%?.a + 5%!", "let n = 0% () + 5% [1] + 5% .a + 5%?.a + 5%!\n"},
-		{"let d = @platform==.linux||( @platform != .web )", "let d = @platform == .linux || (@platform != .web)\n"},
+		{"let d = @target==.linux||( @target != .web )", "let d = @target == .linux || (@target != .web)\n"},
 		{"let u = @define( \"API_URL\" ,\"x\" )", "let u = @define(\"API_URL\", \"x\")\n"},
 		{"fn f() { match p { Point( x :0 ,y )=>1 } }", "fn f() { match p { Point(x: 0, y) => 1 } }\n"},
 		{"fn f() { match s { c :Circle=>1; _ :  ui.Square => 2 } }", "fn f() { match s { c: Circle => 1, _: ui.Square => 2 } }\n"},
@@ -234,10 +234,10 @@ func TestFormatCases(t *testing.T) {
 		{"let m = [ : ]", "let m = [:]\n"},
 		{"type F = async fn( int )throws->bool?", "type F = async fn(int) throws -> bool?\n"},
 		{"import ./a .{ X,Y }as z", "import ./a.{X, Y} as z\n"},
-		{"import @acme/line-charts  as lc", "import @acme/line-charts as lc\n"},
-		{"pub  native  async fn  f( a:int )throws->int", "pub native async fn f(a: int) throws -> int\n"},
-		{"struct T { native fn  g()->int }", "struct T { native fn g() -> int }\n"},
-		{"pub native ( crypto_pk )fn  f( a:int )->int", "pub native(crypto_pk) fn f(a: int) -> int\n"},
+		{"import ./line-charts  as lc", "import ./line-charts as lc\n"},
+		{"pub  platform  async fn  f( a:int )throws->int", "pub platform async fn f(a: int) throws -> int\n"},
+		{"struct T { platform fn  g()->int }", "struct T { platform fn g() -> int }\n"},
+		{"pub platform ( crypto_pk )fn  f( a:int )->int", "pub platform(crypto_pk) fn f(a: int) -> int\n"},
 		// Items: a line each, but those the source had on one line stay
 		// so, and a block written on one line stays on one.
 		{"component C {\n  prop a = 1\n  event e; Text(\"x\")\n}", "component C {\n  prop a = 1\n  event e; Text(\"x\")\n}\n"},

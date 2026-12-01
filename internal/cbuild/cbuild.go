@@ -440,7 +440,7 @@ func RunnerFor(core string, o RunnerOptions) (string, error) {
 			return "", err
 		}
 		paths = append(paths, units...)
-		// The std packages' C (std/sqlite's SQLite), compiled with the
+		// The std packages' C (platform/sqlite's SQLite), compiled with the
 		// runner's compiler, optimized and without the sanitizers: it's
 		// not the code under test.
 		for _, u := range f.Libs {

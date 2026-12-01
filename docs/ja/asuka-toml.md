@@ -149,8 +149,8 @@ profile = "Notes Dev"
 
 ```sh
 asuka dev --variant dev                        # Notes Dev、com.example.notes.dev
-asuka build --platform android --variant dev   # その .aab が dist/dev に
-asuka publish --platform ios                   # ファイルそのままの設定：Notes
+asuka build --target android --variant dev     # その .aab が dist/dev に
+asuka publish --target ios                     # ファイルそのままの設定：Notes
 ```
 
 テーブルはキーごとに、いちばん奥まで再帰的にマージされます。上の `[variant.dev.ios]` はプロファイルを指定しつつ、ファイルの `ios.team` はそのまま残します。それ以外の値（文字列、配列、`[[widgets]]` のようなテーブルの配列）は、ファイルの値を丸ごと置き換えます。バリアントの名前に使えるのは英数字、`-`、`_` です。ファイルのキーに加えて、バリアントには次のキーも書けます。
@@ -523,11 +523,11 @@ banner = "banner.png"
 | `banner` | パス | `icon` から作成 | 横長の PNG（16:9、1920 × 1080 以上）で、テレビのランチャーに表示されるアプリの画像です。Android TV のバナー（320 × 180）、Apple TV のアイコンとトップシェルフに使い、それぞれの形に中央から切り出します。指定しなければ、`background` の色の中央にアイコンを置いたものになります。 |
 | `background` | 色 | アイコンの隅の色 | `"#rrggbb"`。アイコンから作るバナーの背景色で、Apple TV のアイコンの背面レイヤーにもなります。 |
 
-Apple TV のビルド（`asuka build --platform tvos`）にはキーは要りません。iOS のアプリを tvOS のプロファイルで署名したものです。[テレビ](tv.md)を参照してください。
+Apple TV のビルド（`asuka build --target tvos`）にはキーは要りません。iOS のアプリを tvOS のプロファイルで署名したものです。[テレビ](tv.md)を参照してください。
 
 ## watch
 
-Apple Watch のビルド（`asuka build --platform watchos`）の設定です。
+Apple Watch のビルド（`asuka build --target watchos`）の設定です。
 
 ```toml
 [watch]
@@ -537,7 +537,7 @@ profile = "Counter Watch"
 
 | キー | 型 | デフォルト | 内容 |
 |---|---|---|---|
-| `companion` | 真偽値 | `false` | iPhone アプリがウォッチのアプリを運びます。`asuka build --platform ios` が両方を一つの `.ipa` にビルドし、二つは `platform/companion` でやりとりします。指定しないと、`asuka build --platform watchos` はウォッチ単体のアプリを作ります。 |
+| `companion` | 真偽値 | `false` | iPhone アプリがウォッチのアプリを運びます。`asuka build --target ios` が両方を一つの `.ipa` にビルドし、二つは `platform/companion` でやりとりします。指定しないと、`asuka build --target watchos` はウォッチ単体のアプリを作ります。 |
 | `profile` | 文字列 | インストール済みで最も合うもの | ウォッチのアプリのプロビジョニングプロファイル。名前、UUID、パスのいずれかで、アプリの ID に `.watchkitapp` を付けたものの watchOS 用プロファイルです。ウォッチ単体のアプリでは `--profile` が優先されます。ウォッチのアプリを運ぶ iPhone アプリのものは `ios.profile` です。 |
 | `widgetProfile` | 文字列 | インストール済みで最も合うもの | ウォッチのウィジェット拡張機能（コンプリケーション）のもので、ID は `<id>.watchkitapp.widgets` です。 |
 
@@ -579,7 +579,7 @@ Linux のビルドが、デスクトップファイル、AppStream の metainfo�
 | `debDepends` | 文字列の配列 | なし | `.deb` が追加で依存するパッケージです。Debian の書式で書きます（`"libfoo1 (>= 1.2)"`、`"a \| b"`）。 |
 | `rpmRequires` | 文字列の配列 | なし | `.rpm` が追加で依存するパッケージです。RPM の書式で書きます（`"foo >= 1.2"`、`"(a or b)"`）。 |
 | `signingKey` | パス | なし | `.rpm`、AppImage（`appimagetool --sign` と同じ方式）、apt・dnf のリポジトリに署名する OpenPGP の秘密鍵（`asuka linux keygen` が作る `asuka-linux.key`。`~/` はホームディレクトリ）です。自分のマシンでビルドするときに使います。`ASUKA_LINUX_GPG_KEY`（鍵そのもの、またはそのパス）が優先され、暗号化された鍵は `ASUKA_LINUX_GPG_PASSPHRASE` で復号します。 |
-| `repository` | テーブル | なし | `asuka publish --platform linux` が `.deb` と `.rpm` を書き込む apt と dnf のリポジトリです。`url` はそれを配信する HTTPS の URL（`.repo` ファイルとユーザーが実行するコマンドに入ります）、`s3` はそれを配信するバケット（`bucket`、`prefix`、`region`、`endpoint`、`pathStyle`。`updates.s3` と同じ）、または `dir` でディレクトリを指定します。書き込み先は `--repo` で上書きできます。 |
+| `repository` | テーブル | なし | `asuka publish --target linux` が `.deb` と `.rpm` を書き込む apt と dnf のリポジトリです。`url` はそれを配信する HTTPS の URL（`.repo` ファイルとユーザーが実行するコマンドに入ります）、`s3` はそれを配信するバケット（`bucket`、`prefix`、`region`、`endpoint`、`pathStyle`。`updates.s3` と同じ）、または `dir` でディレクトリを指定します。書き込み先は `--repo` で上書きできます。 |
 
 [配布](shipping.md#linux)と[署名付きパッケージとリポジトリ](shipping.md#署名付きパッケージとリポジトリ)を参照してください。
 
@@ -774,7 +774,7 @@ build = ["cargo", "build", "--release", "--manifest-path", "index/Cargo.toml", "
 output = "index/target/{target}/release/notes-index{exe}"
 ```
 
-`asuka run --bin notes` と `asuka build --bin notes` で 1 つを実行・ビルドします（1 つだけなら `--bin` は省略できます）。`asuka test` はアプリのテストと一緒に各プログラムのテストも実行します。デスクトップのビルドはプログラムをアプリに入れます。Mac では `Contents/Helpers`、Linux では `bin`、Windows では `.exe` の隣です。スマートフォンと Web は無視し、`asuka dev` は起動時に一度ビルドします。アプリは `command.bundled(name)`（std/command）でそれを見つけます。`asuka run`、`test`、`build --bin` は Asuka のプログラムを扱い、`build` で作るプログラムはそのツールチェーンで実行・テストします。アプリに付属するプログラムは、データをアプリと同じ場所に保存します。[アプリに付属するプログラム](programs.md#アプリに付属するプログラム)を参照してください。
+`asuka run --bin notes` と `asuka build --bin notes` で 1 つを実行・ビルドします（1 つだけなら `--bin` は省略できます）。`asuka test` はアプリのテストと一緒に各プログラムのテストも実行します。デスクトップのビルドはプログラムをアプリに入れます。Mac では `Contents/Helpers`、Linux では `bin`、Windows では `.exe` の隣です。スマートフォンと Web は無視し、`asuka dev` は起動時に一度ビルドします。アプリは `command.bundled(name)`（platform/command）でそれを見つけます。`asuka run`、`test`、`build --bin` は Asuka のプログラムを扱い、`build` で作るプログラムはそのツールチェーンで実行・テストします。アプリに付属するプログラムは、データをアプリと同じ場所に保存します。[アプリに付属するプログラム](programs.md#アプリに付属するプログラム)を参照してください。
 
 ## 環境変数
 

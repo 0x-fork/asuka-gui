@@ -1,5 +1,5 @@
 // tls.c (platform/desktop/src): a client's TLS settings (asuka_desktop.h's
-// asuka_tls: std/http's and std/websocket's tls) as the systems' own
+// asuka_tls: platform/http's and platform/websocket's tls) as the systems' own
 // clients take them. Each system's code reads the PEM: Windows' crypt32
 // and CNG, Linux's GIO (GnuTLS under it).
 //

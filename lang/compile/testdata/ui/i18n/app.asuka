@@ -4,6 +4,7 @@
 // in Arabic.
 import std/i18n
 import std/time
+import platform/locale
 
 component Inbox {
   state count = 1
@@ -26,10 +27,10 @@ component Inbox {
       Text(tr.end())
     }
     Button("More") { on press { count += 1; n += 1 } }
-    Button("German") { on press { i18n.setLocale("de") } }
-    Button("Arabic") { on press { i18n.setLocale("ar") } }
-    Button("Pseudo") { on press { i18n.setLocale("en-XA") } }
-    Button("System") { on press { i18n.setLocale("") } }
+    Button("German") { on press { locale.set("de") } }
+    Button("Arabic") { on press { locale.set("ar") } }
+    Button("Pseudo") { on press { locale.set("en-XA") } }
+    Button("System") { on press { locale.set("") } }
   }
 }
 
@@ -132,9 +133,9 @@ test "relative times in the language shown, with its plurals" {
   let now = time.unixNano(1773576000000000000) // 2026-03-15 12:00 UTC
   expect(i18n.formatRelative(now.add(-2h), now: now) == "2 hours ago")
   app.tap("Arabic")
-  expect(i18n.formatRelative(now.add(-2h), now: now) == "قبل ساعتين")    // two
-  expect(i18n.formatRelative(now.add(-3h), now: now) == "قبل 3 ساعات")   // few
-  expect(i18n.formatRelative(now.add(-11h), now: now) == "قبل 11 ساعة")  // many
+  expect(i18n.formatRelative(now.add(-2h), now: now) == "قبل ساعتين")   // two
+  expect(i18n.formatRelative(now.add(-3h), now: now) == "قبل 3 ساعات")  // few
+  expect(i18n.formatRelative(now.add(-11h), now: now) == "قبل 11 ساعة") // many
   expect(i18n.formatRelative(now.add(-48h), now: now) == "أول أمس")
   app.tap("German")
   expect(i18n.formatRelative(now.add(-48h), now: now) == "vorgestern")

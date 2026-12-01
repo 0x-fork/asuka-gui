@@ -213,21 +213,21 @@ calls together. [Data that loads](https://asuka.egoist.dev/docs/language/async#d
 #### Packages
 
 ```asuka
-import std/time
+import platform/clock
 
-let today = time.now().format("EEE d MMM")
+let today = clock.now().format("EEE d MMM")
 ```
 
 `pub` makes a declaration visible to other packages. The standard
 library (`std/…`) and the platform SDK (`platform/…`) come with the
 CLI: import a package and use it. A file named `tray_linux.asuka` is
-part of its package only on Linux, and `@platform == .linux` is a
-constant, so what's for one platform isn't in the others' builds;
+part of its package only on Linux, and `@target == .linux` is a
+constant, so what's for one target isn't in the others' builds;
 `@debug`, true under `asuka dev`, leaves what's for development out of a
 release.
 [Files, packages and imports](https://asuka.egoist.dev/docs/language/packages), [the standard
 library and the platform SDK](https://asuka.egoist.dev/docs/stdlib), [code for one
-platform](https://asuka.egoist.dev/docs/language/control-flow#code-for-one-platform), [code for
+target](https://asuka.egoist.dev/docs/language/control-flow#code-for-one-target), [code for
 development builds](https://asuka.egoist.dev/docs/language/control-flow#code-for-development-builds)
 
 #### Tests
@@ -252,7 +252,7 @@ shows a view, and the test taps, types and checks what it shows.
 #### Next
 
 - [The language reference](https://asuka.egoist.dev/docs/language): each part in full,
-  from types and their methods to styles, navigation and native code.
+  from types and their methods to styles, navigation and platform code.
 - [Components](https://asuka.egoist.dev/docs/components): the elements apps are made of.
 - [Concepts](https://asuka.egoist.dev/docs/concepts): what updates, owners, the main thread.
 
@@ -264,19 +264,19 @@ its files see each other's declarations without importing anything.
 one to its file ([What's private](https://asuka.egoist.dev/docs/language/declarations#whats-private)).
 
 ```asuka
-import std/http                 // the standard library
-import platform/camera          // the platform SDK
-import @acme/charts               // a dependency (asuka add @acme/charts)
+import std/json                   // the standard library
+import platform/camera            // the platform SDK
+import charts                     // a dependency (asuka add https://github.com/acme/charts)
 import ./components               // a package beside this one
 import ./model.{Message, Folder}  // names used without the package's name
 import ./theme as t               // a shorter name
 import ../model                   // a package a directory up
 ```
 
-A package's names are used through it: `http.get(url)`,
-`components.Card("Hi")`. A package is named by its path's last segment;
-one whose name isn't a name (`@acme/line-charts`) is imported with
-`as`. The prelude (the built-in types, elements and functions) needs no
+A package's names are used through it: `json.encode(v)`,
+`components.Card("Hi")`. A package is named by its path's last segment,
+and a dependency by its name in `asuka.toml`; `as` gives one another
+name. The prelude (the built-in types, elements and functions) needs no
 import. [The standard library and the platform SDK](https://asuka.egoist.dev/docs/stdlib) lists
 the `std/...` and `platform/...` packages, which come with the CLI; no
 other package can be named under `std/` or `platform/`.
@@ -321,13 +321,13 @@ XID_Continue, as in Swift, Rust and Python). Names that look the same
 are the same name: they're compared in Unicode's NFC form, so an `é`
 typed as one character and one typed as an `e` and an accent are one.
 
-#### Files for one platform
+#### Files for one target
 
-A file whose name ends in a platform's suffix is part of its package
-only when the app is built for that platform: `_ios`, `_android`,
+A file whose name ends in a target's suffix is part of its package
+only when the app is built for that target: `_ios`, `_android`,
 `_macos`, `_windows`, `_linux` and `_web`, and `_desktop` (macOS,
 Windows and Linux) and `_mobile` (iOS and Android) for several. The
-platforms' files may each declare the same names, which the package's
+targets' files may each declare the same names, which the package's
 other files use as they would any:
 
 ```asuka
@@ -345,24 +345,24 @@ pub fn confirm() { accessibility.announce("Done") }
 pub fn confirm() {}
 ```
 
-A name is declared once on each platform: in a file every platform has,
-or in a file for each platform that has it. One declared in a file
-every platform has and in a platform's, or in two files a platform has
+A name is declared once on each target: in a file every target has,
+or in a file for each target that has it. One declared in a file
+every target has and in a target's, or in two files a target has
 both of (`feedback_desktop.asuka` and `feedback_linux.asuka`), is an error,
-whichever platform the app is built for. A file whose name is only the
+whichever target the app is built for. A file whose name is only the
 suffix (`linux.asuka`) is a file like any other.
 
 Every package goes by its files' names alike: the app's, its
-dependencies', the standard library's. What's built is a platform's:
-`asuka dev` and `asuka build` build for the platform they run the app
-on, `asuka test` for iOS unless `--platform` says another, and a program
+dependencies', the standard library's. What's built is a target's:
+`asuka dev` and `asuka build` build for the target they run the app
+on, `asuka test` for iOS unless `--target` says another, and a program
 for the computer it runs on (or `--target`'s). `asuka check` checks
-each platform's files, and says which platforms an error is on when
-it's not every one's: a name only some platforms' files declare is an
-error where the others use it. An editor reads a platform's file with
-that platform's files, and the others with iOS's, and shows every
-platform's errors. For code that differs by platform within a file,
-there's [`@platform`](https://asuka.egoist.dev/docs/language/control-flow#code-for-one-platform).
+each target's files, and says which targets an error is on when
+it's not every one's: a name only some targets' files declare is an
+error where the others use it. An editor reads a target's file with
+that target's files, and the others with iOS's, and shows every
+target's errors. For code that differs by target within a file,
+there's [`@target`](https://asuka.egoist.dev/docs/language/control-flow#code-for-one-target).
 
 #### Apps, programs and libraries
 
@@ -378,7 +378,7 @@ an app or a program is made of has an entry; a `main` in a package it
 imports is a function like any other. See [Programs](https://asuka.egoist.dev/docs/programs).
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   print("Hello, {os.args().first() ?? "world"}!")
@@ -458,7 +458,7 @@ let table = row("asuka", 12500, 0.4) // asuka     12,500   40.0%
 ```
 
 A width counts characters (code points), not how wide a terminal draws
-them: `std/term`'s `textWidth`, `padEnd` and `fit` count its columns
+them: `std/text`'s `width`, `padEnd` and `fit` count its columns
 (Chinese, Japanese and Korean characters and emoji take two),
 [Programs](https://asuka.egoist.dev/docs/programs#an-aligned-table).
 
@@ -941,6 +941,31 @@ nothing. It's the main thread's, as state is: `spawn`'s block and a
 (the compiler says which); read it first and pass the value. When
 `asuka dev` reloads the app, a file's vars are made again from their
 initializers, as its lets are; state keeps its values.
+
+A file's `let` that's computed from nothing the app changes as it runs
+(no state, no file's var, no files, clock or network, no device
+settings) is **made at build time**: `asuka check`, `build`, `dev`,
+`test`, `run` and the editor compute it, and the program starts with it made, as it
+does with a literal. A compiled regex, a table built from a list, a
+parsed date cost the app nothing as it starts, and one that would fail
+fails the build, where it's written
+([constant-throws](https://asuka.egoist.dev/docs/errors/constant-throws)):
+
+```asuka
+import std/regex
+
+let word = regex.must("[a-z]+")                         // compiled once, by the build
+let squares = (1..10).map(n => n * n)
+let byLength = ["one", "three", "five"].grouped(by: s => s.count())
+
+fn isWord(s: string) -> bool = word.matches(s)
+```
+
+A value is made at build time only when nothing the app could see
+changes because of it, and it reads nothing that could differ as the
+app starts; the rest are made as the program starts, as before, with
+nothing to write. A value that isn't data (a closure, a database, a
+platform object) is made as the program starts too.
 
 #### Structs
 
@@ -1690,29 +1715,29 @@ fn tally(words: [string]) -> ([string: int], [int: [string]]) {
 }
 ```
 
-#### Code for one platform
+#### Code for one target
 
-`@platform` is the platform the app is built for, a `Platform`:
+`@target` is the target the app is built for, a `Target`:
 `.iOS`, `.android`, `.macOS`, `.windows`, `.linux` or `.web`. It's a
 constant, known as the app compiles: it isn't tracked, and it goes
 wherever a value does, a file's top level and a component's body
-included. A branch it decides that a platform doesn't take is no part
-of that platform's build: not its code, not its strings, not its
+included. A branch it decides that a target doesn't take is no part
+of that target's build: not its code, not its strings, not its
 views.
 
 ```asuka
 import platform/device
 
-let saveKey = if @platform == .macOS { "⌘S" } else { "Ctrl+S" }
+let saveKey = if @target == .macOS { "⌘S" } else { "Ctrl+S" }
 
 component Toolbar {
   prop link: string
 
   Row {
-    if @platform == .iOS || @platform == .android {
+    if @target == .iOS || @target == .android {
       Button("Share") { on press { device.share(link) } }
     }
-    match @platform {
+    match @target {
       .macOS | .windows | .linux => Text("Save with {saveKey}")
       _ => Text("Saved as you go")
     }
@@ -1720,20 +1745,20 @@ component Toolbar {
 }
 ```
 
-That's so of an `if` and its `else if`s, of a `match @platform` (which
+That's so of an `if` and its `else if`s, of a `match @target` (which
 needn't cover `.unknown`: it's never that), of `&&`, `||` and `!` over
-`@platform`'s comparisons, and of an `if` among views, whose other
+`@target`'s comparisons, and of an `if` among views, whose other
 branch's views never exist. Every branch is still checked, whichever
-platform the app is built for: a platform's APIs are the same
-declarations on every platform, so a mistake in the Linux branch is an
-error when you build for iOS too. For declarations of a platform's
+target the app is built for: a package's APIs are the same
+declarations for every target, so a mistake in the Linux branch is an
+error when you build for iOS too. For declarations of a target's
 own, a file of its own is often clearer: see [Files for one
-platform](https://asuka.egoist.dev/docs/language/packages#files-for-one-platform).
+target](https://asuka.egoist.dev/docs/language/packages#files-for-one-target).
 
-`environment().platform` is the platform a view runs on, as the system
-says it (and as a test's `mount(…, platform:)` does): it's tracked, for
-views. What to build for a platform is `@platform`'s. An Apple TV app
-is built from the iOS app (`@platform` is `.iOS` there): a TV is
+`environment().target` is the target a view runs on, as the system
+says it (and as a test's `mount(…, target:)` does): it's tracked, for
+views. What to build for a target is `@target`'s. An Apple TV app
+is built from the iOS app (`@target` is `.iOS` there): a TV is
 `environment().tv`'s to tell ([TVs](https://asuka.egoist.dev/docs/tv)); an Apple Watch app
 too, and a watch is `environment().watch`'s ([Apple
 Watch](https://asuka.egoist.dev/docs/watch)).
@@ -1743,7 +1768,7 @@ Watch](https://asuka.egoist.dev/docs/watch)).
 `@debug` is whether the app is a development build, a `bool`: true
 under `asuka dev`, `asuka run` and `asuka test`, false in what `asuka
 build` and `asuka publish` make. It's a constant too, folded as
-`@platform` is: what a release doesn't take, a debug menu, a staging
+`@target` is: what a release doesn't take, a debug menu, a staging
 server's address, logging you need only while you work, is no part of
 it.
 
@@ -1755,17 +1780,17 @@ component About {
 
   Column {
     Text("Version {version}")
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Development build, talking to {server}")
     }
   }
 }
 ```
 
-`!@debug` folds as well, and so do `&&` and `||` of it with `@platform`'s
+`!@debug` folds as well, and so do `&&` and `||` of it with `@target`'s
 comparisons. What follows a branch that's taken and returns is left out
 too: after `if !@debug { return cached }`, the rest of the block isn't
-in a release. That's so of `@platform`'s branches as well. Both branches are checked in every build, so the release
+in a release. That's so of `@target`'s branches as well. Both branches are checked in every build, so the release
 branch can't break unseen while you develop in the other one.
 
 Tests are a development build, as `asuka dev`'s is: `asuka test
@@ -1914,13 +1939,13 @@ component Card(title: string) {
 Card("Plan") { padding: 8; width: 240 }   // padding 8, radius 12
 ```
 
-So does one whose body is an `if` on `@platform` (or `@debug`) with an
+So does one whose body is an `if` on `@target` (or `@debug`) with an
 `else`, each branch one element: a build compiles one of them, and the
 caller's style goes on it.
 
 ```asuka
 component Player(source: string) {
-  if @platform == .windows || @platform == .linux {
+  if @target == .windows || @target == .linux {
     CanvasPlayer(source)
   } else {
     NativePlayer(source)
@@ -2424,7 +2449,7 @@ async fn loadThread(id: string) throws -> Thread {
   ```
 - `spawn { … }` runs a block on another thread, for work that would hold
   the main thread up (parsing, image processing). It may use values only,
-  not state, a file's vars, stores, views, native objects or C pointers,
+  not state, a file's vars, stores, views, platform objects or C pointers,
   nor a file's `let` that holds one (a database): the compiler says so
   if it does. On
   the web it runs on one of the page's Web Workers, which make the
@@ -2498,7 +2523,7 @@ store Notes {
   `throws` fn throws, comes back as a value. Inside the worker they're
   ordinary functions that don't await; its other fns are its own.
 - What crosses is what `spawn` takes: values, never state, stores,
-  views, closures or native objects; a worker's fns don't read the main
+  views, closures or platform objects; a worker's fns don't read the main
   thread's state either. It may make and keep a C handle of its own (an
   [extern type](https://asuka.egoist.dev/docs/c#types-c-owns), a database it opens): it never
   leaves the worker, and it's released there.
@@ -2852,6 +2877,81 @@ Boundary {
 }
 ```
 
+#### The errors a function throws
+
+The compiler works out which errors each function can throw: what it
+throws itself, what the functions it calls with `try` throw, less what
+its catches take. A `catch` chain that takes all of them takes
+everything, so the function around it doesn't throw, and a catch
+expression of one goes where a `try` can't, as one with `catch e`
+does:
+
+```asuka
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 503)
+}
+
+fn status(online: bool) -> string {   // no throws: every error send throws is taken
+  do {
+    return "sent {try send(online: online)}"
+  } catch MailError.offline {
+    return "offline"
+  } catch MailError.server(code) {
+    return "the server said {code}"
+  }
+}
+
+fn describe(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {                    // no _: its arms take what send throws
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+```
+
+A catch that leaves one out is what it was: the function must throw,
+and the compiler says what gets past (`ParseError gets past them`). An
+error made with `Error("…")`, one a closure or an interface's method
+throws, and one a platform package's own code throws can be any
+error: only a catch that takes everything takes it. A fault (an
+overflow, an index out of range) is in no set either: it goes on past
+a catch chain that doesn't take everything, and a `match` without `_`
+throws it on, to the nearest catch that takes everything or the
+`Boundary`.
+
+`throws(MailError, ParseError)` says the set, for a function whose
+callers should be able to count on it (a package's `pub` one): its body
+may throw only those (the compiler says which other one it found:
+[undeclared-error](https://asuka.egoist.dev/docs/errors/undeclared-error)), and its callers see
+those, whatever its body comes to throw. Without the parentheses, the
+set is what the body throws. `asuka doc` and the editor's hover show it
+either way: `fn readDir(path: string) throws(FsError) -> [Entry]`.
+
+```asuka
+enum MailError: Error {
+  offline
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+pub fn send(text: string) throws(MailError, ParseError) {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  throw MailError.offline
+}
+```
+
 ### Styles
 
 Every element takes the style props: layout first (`direction`,
@@ -3185,9 +3285,9 @@ component ShareLink(link: string) {
 }
 ```
 
-What code the app has on each platform is `@platform`'s, a constant
+What code the app has for each target is `@target`'s, a constant
 known as the app compiles ([Code for one
-platform](https://asuka.egoist.dev/docs/language/control-flow#code-for-one-platform)): `environment().platform`
+target](https://asuka.egoist.dev/docs/language/control-flow#code-for-one-target)): `environment().target`
 is the one a view runs on, tracked like the rest of its environment.
 
 `useKeys` and the `on…` registrations are items of a component's body
@@ -3287,31 +3387,35 @@ See [Navigation](https://asuka.egoist.dev/docs/navigation).
 (`locales/en.json`, `de.json`, ...), checked when the app compiles: a
 missing key or argument, or one of the wrong type, is an error. A message
 said in a binding follows the app's language, so switching it
-(`i18n.setLocale("de")`, std/i18n) changes what's shown, and a language
+(`locale.set("de")`, platform/locale) changes what's shown, and a language
 written right to left lays the app out from the right. See
 [Languages](https://asuka.egoist.dev/docs/i18n).
 
-### Native code
+### Platform code
 
-What only the platform can do goes in a native package, declared in
-Asuka and implemented in each platform's own language:
+What only a target's own code can do goes in a platform package,
+declared in Asuka and implemented in each target's own language:
 
 ```asuka
-pub native interface Haptics {
+pub platform interface Haptics {
   fn impact(style: Feedback)
 }
 
-pub native component MapView(region: Region) {
+pub platform component MapView(region: Region) {
   prop pins: [Pin] = []
   event regionChanged(region: Region)
 }
 ```
 
-Making a module and calling it may fail (its platform may have no code
+Making a module and calling it may fail (a target may have no code
 for it), so both take `try`: `let h = try Haptics()`, `try
-h.impact(.light)`. `asuka native generate` writes the Swift, Kotlin,
-JavaScript and C each platform implements. See [Native
+h.impact(.light)`. `asuka platform generate` writes the glue to the
+Swift, Kotlin, JavaScript and C each target implements. See [Platform
 packages](https://asuka.egoist.dev/docs/native).
+
+`platform` is a keyword only before `fn`, `async`, `interface`,
+`component` or `(`; elsewhere it's a name, and `import platform/camera`
+is an import as any other.
 
 C is called directly. `extern` declarations say what a C function
 takes and gives back, in C's types, and Asuka sees each as one of its
@@ -3333,6 +3437,11 @@ An `extern type` is a pointer C gives, freed by its release as the last
 reference goes; an `extern struct` crosses by value; a function passed
 to C is a callback. `asuka.toml`'s `[c]` says what C the app compiles
 and links. See [C from Asuka](https://asuka.egoist.dev/docs/c).
+
+A package that declares any of these (a `platform interface` or
+`platform component`, an `extern` declaration, `[c]`), or imports a
+package that does, is a platform package; every other package is pure
+([Packages](https://asuka.egoist.dev/docs/packages#pure-packages-and-platform-packages)).
 
 ### Tests
 
@@ -3369,7 +3478,7 @@ action:)`, `refresh`, `scrollTo`, `back`, `dismiss`, `pickDate`, `pickRange`, `r
 
 Tests go in any file, and in a package's **test files**, whose names
 end in `_test.asuka` (`parser_test.asuka`; `tray_linux_test.asuka` for
-one platform). A test file's declarations and imports, its fixtures and
+one target). A test file's declarations and imports, its fixtures and
 helpers, are part of the package only when its own tests run (`asuka
 test`, `asuka check`, an editor): a build has none of them, nor any
 `test`, `bench` or `preview` block ([Previews](https://asuka.egoist.dev/docs/language/components#previews)),
@@ -3416,6 +3525,7 @@ bench "fib 20" {
 - cannot-infer-type: the compiler can't tell a value's type from what's written. Write the type where the value goes: `let ids: [int] = []`, `Type.case`, `f<T>(…)`.
 - cleanup-reads-what-it-follows: an effect's cleanup that reads what the effect follows. Keep the run's value in a `let` and read that in the cleanup: `let r = room`, then `cleanup { leave(r) }`.
 - closure-keeps-itself: a closure that calls itself through the variable it's stored in. Declare a function in the block instead, `fn name(…) { … }`: it can call itself.
+- constant-throws: a value made at build time throws. Fix the value (a pattern, a format, a number in text), or handle the failure where the value is made: `try?` with a fallback (`??`).
 - constraint-not-met: a type that lacks what a generic or a method needs of it. Use a type that has it (an id instead of the whole value), or give the type what's missing.
 - deprecated-syntax: a form the language replaced, which `asuka fmt` rewrites. Run `asuka fmt -w`, or write `style: name`.
 - duplicate-declaration: a name declared twice in one place. Rename one, or remove the one you don't need.
@@ -3424,7 +3534,7 @@ bench "fib 20" {
 - effect-writes-what-it-follows: an effect that writes state it reads. Keep it in range where it's declared (`state n: int = min(n ?? 0, 3)`), follow something else (`effect(other) { … }`, `state x(other) = …`), or write it in the handler that changes what it reads.
 - embed-file: `embed` of a file the package doesn't have. Fix the path, or add the file to the package.
 - extension-conflict: an extension that adds a name the type already has, or another extension adds. Name the method otherwise, or keep one of the extensions.
-- fn-body: a function without its body, or with one it can't have. Write the body (`{ … }` or `= expression`), or drop it from a native or extern declaration.
+- fn-body: a function without its body, or with one it can't have. Write the body (`{ … }` or `= expression`), or drop it from a platform or extern declaration.
 - follows-nothing: `state x()` with nothing to follow. Name what to follow, `state x(a) = …`, or write `state x = peek(…)`.
 - format-spec: an interpolation's format that doesn't fit its value. Write the format for the value's type, as the message says: `{n:>6}`, `{x:.2f}`, `{n:#x}`, `{name:<12}`.
 - group-not-calls: `load (…)` of what isn't each a call. Group the calls only (`load (api.user(id), api.posts(id))`), and pass the values to them, or beside the load.
@@ -3440,10 +3550,10 @@ bench "fib 20" {
 - invalid-constant: a value made when the app compiles that isn't a literal, or doesn't parse. Pass the literal itself, and fix what the message says doesn't parse.
 - invalid-declaration: a declaration written in a form its place doesn't take. Write it in the place's form: `let name = value` for a type's constant, a `static fn` for one that needs the type's parameters.
 - invalid-define: a `@define` the build gives no value of its type for. Give the key a value in asuka.toml's `[defines]` (or with `--define`), or write a default: `@define("API_URL", "https://example.com")`.
-- invalid-entry: a program's `fn main` declared otherwise than it runs. Declare `fn main() { … }`, and read the arguments with std/os.
+- invalid-entry: a program's `fn main` declared otherwise than it runs. Declare `fn main() { … }`, and read the arguments with platform/os.
 - invalid-extension: an `extend` of what can't be extended, or in a form it doesn't take. Extend a named type, or declare a function instead.
 - invalid-extern: an extern declaration C can't stand behind. Declare the release function `extern fn close(x: T)`, and the rest as C has it.
-- invalid-flag-spec: a type `flag.parse` can't read a command line into. Give each switch a default (`verbose: bool = false`), and options the types the message lists.
+- invalid-flag-spec: a type `flag.parse` (and `os.flags`) can't read a command line into. Give each switch a default (`verbose: bool = false`), and options the types the message lists.
 - invalid-for: a `for` over something it doesn't go over. Go over what the message says: `0..<n`, `m.keys()`, `for await x in stream`.
 - invalid-literal: a number, a color, a duration or an escape that isn't written right. Write the literal in one of its forms, as the message says.
 - invalid-modifier: `pub`, `mut`, `async`, `throws` or type parameters where they don't apply. Drop the modifier the message names.
@@ -3471,7 +3581,7 @@ bench "fib 20" {
 - missing-try: a call of a function that throws without `try`. Write `try f(…)`, `try? f(…)` for `none` on an error, or `try f(…) catch { fallback }`.
 - missing-type: a declaration whose type must be written. Write the type: `prop size: int`, `prop size = 12`, `state n: int = …`.
 - mixed-numbers: an operator on numbers of two types. Convert one side to the other's type: `int(level) + offset`, `float(n) * 0.5`, `u8(n)` (which throws when n doesn't fit; `u8(truncating: n)` keeps its low bits).
-- native-type: a native component's prop or event of a type the platform's view can't take. Use data the platform's code can read; report what happens with an event.
+- native-type: a platform component's prop or event of a type the platform's view can't take. Use data the platform's code can read; report what happens with an event.
 - no-children: children given to an element that takes none, or not those. Put the views in a container (`Column`, `Row`), or beside the element.
 - no-such-operator: an operator other languages have and Asuka doesn't. Write `x += 1`, `if a { b } else { c }`, or `a < b && b < c`.
 - no-value: something used as a value that gives none. Give the `if` an `else`, end the block with the value, or use a function that returns one.
@@ -3516,6 +3626,7 @@ bench "fib 20" {
 - tr-in-package: `tr` in a package that isn't the app. Take the text as a parameter, and let the app pass `tr.key()`.
 - type-arguments: the wrong number of type arguments. Give as many types as it declares: `Set<int>`, `Page<Item>`.
 - type-mismatch: a value of another type than the one expected. Give a value of the type expected, or convert it: `float(n)`, `int(x)`, `"{n}"`.
+- undeclared-error: a function throws an error its throws(…) doesn't name. Name it in `throws(…)`, catch it in the function, or leave the parentheses out (`throws`), so the set is what the body throws.
 - undefined-name: a name nothing declares where it's used. Fix the spelling (the message suggests a name close to it), import the package that declares it, or declare it.
 - unexpected-block: a block after a call that takes none. Pass the values in the parentheses, and drop the block.
 - unhandled-error: an error that can leave where nothing takes it. Mark the function `throws`, or catch the error: `try … catch { fallback }`, `do { } catch { }`, `try?`.
@@ -3530,5 +3641,5 @@ bench "fib 20" {
 - wide-fanout: one write ran more than 1,000 bindings and lets, more than once. Read what a row shows by its path (`todos[i].done`, `for t in todos key t.id`), or a set's `contains`, so a write runs only what reads it.
 - worker-captures-state: a worker that reads the main thread's state. Read the state (or the var) on the main thread and pass its value to a `pub fn`.
 - worker-misuse: a worker's own values read from outside, or a worker made or called where it can't be. Return the value from a `pub fn`, and call it with `await`.
-- write-in-binding: state written where the UI follows it. Write state in a handler (`on press { … }`), a fn, a task or an effect.
+- write-in-binding: state written where the UI follows it. Write state in a handler (`on press { … }`), a fn, a task or an effect, and call what writes it from there too.
 - write-in-memo: state written while a `let` is computed. Write state in a handler, a fn, a task or an effect; a `let` only reads.

@@ -1,6 +1,6 @@
 // The stories the user saved, kept on the device.
 
-import std/storage
+import platform/storage
 
 store Saved {
   let kept = storage.Value<[Story]>("saved", [])

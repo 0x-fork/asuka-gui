@@ -1,6 +1,6 @@
-// std/sqlite on the runner: SQLite (std/sqlite's [c]) linked into it, as
-// the program imports std/sqlite.
-import std/sqlite
+// platform/sqlite on the runner: SQLite (platform/sqlite's [c]) linked into it, as
+// the program imports platform/sqlite.
+import platform/sqlite
 
 struct Note {
   id: int

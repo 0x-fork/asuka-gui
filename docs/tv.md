@@ -7,7 +7,7 @@ button presses what has it. The platform's focus engine does that,
 over the app's views: UIKit's on tvOS, Android's on a TV.
 
 The same code runs on the TV. Apple TV's app is built from the iOS
-app's code, so it's `@platform == .iOS` there, as with iPad; Android
+app's code, so it's `@target == .iOS` there, as with iPad; Android
 TV's is the Android app, one build for phones and TVs.
 `environment().tv` tells you the app is on a TV, to make a screen
 bigger or simpler for a room's distance.
@@ -15,14 +15,14 @@ bigger or simpler for a room's distance.
 ## Apple TV
 
 ```sh
-asuka dev --platform tvos .                # an Apple TV simulator, reloaded on save
-asuka build --platform tvos --simulator .  # a release .app for the simulator
-asuka build --platform tvos .              # an .ipa for Apple TVs, in dist/tvos
-asuka publish --platform tvos .            # built and uploaded to TestFlight
-asuka publish --platform tvos --update .   # an update of the app's code, over the air
+asuka dev --target tvos .                  # an Apple TV simulator, reloaded on save
+asuka build --target tvos --simulator .    # a release .app for the simulator
+asuka build --target tvos .                # an .ipa for Apple TVs, in dist/tvos
+asuka publish --target tvos .              # built and uploaded to TestFlight
+asuka publish --target tvos --update .     # an update of the app's code, over the air
 ```
 
-`asuka dev --platform tvos` runs the app on an Apple TV simulator: the
+`asuka dev --target tvos` runs the app on an Apple TV simulator: the
 one booted, else an Apple TV 4K's, which it boots (`--device` names
 another). Xcode installs the tvOS simulator with its tvOS platform:
 Xcode › Settings › Components, or `xcodebuild -downloadPlatform tvOS`.
@@ -30,14 +30,14 @@ In the simulator, the arrow keys are the remote's, Return its center
 button and Escape its Menu (Back) button; Window › Show Apple TV Remote
 shows the remote itself.
 
-`asuka build --platform tvos` signs the app with a tvOS provisioning
+`asuka build --target tvos` signs the app with a tvOS provisioning
 profile for its ID (`--profile` picks one; App Store by default, or
 `--distribution`), as an iOS build signs with an iOS one: make one at
 developer.apple.com (Profiles › + › tvOS), since the iPhone app's
 profile doesn't sign the Apple TV app. Apps run on tvOS 17 and later.
 
-`asuka publish --platform tvos` builds the `.ipa` and uploads it to App
-Store Connect, as `--platform ios` does, with the same key and options
+`asuka publish --target tvos` builds the `.ipa` and uploads it to App
+Store Connect, as `--target ios` does, with the same key and options
 (`--groups`, `--review`, `--notes`, `--file`):
 [Publishing](shipping.md#publishing). The Apple TV app is a platform of
 the iPhone app's record, with its bundle ID and in-app purchases: add
@@ -48,21 +48,21 @@ Between store releases the Apple TV app takes updates of its code over
 the air, as a phone app does ([Updates of the app's
 code](shipping.md#phones-updates-of-the-apps-code)): a build made with
 `asuka.toml`'s `[updates]` checks for them with `platform/update`, and
-`asuka publish --platform tvos --update` signs the app's code and
-uploads it where `[updates]` says (`asuka build --platform tvos
+`asuka publish --target tvos --update` signs the app's code and
+uploads it where `[updates]` says (`asuka build --target tvos
 --update` writes it in `dist/tvos/updates`, for a server of your own).
 An Apple TV's updates are apart from an iPhone's: an Apple TV build has
 a native side of its own (fewer parts of the host, only the packages
 built for tvOS), so an update is made for one or the other, and each
-takes only its own; publish a change for both with `--platform ios` and
-`--platform tvos`. Android TV takes the Android app's updates, as it's
+takes only its own; publish a change for both with `--target ios` and
+`--target tvos`. Android TV takes the Android app's updates, as it's
 the same build.
 
 An Apple TV app can keep files in its caches alone: tvOS gives apps no
 Application Support or Documents, and may clear the caches while the
-app isn't running. So on Apple TV `fs.appDir()`, `std/sqlite`'s
+app isn't running. So on Apple TV `fs.appDir()`, `platform/sqlite`'s
 databases and downloaded updates are there, and what must last belongs
-in `std/storage` (small values), iCloud (`platform/icloud`) or a server.
+in `platform/storage` (small values), iCloud (`platform/icloud`) or a server.
 
 The app's icon on Apple TV is a layered image, 5 by 3: Asuka makes it
 from `asuka.toml`'s `icon`, the icon in the middle of its corner's
@@ -98,7 +98,7 @@ the one app to phones and TVs, and the banner the TV launcher shows,
 
 To try it, make an Android TV emulator in Android Studio's Device
 Manager (a TV device, an Android TV or Google TV system image) and run
-`asuka dev --platform android --device <its name> .`. The emulator's
+`asuka dev --target android --device <its name> .`. The emulator's
 arrow keys are the D-pad, Return its center and Escape Back.
 
 ## The remote
@@ -203,10 +203,12 @@ crop: tvOS reports it in `environment()`'s insets.
 
 ## Packages on Apple TV
 
-The standard library's packages run on Apple TV as on an iPhone, those
-with native code too (`std/http`, `std/websocket`, `std/sqlite`,
-`std/store`, `std/svg`). Of the platform SDK's, those whose services
-tvOS has run there, some with less than on a phone:
+The standard library runs on Apple TV as on an iPhone (`std/svg`'s
+views too), and so do the platform SDK's packages for files, the
+network and data (`platform/fs`, `platform/http`, `platform/websocket`,
+`platform/sqlite`, `platform/store`). Of the platform SDK's others,
+those whose services tvOS has run there, some with less than on a
+phone:
 
 | Package | On Apple TV |
 |---|---|
@@ -241,10 +243,9 @@ camera or microphone of its own), `compose`, `contacts`, `dialog`,
 iPhone. Their calls throw `unsupported`, or answer that there's none
 (`biometric.check`).
 
-## Native packages on tvOS
+## Platform packages on tvOS
 
-
-A native package's Swift is built for tvOS when its `Package.swift`
+A platform package's Swift is built for tvOS when its `Package.swift`
 names tvOS among its platforms (or names none):
 
 ```swift
@@ -253,6 +254,6 @@ platforms: [.iOS("16.0"), .tvOS("17.0"), .macOS("11.0")],
 
 One that doesn't is left out of the tvOS build, and its module throws
 `unsupported` there, as where a package has no code at all
-([Native code](native.md#ios-and-macos-swift)). Its Swift uses
+([Platform packages](native.md#ios-and-macos-swift)). Its Swift uses
 `#if os(tvOS)` where tvOS's UIKit differs, and `tvOS.entitlements`
 beside `Package.swift` holds what it needs of a TV app.

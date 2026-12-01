@@ -1,26 +1,25 @@
-// std/term's text widths: the columns a terminal gives CJK text, emoji
-// and marks (escape codes none), and padding, truncating and tables by
-// them (core/src/std/term.c over core/src/rt/unicode.c).
+// std/text's widths: the columns a terminal gives CJK text, emoji and
+// marks (escape codes none), and padding, truncating and tables by them
+// (core/src/std/term.c over core/src/rt/unicode.c).
 
-import std/term
+import std/text
 
 test "widths" {
   for s in ["abc", "日本語", "한국어", "ｶﾀｶﾅ", "e\u{301}", "👍🏽", "👨‍👩‍👧", "🇯🇵", "❤", "❤\u{fe0f}", "\u{1b}[31mred\u{1b}[39m", "a\tb"] {
-    print("{term.textWidth(s)} {s.count()} {s.graphemes().count()}")
+    print("{text.width(s)} {s.count()} {s.graphemes().count()}")
   }
-  term.setColors(.always)
-  print(term.unstyled(term.bold(term.red("中文"))))
+  print(text.unstyled(text.Style(color: .red, bold: true).paint("中文")))
 }
 
 test "pad, truncate, fit" {
-  print("[{term.padEnd("中文", 6)}] [{term.padStart("中文", 6)}] [{term.center("中", 5)}]")
-  print("[{term.truncate("東京都千代田区", 9)}] [{term.truncate("hello world", 8)}] [{term.truncate("東京", 3, ellipsis: "")}]")
-  print("[{term.fit("東京都千代田区", 6)}] [{term.fit("42", 5, align: .end)}]")
+  print("[{text.padEnd("中文", 6)}] [{text.padStart("中文", 6)}] [{text.center("中", 5)}]")
+  print("[{text.truncate("東京都千代田区", 9)}] [{text.truncate("hello world", 8)}] [{text.truncate("東京", 3, ellipsis: "")}]")
+  print("[{text.fit("東京都千代田区", 6)}] [{text.fit("42", 5, align: .end)}]")
 }
 
 test "a table" {
-  print(term.table([["Name", "City", "Score"], ["王小明", "北京", "98"], ["Ana", "Lisboa 🇵🇹", "7"], ["佐藤", "東京"]], align: [.start, .start, .end]))
-  print(term.table([["id", "description"], ["1", "一个很长很长的描述"]], width: 14))
+  print(text.table([["Name", "City", "Score"], ["王小明", "北京", "98"], ["Ana", "Lisboa 🇵🇹", "7"], ["佐藤", "東京"]], align: [.start, .start, .end]))
+  print(text.table([["id", "description"], ["1", "一个很长很长的描述"]], width: 14))
 }
 
 // Output:

@@ -22,9 +22,11 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/asuka/internal/pkgs"
+	"github.com/egoist/asuka/lang/compile"
 )
 
 // Options configure a server.
@@ -72,6 +74,15 @@ type server struct {
 
 	// Dependency resolution, by project directory (asuka.toml's).
 	imports map[string]*pkgs.Imports
+
+	// buildTime computes the values a package makes at build time, for
+	// constant-throws (consts.go), once the runner is built.
+	buildTime *compile.BuildTime
+	runner    struct {
+		sync.Mutex
+		path     string
+		building bool
+	}
 
 	events chan func()
 	done   chan struct{}

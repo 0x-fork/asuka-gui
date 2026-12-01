@@ -23,8 +23,8 @@ interface Twice {
   fn one() -> int = 1 // ERROR "method one is declared twice in Twice"
 }
 
-native interface Haptics {
-  fn buzz() = print("buzz") // ERROR "a native interface's methods have no bodies"
+platform interface Haptics {
+  fn buzz() = print("buzz") // ERROR "a platform interface's methods have no bodies"
 }
 
 struct Square {

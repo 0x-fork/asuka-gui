@@ -1,9 +1,9 @@
-// std/net over real sockets on 127.0.0.1, on the VM and compiled to C:
+// platform/net over real sockets on 127.0.0.1, on the VM and compiled to C:
 // a line server and its clients, a length-prefixed binary message, a
 // UDP round trip, a cancelled read whose bytes the next read gets, and
 // closing a server, which cancels its handlers (their defers run).
 
-import std/net
+import platform/net
 
 test "a line server" {
   let server = try await net.serve(0, c => {

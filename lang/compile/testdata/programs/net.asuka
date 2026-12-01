@@ -1,7 +1,7 @@
 // exit: 0
 // A line server and its client in one program: the server is main's,
 // still serving as main returns, and the program ends all the same.
-import std/net
+import platform/net
 
 async fn main() throws {
   let server = try await net.serve(0, c => {

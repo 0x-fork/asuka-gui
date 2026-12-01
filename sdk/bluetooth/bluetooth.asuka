@@ -24,6 +24,7 @@
 // peripherals a test adds, and centrals that read the app's services.
 
 import std/time
+import platform/clock
 
 /// The adapter's state.
 pub enum State {
@@ -404,7 +405,7 @@ struct Advertising {
 }
 
 /// The platform's Bluetooth.
-native interface Adapter {
+platform interface Adapter {
   fn state() -> State
   async fn watchState(changed: fn(State))
   /// Asks for the app's Bluetooth permission (the first time).
@@ -1131,7 +1132,7 @@ pub store FakeBluetooth {
 
   fn peripheral(device: string) -> FakePeripheral? = peripherals.find(p => p.id == device)
 
-  fn advertisement(p: FakePeripheral) -> Advertisement = Advertisement(device: Device(id: p.id, name: p.name), rssi: p.rssi, localName: p.name, services: p.advertised.map(u => uuid(u)), connectable: p.connectable, time: time.now())
+  fn advertisement(p: FakePeripheral) -> Advertisement = Advertisement(device: Device(id: p.id, name: p.name), rssi: p.rssi, localName: p.name, services: p.advertised.map(u => uuid(u)), connectable: p.connectable, time: clock.now())
 
   /// The adapter turned on or off, allowed or not.
   pub fn setState(s: State) {

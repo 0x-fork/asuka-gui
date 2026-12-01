@@ -538,7 +538,7 @@ static inline ak_str *ak_strbuf_str(ak_strbuf *buf, size_t n) {
 	s->data[n] = 0;
 	return s;
 }
-// Buffered output: std/os's Writer (os.writer(.stdout)). Each stream,
+// Buffered output: platform/os's Writer (os.writer(.stdout)). Each stream,
 // stdout (1) and stderr (2), has one buffer, the main thread's, which
 // every writer of it shares: put appends to it, and it's written out
 // when it fills, on flush, before anything else is written to its

@@ -2,7 +2,7 @@
 
 package e2e
 
-// SQLite in a release build: linked into the app (std/sqlite's C), with
+// SQLite in a release build: linked into the app (platform/sqlite's C), with
 // no library of its own beside it, and the libraries there aligned as the
 // stores want them. The debug builds the other tests run (TestNotesIOS,
 // TestNotesAndroid) link it the same way; a release has no automation to
@@ -30,7 +30,7 @@ func TestSQLiteReleaseIOS(t *testing.T) {
 		t.Skip("no Xcode")
 	}
 	out := t.TempDir()
-	build(t, "--platform", "ios", "--simulator", "--out", out, "examples/notes")
+	build(t, "--target", "ios", "--simulator", "--out", out, "examples/notes")
 	app := filepath.Join(out, "Notes.app")
 	if fws, _ := filepath.Glob(filepath.Join(app, "Frameworks", "*sqlite*")); len(fws) > 0 {
 		t.Errorf("SQLite beside the app: %v", fws)
@@ -79,7 +79,7 @@ func TestSQLiteReleaseAndroid(t *testing.T) {
 	t.Setenv("ASUKA_KEYSTORE", keystore)
 	t.Setenv("ASUKA_KEY_ALIAS", "upload")
 	t.Setenv("ASUKA_KEYSTORE_PASSWORD", "e2e-pass")
-	build(t, "--platform", "android", "--out", out, "examples/notes")
+	build(t, "--target", "android", "--out", out, "examples/notes")
 	aab := filepath.Join(out, "Notes.aab")
 	abis := []string{"arm64-v8a", "armeabi-v7a", "x86_64"}
 	names := zipNames(t, aab)

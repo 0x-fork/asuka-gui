@@ -1,4 +1,4 @@
-// tls.c: std/net's TLS: configurations, the sessions std/net's net thread
+// tls.c: platform/net's TLS: configurations, the sessions platform/net's net thread
 // and the HTTP servers' threads run between a connection's socket and
 // its buffers (tls.h's layer), and the builtins (tls.…) that make them.
 // Mbed TLS 4.1 (third_party/mbedtls) speaks TLS 1.2 and 1.3; the same C
@@ -73,13 +73,13 @@
 
 static ak_val unsupported_fn(ak_val *args, uint32_t n) {
 	AK_UNUSED(args), AK_UNUSED(n);
-	ak_throw_msg("std/net:unsupported:");
+	ak_throw_msg("platform/net:unsupported:");
 	return (ak_val){0};
 }
 
 static ak_val unsupported_task(ak_val *args, uint32_t n) {
 	AK_UNUSED(args), AK_UNUSED(n);
-	ak_throw_msg("std/net:unsupported:");
+	ak_throw_msg("platform/net:unsupported:");
 	ak_future *f = ak_future_new(AK_K_REF);
 	ak_future_reject(f, ak_error_take());
 	return (ak_val){.p = f};
@@ -104,7 +104,7 @@ const ak_lib_entry ak_std_tls[] = {
 #include "mbedtls/ssl_ticket.h"
 #include "std/netint.h"
 
-static void throw_invalid(const char *why) { ak_throw_msg("std/net:invalid:%s", why); }
+static void throw_invalid(const char *why) { ak_throw_msg("platform/net:invalid:%s", why); }
 
 // ---- Mbed TLS's locks and randomness: the core's ----
 
@@ -243,12 +243,12 @@ static bool ready(void) {
 		inited = psa_crypto_init() == PSA_SUCCESS ? 1 : -1;
 		if (inited == 1) {
 			ak_tls_layer = &layer;
-			ak_net_tls = &ak_net_tls_impl;  // std/net's sockets' TLS (nettls.c)
+			ak_net_tls = &ak_net_tls_impl;  // platform/net's sockets' TLS (nettls.c)
 		}
 	}
 	bool ok = inited == 1;
 	ak_mutex_unlock(&init_mu);
-	if (!ok) ak_throw_msg("std/net:failed:TLS couldn't start (no randomness from the system)");
+	if (!ok) ak_throw_msg("platform/net:failed:TLS couldn't start (no randomness from the system)");
 	return ok;
 }
 
@@ -583,7 +583,7 @@ fail:
 
 enum { PH_HS, PH_VERIFY, PH_OPEN, PH_FAILED };
 
-// The problems a certificate has (std/net's CertificateProblem).
+// The problems a certificate has (platform/net's CertificateProblem).
 static const char *const problems[] = {"", "expired", "notYetValid", "wrongHost", "unknownIssuer", "revoked", "missing", "invalid"};
 
 // A check by the system's trust store, on a thread of its own: what it

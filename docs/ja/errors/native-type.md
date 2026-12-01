@@ -15,7 +15,7 @@
 ## 誤った例
 
 ```asuka
-native component Dial {
+platform component Dial {
   prop format: fn(int) -> string
 }
 ```
@@ -23,7 +23,7 @@ native component Dial {
 ## 正しい例
 
 ```asuka
-native component Dial {
+platform component Dial {
   prop value: int
   event change(value: int)
 }

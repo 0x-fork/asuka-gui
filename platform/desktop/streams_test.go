@@ -17,8 +17,8 @@ import (
 	"github.com/egoist/asuka/internal/testserver"
 )
 
-// streams serves internal/testserver for TestStdLinux's std/http stream,
-// upload, std/websocket and TLS cases (testdata/streams; over HTTPS too,
+// streams serves internal/testserver for TestStdLinux's platform/http stream,
+// upload, platform/websocket and TLS cases (testdata/streams; over HTTPS too,
 // with a test authority's certificate), counting the /stall and /upload
 // requests still being served: a body that timed out, or whose read was
 // cancelled, has its request stopped, and so does an upload cancelled.

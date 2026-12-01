@@ -68,7 +68,9 @@
 | sign / signed | 签名 | |
 | notarize | 公证 | |
 | bundle ID / application ID | bundle ID / application ID | 保留英文 |
-| native package | 原生包 | |
+| platform package | 平台包 | 调用平台代码的包（声明 `platform interface`、`platform component`、`extern` 或 `[c]`，或导入这样的包）；`platform interface` 等声明里的 platform 不译 |
+| pure package | 纯包 | 不调用平台代码的包；形容词用“纯的”（“这个包是纯的”） |
+| target | 目标平台 | `--target ios`、`@target`：构建或运行所针对的系统（iOS、Android、macOS……）；行文中指 `ios-arm64` 这类构建目标时可简称“目标” |
 | plugin | 插件 | |
 | accessibility | 无障碍 | screen reader → 屏幕阅读器 |
 | locale | 区域设置 / 语言区域 | |

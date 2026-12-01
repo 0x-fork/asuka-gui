@@ -1,4 +1,4 @@
-import std/http
+import platform/http
 import ./components.{MessageRow, EmptyState} as c
 
 /// The list of a mailbox's messages.

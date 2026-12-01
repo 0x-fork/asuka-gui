@@ -53,7 +53,7 @@ func TestCmdTest(t *testing.T) {
 	if err := cmdTest([]string{dir}); err == nil || err.Error() != "1 of 2 tests failed" {
 		t.Errorf("err %v", err)
 	}
-	if err := cmdTest([]string{"--run", "Add", "-p", "android", dir}); err != nil {
+	if err := cmdTest([]string{"--run", "Add", "-t", "android", dir}); err != nil {
 		t.Errorf("-run Add: %v", err)
 	}
 	if err := cmdTest([]string{"--run", "nothing", dir}); err == nil || !strings.Contains(err.Error(), `no test's name contains "nothing"`) {

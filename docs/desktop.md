@@ -11,7 +11,7 @@ keys, the displays, power, progress on the app's icon and the system's
 appearance. Tables and outlines, the desktop's lists, are in
 [Components](components.md#tables-and-outlines). To follow changes to
 files and folders (a folder the app shows, a document another app
-saves), see [Watching files](data.md#watching-files-stdwatch), which
+saves), see [Watching files](data.md#watching-files-platformwatch), which
 phones and the web have too.
 
 Each one is a package of the platform SDK (or the standard library), an
@@ -23,7 +23,7 @@ app can offer it only where it works.
 ## How a desktop app is made
 
 On the Mac, an app is one executable in `Name.app`, as an iOS app is,
-with its native packages' Swift built in, for one architecture: Apple
+with its platform packages' Swift built in, for one architecture: Apple
 silicon's, or Intel's with `--arch amd64` (not one universal binary of
 both, which would be twice the size). On Windows and Linux
 an app is one executable, on Windows with the app's icon, manifest and
@@ -414,7 +414,7 @@ paths, not copies:
 
 ```asuka
 import platform/dialog
-import std/fs
+import platform/fs
 import platform/shell
 
 async fn export(notes: string) throws {
@@ -577,7 +577,7 @@ app {
 
 `asuka update keygen` makes the key pair, `asuka.toml`'s `updates` says
 where releases go (GitHub's releases, an S3 bucket or any HTTPS
-directory, or a server of yours), and `asuka publish --platform mac`
+directory, or a server of yours), and `asuka publish --target mac`
 (`windows`, `linux`) builds, signs and uploads them
 ([Shipping](shipping.md#updates)). The app downloads and puts the
 update in place: a Mac app's new bundle waits for it to quit; Windows and

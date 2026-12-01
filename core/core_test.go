@@ -246,8 +246,8 @@ func compileEvals(t *testing.T, m *bytecode.Module, spec, stem string) {
 }
 
 // threadTests are the C tests that run threads of their own (the
-// allocator's blocks freed across threads, workers, std/http's server,
-// std/net, Argon2's lanes, the profiler's sampler), which TestCThreads
+// allocator's blocks freed across threads, workers, platform/http's server,
+// platform/net, Argon2's lanes, the profiler's sampler), which TestCThreads
 // runs again under ThreadSanitizer.
 var threadTests = []string{"alloc", "worker", "httpserver", "net", "tls", "password", "prof"}
 

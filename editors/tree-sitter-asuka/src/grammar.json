@@ -177,7 +177,7 @@
             },
             {
               "type": "STRING",
-              "value": "native"
+              "value": "platform"
             },
             {
               "type": "STRING",
@@ -274,6 +274,10 @@
             {
               "type": "STRING",
               "value": "preview"
+            },
+            {
+              "type": "STRING",
+              "value": "pure"
             }
           ]
         },
@@ -607,18 +611,6 @@
             ]
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "@"
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
-          },
-          {
             "type": "PATTERN",
             "value": "[_\\p{XID_Start}][\\p{XID_Continue}]*([\\-.][\\p{XID_Continue}]+)*"
           },
@@ -755,7 +747,7 @@
           "members": [
             {
               "type": "STRING",
-              "value": "native"
+              "value": "platform"
             },
             {
               "type": "BLANK"
@@ -1614,7 +1606,7 @@
           "members": [
             {
               "type": "STRING",
-              "value": "native"
+              "value": "platform"
             },
             {
               "type": "BLANK"
@@ -1932,8 +1924,20 @@
                     "type": "SEQ",
                     "members": [
                       {
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "STRING",
+                            "value": "pure"
+                          },
+                          {
+                            "type": "BLANK"
+                          }
+                        ]
+                      },
+                      {
                         "type": "STRING",
-                        "value": "native"
+                        "value": "platform"
                       },
                       {
                         "type": "CHOICE",
@@ -2037,8 +2041,71 @@
             "type": "CHOICE",
             "members": [
               {
-                "type": "STRING",
-                "value": "throws"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "throws"
+                  },
+                  {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SEQ",
+                        "members": [
+                          {
+                            "type": "STRING",
+                            "value": "("
+                          },
+                          {
+                            "type": "SEQ",
+                            "members": [
+                              {
+                                "type": "SYMBOL",
+                                "name": "_type"
+                              },
+                              {
+                                "type": "REPEAT",
+                                "content": {
+                                  "type": "SEQ",
+                                  "members": [
+                                    {
+                                      "type": "STRING",
+                                      "value": ","
+                                    },
+                                    {
+                                      "type": "SYMBOL",
+                                      "name": "_type"
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "CHOICE",
+                                "members": [
+                                  {
+                                    "type": "STRING",
+                                    "value": ","
+                                  },
+                                  {
+                                    "type": "BLANK"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "STRING",
+                            "value": ")"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "BLANK"
+                      }
+                    ]
+                  }
+                ]
               },
               {
                 "type": "BLANK"

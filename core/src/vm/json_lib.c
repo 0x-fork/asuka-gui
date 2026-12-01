@@ -55,7 +55,7 @@ static ak_val to_value(ak_val *args, uint32_t n) {
 }
 
 // ak_vm_json_types is what decoding by descriptor needs of the running
-// module (std/sqlite's rows).
+// module (platform/sqlite's rows).
 void ak_vm_json_types(ak_json_types *out) { *out = (ak_json_types){shape, cases, running()}; }
 
 // ak_vm_module_json_types is likewise m's, whatever is running (asuka

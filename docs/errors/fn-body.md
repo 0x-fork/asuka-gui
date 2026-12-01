@@ -6,11 +6,11 @@ An error the compiler reports: the program doesn't build until it's fixed.
 
 ## Why
 
-A function has a body, unless the platform implements it: a native interface's methods, a native fn and an extern fn (C's) have none.
+A function has a body, unless the platform implements it: a platform interface's methods, a platform fn and an extern fn (C's) have none.
 
 ## How to fix
 
-Write the body (`{ … }` or `= expression`), or drop it from a native or extern declaration.
+Write the body (`{ … }` or `= expression`), or drop it from a platform or extern declaration.
 
 ## Wrong
 

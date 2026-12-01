@@ -87,7 +87,7 @@ struct Layout {
 }
 
 /// The platform's printing.
-native interface Printer {
+platform interface Printer {
   /// Prints the file a source names (a path, an asset's, an http(s) URL).
   async fn file(source: string, job: Job) -> Outcome
   /// Prints markup, laid out for the paper the user picks.

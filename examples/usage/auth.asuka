@@ -6,10 +6,12 @@
 
 import std/crypto
 import std/encoding
-import std/http
+import platform/http
 import std/json
 import std/time
 import std/url
+import platform/random
+import platform/clock
 
 let oauthClient = "9d1c250a-e61b-44d9-88ed-5944d1962f5e" // Claude Code's
 let authorizeURL = "https://claude.com/cai/oauth/authorize"
@@ -97,7 +99,7 @@ struct Login {
   }
 }
 
-fn randomKey() -> string = encoding.base64URLEncode(crypto.randomBytes(32))
+fn randomKey() -> string = encoding.base64URLEncode(random.bytes(32))
 
 /// What a sign-in gets: the tokens, and whose they are.
 struct SignedIn {
@@ -128,7 +130,7 @@ struct TokenReply {
   fn tokens(refresh: string) -> Tokens = Tokens(
     access: access_token,
     refresh: if refresh_token.isEmpty() { refresh } else { refresh_token },
-    expires: if expires_in > 0 { time.now() + expires_in * 1s } else { none },
+    expires: if expires_in > 0 { clock.now() + expires_in * 1s } else { none },
   )
 }
 
@@ -158,9 +160,9 @@ test "the sign-in's address, and its code" {
 
 test "tokens" {
   let pasted = parseTokens("sk-ant-oat01-x")
-  expect(pasted.access == "sk-ant-oat01-x" && pasted.refresh.isEmpty() && !pasted.stale(time.now()))
-  let t = Tokens(access: "a", refresh: "r", expires: time.now() + 1h)
+  expect(pasted.access == "sk-ant-oat01-x" && pasted.refresh.isEmpty() && !pasted.stale(clock.now()))
+  let t = Tokens(access: "a", refresh: "r", expires: clock.now() + 1h)
   let back = parseTokens(t.string())
   expect(back.access == "a" && back.refresh == "r" && back.expires == t.expires)
-  expect(!t.stale(time.now()) && t.stale(time.now() + 57min))
+  expect(!t.stale(clock.now()) && t.stale(clock.now() + 57min))
 }

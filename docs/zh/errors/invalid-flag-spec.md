@@ -1,6 +1,6 @@
 # invalid-flag-spec
 
-`flag.parse` 无法把命令行读进的类型。
+`flag.parse`（以及 `os.flags`）无法把命令行读进的类型。
 
 编译器报告的错误：修正之前程序无法构建。
 
@@ -15,15 +15,14 @@ std/flag 根据 struct 的字段读取命令行：有默认值的字段是选项
 ## 错误示例
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   verbose: bool
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.verbose)
 }
 ```
@@ -31,15 +30,14 @@ fn main() {
 ## 正确示例
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct Options {
   verbose: bool = false
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print(o.verbose)
 }
 ```

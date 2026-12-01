@@ -147,7 +147,7 @@ component Reply(text: string, writing: bool) {
 
 - `theme` 是一个 `markdown.Theme`：正文的字体和颜色，标题、链接、代码（及其背景）、引用和分隔线的样式，以及块与块之间的间距和每级缩进。没有设置的部分沿用平台的样式。
 - `render` 用应用自己的方式绘制某个块：它接收一个 `markdown.Block`（包括 `kind`、纯文本 `text`、带样式的 `spans`、标题的 `level`、代码块的 `language`、图片的 `url`、表格的 `rows`），返回一个视图；返回 `none` 则使用 Markdown 自己的绘制。比如给代码块加上语法高亮、根据代码画出图表，或者用应用自己的图片视图。
-- `on link(url)` 接收被点击的链接，目标地址保持原样（相对地址也一样），由应用决定打开什么。没有它时，网页、邮件和电话链接会用对应的应用打开，其他链接不做任何事。
+- `on link(url)` 接收被点击的链接，目标地址保持原样（相对地址也一样），由应用决定打开什么（网页、邮件和电话链接用 `platform/device` 的 `openURL`，应用自己的链接用 `navigate`）。没有它时，点击不会有任何反应。
 
 ```asuka
 import std/markdown
@@ -421,6 +421,7 @@ component Destination {
 
 ```asuka
 import std/time
+import platform/clock
 
 component Settings {
   state wifi = true
@@ -430,7 +431,7 @@ component Settings {
   state size = 1
   state milk = -1
   state tint: Color = .blue
-  state when = time.now()
+  state when = clock.now()
 
   Column {
     gap: 16
@@ -473,7 +474,7 @@ component Settings {
       time.Picker {
         bind value: when
         mode: .dateTime
-        min: time.now()
+        min: clock.now()
       }
     }
   }
@@ -553,10 +554,11 @@ component Filters {
 
 ### 日期范围
 
-`DateRangePicker` 选取一段日期，按设备所在的时区：`bind start` 和 `bind end`，都是自 1970 年起的毫秒数（用户选择后是第一天和最后一天的零点；0 表示还没选）。`std/time` 的 `time.RangePicker` 把它们绑定为 `time.Time?`。`min` 和 `max` 限定可选的日期；两端都选好后，`on change(start, end)` 会收到这次选择，结束日期永远不会早于开始日期。
+`DateRangePicker` 选取一段日期，按设备所在的时区：`bind start` 和 `bind end`，都是自 1970 年起的毫秒数（用户选择后是第一天和最后一天的零点；0 表示还没选）。`std/time` 的 `time.RangePicker` 把它们绑定为 `time.Time?`，即它的 `zone`（`platform/clock` 的 `zone()`：设备的时区）里各天的零点。`min` 和 `max` 限定可选的日期；两端都选好后，`on change(start, end)` 会收到这次选择，结束日期永远不会早于开始日期。
 
 ```asuka
 import std/time
+import platform/clock
 
 component Stay {
   state from: time.Time? = none
@@ -565,7 +567,8 @@ component Stay {
   time.RangePicker {
     bind start: from
     bind end: to
-    min: time.now()
+    zone: clock.zone()
+    min: clock.now()
   }
 }
 ```
@@ -779,9 +782,10 @@ component Done {
 
 ### SVG 文档
 
-应用在运行时才拿到的 SVG（来自网络、文件，或用户选择、粘贴的内容）是一个 `svg.Document`。它由 Asuka 读取，各平台结果一致，再由各平台像画 `Canvas` 一样用自己的矢量绘图画出来。`svg.parse(markup)` 读取标记，不是 SVG 时会抛出错误；`svg.load(source)` 获取一个 http(s) URL、文件或资源，并在主线程之外读取；`svg.Picture(document)` 负责显示：
+应用在运行时才拿到的 SVG（来自网络、文件，或用户选择、粘贴的内容）是一个 `svg.Document`。它由 Asuka 读取，各平台结果一致，再由各平台像画 `Canvas` 一样用自己的矢量绘图画出来。`svg.parse(markup)` 读取标记，不是 SVG 时会抛出错误（标记用 `platform/http` 获取或用 `platform/fs` 读取，再用 `spawn` 在主线程之外解析）；`svg.Picture(document)` 负责显示：
 
 ```asuka check
+import platform/http
 import std/svg
 
 let heart = r"""<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>"""
@@ -790,7 +794,8 @@ component Logos {
   state logo: svg.Document? = none
 
   task {
-    logo = try? await svg.load("https://example.com/logo.svg")
+    let markup = (try await http.get("https://example.com/logo.svg")).text()
+    logo = try? await spawn { try svg.parse(markup) }
   }
 
   Row {
@@ -931,10 +936,10 @@ component Lesson(url: string, token: string) {
 
 ## Lottie 动画
 
-`std/lottie` 用各平台自己的播放器播放 Lottie 动画（从 After Effects 导出的 Lottie JSON `.json` 或 dotLottie `.lottie`）：iOS 和 Mac 上是 lottie-ios，Android 上是 lottie-android，Web 上是 lottie-web。Windows 和 Linux 没有自己的播放器，所以 Asuka 在那里用 `Canvas` 播放：形状、渐变、修剪路径、中继器、星形、预合成和 Alpha 遮罩；蒙版、其他遮罩、图片和文字在那里不会绘制。
+`platform/lottie` 用各平台自己的播放器播放 Lottie 动画（从 After Effects 导出的 Lottie JSON `.json` 或 dotLottie `.lottie`）：iOS 和 Mac 上是 lottie-ios，Android 上是 lottie-android，Web 上是 lottie-web。Windows 和 Linux 没有自己的播放器，所以 Asuka 在那里用 `Canvas` 播放：形状、渐变、修剪路径、中继器、星形、预合成和 Alpha 遮罩；蒙版、其他遮罩、图片和文字在那里不会绘制。
 
 ```asuka
-import std/lottie
+import platform/lottie
 
 component Success {
   state playing = true
@@ -961,7 +966,7 @@ component Success {
 - `fit` 是它填充框的方式：`.contain`（默认）、`.cover`、`.stretch` 或 `.center`。样式里没有尺寸时，它就是动画自身的尺寸。
 - `overrides` 按 keypath 修改颜色和数值，用于主题或深色模式：`lottie.color(keypath, c)`（keypath 下的所有填充和描边）、`lottie.colors(keypath, light:, dark:)`、`lottie.opacity(keypath, v)` 和 `lottie.strokeWidth(keypath, w)`。keypath 是从根开始的图层、分组和形状的名字，用点分隔，`*` 表示任意一个名字，`**` 表示任意多个：`"Ring"`、`"Circle.Disc.Fill 1"`、`"**.Stroke 1"`。
 
-导入这个包的应用会带上这些播放器一起构建：一个 Swift 包（lottie-spm）、一个 Gradle 库（`com.airbnb.android:lottie`）和 lottie-web 的脚本（视图第一次显示时才加载）；没导入的应用则不会带上。它是一个[原生包](native.md)，所以在手机上用 `asuka dev` 时，带有它的应用会单独构建运行，而不是在热重载模式下运行。
+导入这个包的应用会带上这些播放器一起构建：一个 Swift 包（lottie-spm）、一个 Gradle 库（`com.airbnb.android:lottie`）和 lottie-web 的脚本（视图第一次显示时才加载）；没导入的应用则不会带上。它是一个[平台包](native.md)，所以在手机上用 `asuka dev` 时，带有它的应用会单独构建运行，而不是在热重载模式下运行。
 
 ## 网页
 
@@ -1968,4 +1973,4 @@ component Hint {
 
 ## 自定义视图
 
-如果某个平台有 Asuka 没有提供的控件，你可以自己实现一个 `native component`：iOS 和 macOS 上用 Swift，Android 上用 Kotlin，Windows 和 Linux 上用 C，Web 上用 JavaScript。参见[原生代码](native.md)。
+如果某个平台有 Asuka 没有提供的控件，你可以自己实现一个 `platform component`：iOS 和 macOS 上用 Swift，Android 上用 Kotlin，Windows 和 Linux 上用 C，Web 上用 JavaScript。参见[平台包](native.md)。

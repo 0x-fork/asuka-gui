@@ -1,6 +1,6 @@
 // print and eprint: several values, as interpolation shows them, with a
 // separator and a terminator of their own.
-import std/os
+import platform/os
 
 enum Light {
   red

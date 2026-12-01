@@ -1,5 +1,5 @@
 // platform/update on the web: an update is a reload. asuka build
-// --platform web writes version.json beside index.html (the version it
+// --target web writes version.json beside index.html (the version it
 // built, its release notes and when); latest reads it again, past the
 // browser's caches and the app's service worker, and the package offers a
 // newer version as a release whose relaunch reloads the page. A build

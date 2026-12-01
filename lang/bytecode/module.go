@@ -192,7 +192,7 @@ type Module struct {
 	Tests    []Test
 
 	// Data, for a program, is the name of the folder its data goes in,
-	// in the platform's place for an app's (std/fs's appDir): a
+	// in the platform's place for an app's (platform/fs's appDir): a
 	// program an app ships ([bin] in its asuka.toml) shares the app's.
 	// "": the program's own name. Not encoded: lang/cgen compiles it in.
 	Data string
@@ -218,7 +218,7 @@ type C struct {
 	// dependencies) whose packages declare externs, the app's first.
 	Dirs []string
 	// Std are the directories of the std and sdk packages the program
-	// imports that have C of their own (their asuka.toml's [c]: std/sqlite's
+	// imports that have C of their own (their asuka.toml's [c]: platform/sqlite's
 	// SQLite), which a build links.
 	Std []string
 }

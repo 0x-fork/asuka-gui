@@ -19,7 +19,7 @@ import (
 // package per target); else, or for sources that aren't the CLI's own
 // (a checkout's), they're built into the cache, from the object cache.
 type Unit struct {
-	Name    string   // core, desktop, linux-host, windows-host, mac-shared; std-<name>, sdk-<name> (a package's desktop C); std-sqlite-c (a package's [c])
+	Name    string   // core, desktop, linux-host, windows-host, mac-shared; std-<name>, sdk-<name> (a package's desktop C); sdk-sqlite-c (a package's [c])
 	Sources []string // its C (headers among them are skipped)
 	// Flags are its own compile flags (warnings, include directories,
 	// defines): the toolchain's and the configuration's come with them.
@@ -31,7 +31,7 @@ type Unit struct {
 	// libraries were built from (else a checkout's, or another's).
 	Embedded bool
 	// Link is the macro core/link/link.c is compiled with in a build that
-	// links it (AK_STD_SQLITE: std/sqlite's C, which the core calls), or
+	// links it (AK_SDK_SQLITE: platform/sqlite's C, which the core calls), or
 	// "".
 	Link string
 	// Fetch, when set, gets what its sources are in before they're
@@ -164,7 +164,7 @@ func (tc *Toolchain) UnitArchive(u Unit, debug bool) (string, error) {
 // the object cache), as a release's prebuilt one is built.
 func (tc *Toolchain) BuildUnit(u Unit, debug bool) (string, error) {
 	// Its own flags after the toolchain's and the configuration's, so
-	// they can change them (std/sqlite's -Os on the web), as an app's
+	// they can change them (platform/sqlite's -Os on the web), as an app's
 	// [c] flags do.
 	flags := append(tc.base(debug), u.Flags...)
 	if u.Fetch != nil {

@@ -66,7 +66,7 @@ func TestReleaseModuleSameEachCompile(t *testing.T) {
 	// Many imports, each with imports of its own: a map's order would
 	// differ from one compile to the next almost always.
 	src := ""
-	for _, p := range []string{"std/time", "std/fs", "std/url", "std/json", "std/storage", "std/regex", "std/encoding", "std/markdown", "std/html", "std/store", "std/crypto", "platform/update"} {
+	for _, p := range []string{"std/time", "platform/fs", "std/url", "std/json", "platform/storage", "std/regex", "std/encoding", "std/markdown", "std/html", "platform/store", "std/crypto", "platform/update"} {
 		src += "import " + p + "\n"
 	}
 	src += "\napp { Text(\"a\") }\n"

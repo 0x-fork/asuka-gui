@@ -6,7 +6,7 @@ An error the compiler reports: the program doesn't build until it's fixed.
 
 ## Why
 
-A function declared in a block is a helper of that block: it isn't `pub`, generic, native or extern, and it takes its arguments in order, without defaults.
+A function declared in a block is a helper of that block: it isn't `pub`, generic, platform or extern, and it takes its arguments in order, without defaults.
 
 ## How to fix
 

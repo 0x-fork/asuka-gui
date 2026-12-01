@@ -73,7 +73,9 @@
 | sign / signed | 署名 / 署名済み | |
 | notarize | 公証 | Apple の公証（notarization） |
 | bundle ID / application ID | bundle ID / application ID | 英語のまま |
-| native package | ネイティブパッケージ | |
+| platform package | プラットフォームパッケージ | プラットフォームのコードを呼ぶパッケージ（`platform interface`、`platform component`、`extern`、`[c]` を宣言するか、そうしたパッケージを import する）。`platform interface` などの宣言のキーワードは訳さない |
+| pure package | 純粋なパッケージ | プラットフォームのコードを呼ばないパッケージ。「このパッケージは純粋です」 |
+| target | ターゲット | `--target ios`、`@target`：ビルドや実行の対象のシステム（iOS、Android、macOS……） |
 | plugin | プラグイン | |
 | accessibility | アクセシビリティ | screen reader →スクリーンリーダー |
 | locale | ロケール | |
@@ -136,7 +138,7 @@ OS が日本語で表示する名前は、それぞれの表記に従います�
 | desktop.md | デスクトップ |
 | packages.md | パッケージ |
 | c.md | Asuka から C を呼び出す |
-| native.md | ネイティブコード |
+| native.md | プラットフォームパッケージ |
 | development.md | 開発 |
 | testing.md | テスト |
 | shipping.md | 配布 |

@@ -18,7 +18,7 @@ import (
 // runs the instrumented ones but with no device: each module's
 // testDebugUnitTest, in the Android host's Gradle project an app
 // importing those packages writes. internal/testserver serves them
-// (std/http's bodies, std/websocket's echo; over HTTPS too, with a test
+// (platform/http's bodies, platform/websocket's echo; over HTTPS too, with a test
 // authority's certificate), its URLs and the authority's files the
 // asuka.testserver, asuka.testserver.tls and asuka.testserver.pki
 // properties.

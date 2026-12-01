@@ -43,7 +43,7 @@ func TestFlatpak(t *testing.T) {
 	}
 	dir := t.TempDir()
 	out := filepath.Join(dir, "dist")
-	build := exec.Command("go", "run", "./cmd/asuka", "build", "--platform", "linux", "--package", "flatpak", "-o", out, "examples/counter")
+	build := exec.Command("go", "run", "./cmd/asuka", "build", "--target", "linux", "--package", "flatpak", "-o", out, "examples/counter")
 	build.Dir = root
 	b, err := build.CombinedOutput()
 	if err != nil {

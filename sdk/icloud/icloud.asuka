@@ -13,7 +13,7 @@
 // account isn't available, the lists are empty, a Value keeps its
 // default, and the calls throw "icloud: not available".
 
-import std/fs
+import platform/fs
 import platform/host
 import std/json
 import std/time

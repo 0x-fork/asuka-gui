@@ -1,4 +1,4 @@
-// std/net's TLS (std/tls.c over Mbed TLS) on loopback, a client and a
+// platform/net's TLS (std/tls.c over Mbed TLS) on loopback, a client and a
 // server in one process, the net thread between them, with the test
 // certificates (testdata/tls, gen.go's): TLS 1.3 and 1.2 handshakes, what
 // they agreed (ALPN, the cipher suite, the server's choice by SNI),
@@ -376,19 +376,19 @@ TEST(tls_untrusted) {
 	int64_t sconf = server(server_pair, 1, NULL, NULL, false, 12, 13, err);
 	int64_t cconf = client("ca.pem", NULL, NULL, NULL, 12, 13, false, err);
 	REQUIRE(sconf > 0 && cconf > 0);
-	fails(sconf, cconf, "wrong.example", "std/net:untrustedCertificate:wrongHost:wrong.example's certificate is for localhost, test.example, 127.0.0.1, ::1, not wrong.example", NULL);
-	fails(sconf, cconf, "10.0.0.1", "std/net:untrustedCertificate:wrongHost:", NULL);
+	fails(sconf, cconf, "wrong.example", "platform/net:untrustedCertificate:wrongHost:wrong.example's certificate is for localhost, test.example, 127.0.0.1, ::1, not wrong.example", NULL);
+	fails(sconf, cconf, "10.0.0.1", "platform/net:untrustedCertificate:wrongHost:", NULL);
 	const char *const expired[] = {"expired.pem", "expired.key"};
 	int64_t econf = server(expired, 1, NULL, NULL, false, 12, 13, err);
 	REQUIRE(econf > 0);
-	fails(econf, cconf, "localhost", "std/net:untrustedCertificate:expired:localhost's certificate expired on 2001-01-01", NULL);
+	fails(econf, cconf, "localhost", "platform/net:untrustedCertificate:expired:localhost's certificate expired on 2001-01-01", NULL);
 	int64_t other = client("other-ca.pem", NULL, NULL, NULL, 12, 13, false, err);
 	REQUIRE(other > 0);
-	fails(sconf, other, "localhost", "std/net:untrustedCertificate:unknownIssuer:localhost's certificate is signed by an authority that isn't trusted (Asuka Test Intermediate CA)", "std/net:tls:the other side doesn't trust");
+	fails(sconf, other, "localhost", "platform/net:untrustedCertificate:unknownIssuer:localhost's certificate is signed by an authority that isn't trusted (Asuka Test Intermediate CA)", "platform/net:tls:the other side doesn't trust");
 	// The system's authorities don't have the test's root.
 	int64_t sys = client(NULL, NULL, NULL, NULL, 12, 13, false, err);
 	REQUIRE(sys > 0);
-	fails(sconf, sys, "localhost", "std/net:untrustedCertificate:unknownIssuer:", NULL);
+	fails(sconf, sys, "localhost", "platform/net:untrustedCertificate:unknownIssuer:", NULL);
 	// Unless nothing's checked.
 	int64_t insecure = client(NULL, NULL, NULL, NULL, 12, 13, true, err);
 	REQUIRE(insecure > 0);
@@ -413,12 +413,12 @@ TEST(tls_versions_and_protocols) {
 	int64_t s13 = server(server_pair, 1, NULL, NULL, false, 13, 13, err);
 	int64_t c12 = client("ca.pem", NULL, NULL, NULL, 12, 12, false, err);
 	REQUIRE(s13 > 0 && c12 > 0);
-	fails(s13, c12, "localhost", "std/net:tls:", "std/net:tls:");
+	fails(s13, c12, "localhost", "platform/net:tls:", "platform/net:tls:");
 	// No ALPN protocol in common.
 	int64_t sh2 = server(server_pair, 1, "h2", NULL, false, 12, 13, err);
 	int64_t chttp = client("ca.pem", NULL, NULL, "http/1.1", 12, 13, false, err);
 	REQUIRE(sh2 > 0 && chttp > 0);
-	fails(sh2, chttp, "localhost", "std/net:tls:no application protocol (ALPN) in common", "std/net:tls:no application protocol (ALPN) in common");
+	fails(sh2, chttp, "localhost", "platform/net:tls:no application protocol (ALPN) in common", "platform/net:tls:no application protocol (ALPN) in common");
 	drain();
 }
 
@@ -435,7 +435,7 @@ TEST(tls_not_tls) {
 	CHECK_EQ_STR(read_text(s, 1, 1, ""), "\x16");  // a ClientHello's record
 	write_text(s, "HTTP/1.1 400 Bad Request\r\n\r\n");
 	REQUIRE(settle(cf));
-	CHECK_EQ_STR(failure(cf), "std/net:tls:what the other side sent isn't TLS (is it TLS there, on that port?)");
+	CHECK_EQ_STR(failure(cf), "platform/net:tls:what the other side sent isn't TLS (is it TLS there, on that port?)");
 	ak_release(cf);
 	close_h(c);
 	close_h(s);
@@ -445,7 +445,7 @@ TEST(tls_not_tls) {
 	close_h(s);
 	REQUIRE(settle(cf));
 	const char *f = failure(cf);
-	CHECK(strcmp(f, "std/net:tls:the other side closed the connection during the handshake") == 0 || strcmp(f, "std/net:reset:") == 0);
+	CHECK(strcmp(f, "platform/net:tls:the other side closed the connection during the handshake") == 0 || strcmp(f, "platform/net:reset:") == 0);
 	ak_release(cf);
 	close_h(c);
 	close_h(l);
@@ -481,7 +481,7 @@ TEST(tls_starttls) {
 	// Twice is an error.
 	cf = upgrade(c, cconf, "localhost", false);
 	REQUIRE(settle(cf));
-	CHECK_EQ_STR(failure(cf), "std/net:invalid:the connection speaks TLS already");
+	CHECK_EQ_STR(failure(cf), "platform/net:invalid:the connection speaks TLS already");
 	ak_release(cf);
 	close_h(c);
 	close_h(s);
@@ -515,11 +515,11 @@ TEST(tls_client_certificates) {
 	int64_t port2, l2 = listen_on(sconf, &port2);
 	hs(l2, port2, without, "localhost", &c, &s, &cf, &sf);
 	REQUIRE(cf && sf);
-	CHECK_EQ_STR(failure(sf), "std/net:untrustedCertificate:missing:the client gave no certificate, and one is required");
+	CHECK_EQ_STR(failure(sf), "platform/net:untrustedCertificate:missing:the client gave no certificate, and one is required");
 	// TLS 1.3's client finishes before the server checks: it hears as it
 	// reads.
-	if (cf->state == AK_FUT_DONE) CHECK(strncmp(read_text(c, 0, 10, ""), "!std/net:tls:", 13) == 0);
-	else CHECK(strncmp(failure(cf), "std/net:tls:", 12) == 0);
+	if (cf->state == AK_FUT_DONE) CHECK(strncmp(read_text(c, 0, 10, ""), "!platform/net:tls:", 13) == 0);
+	else CHECK(strncmp(failure(cf), "platform/net:tls:", 12) == 0);
 	ak_release(cf);
 	ak_release(sf);
 	close_h(c);
@@ -533,14 +533,14 @@ TEST(tls_configurations) {
 	char err[300];
 	const char *const bad_key[] = {"server.pem", "rsa.key"};
 	CHECK_EQ_INT(server(bad_key, 1, NULL, NULL, false, 12, 13, err), 0);
-	CHECK_EQ_STR(err, "std/net:invalid:the key isn't the certificate's (its first, the leaf's)");
+	CHECK_EQ_STR(err, "platform/net:invalid:the key isn't the certificate's (its first, the leaf's)");
 	const char *const no_cert[] = {"server.key", "server.key"};
 	CHECK_EQ_INT(server(no_cert, 1, NULL, NULL, false, 12, 13, err), 0);
-	CHECK_EQ_STR(err, "std/net:invalid:the certificate has no PEM certificate (-----BEGIN CERTIFICATE-----)");
+	CHECK_EQ_STR(err, "platform/net:invalid:the certificate has no PEM certificate (-----BEGIN CERTIFICATE-----)");
 	CHECK_EQ_INT(client("ca.pem", "client.pem", NULL, NULL, 12, 13, false, err), 0);
-	CHECK_EQ_STR(err, "std/net:invalid:a client's certificate goes with its key: both, or neither");
+	CHECK_EQ_STR(err, "platform/net:invalid:a client's certificate goes with its key: both, or neither");
 	CHECK_EQ_INT(client("ca.pem", NULL, NULL, NULL, 13, 12, false, err), 0);
-	CHECK_EQ_STR(err, "std/net:invalid:minVersion is past maxVersion");
+	CHECK_EQ_STR(err, "platform/net:invalid:minVersion is past maxVersion");
 	// A client's configuration isn't a server's.
 	int64_t cconf = client("ca.pem", NULL, NULL, NULL, 12, 13, false, err);
 	REQUIRE(cconf > 0);
@@ -549,11 +549,11 @@ TEST(tls_configurations) {
 	REQUIRE(pair(l, port, &c, &s));
 	ak_future *f = upgrade(s, cconf, "", true);
 	REQUIRE(settle(f));
-	CHECK_EQ_STR(failure(f), "std/net:invalid:a server's TLS takes net.serverTLS's configuration");
+	CHECK_EQ_STR(failure(f), "platform/net:invalid:a server's TLS takes net.serverTLS's configuration");
 	ak_release(f);
 	f = handshake(c);
 	REQUIRE(settle(f));
-	CHECK_EQ_STR(failure(f), "std/net:invalid:the connection doesn't speak TLS");
+	CHECK_EQ_STR(failure(f), "platform/net:invalid:the connection doesn't speak TLS");
 	ak_release(f);
 	close_h(c);
 	close_h(s);
@@ -568,9 +568,9 @@ TEST(tls_encrypted_keys) {
 	// says how (testdata/keys: ../tls's keys, gen.sh's).
 	const char *const enc[] = {"server.pem", "../keys/tls-server-pbes2.pem"};
 	CHECK_EQ_INT(server(enc, 1, NULL, NULL, false, 12, 13, err), 0);
-	CHECK_EQ_STR(err, "std/net:invalid:the key is encrypted: give it decrypted, what crypto.decryptPrivateKey(key, password:) reads, as its pem()");
+	CHECK_EQ_STR(err, "platform/net:invalid:the key is encrypted: give it decrypted, what crypto.decryptPrivateKey(key, password:) reads, as its pem()");
 	CHECK_EQ_INT(client("ca.pem", "client.pem", "../keys/tls-client-openssh.pem", NULL, 12, 13, false, err), 0);
-	CHECK_EQ_STR(err, "std/net:invalid:the key is OpenSSH's: give it as PKCS#8, what crypto.privateKey(key).pem() makes of it (crypto.decryptPrivateKey's for an encrypted one)");
+	CHECK_EQ_STR(err, "platform/net:invalid:the key is OpenSSH's: give it as PKCS#8, what crypto.privateKey(key).pem() makes of it (crypto.decryptPrivateKey's for an encrypted one)");
 	const char *const trad[] = {"rsa.pem", "../keys/rsa-trad-aes256.pem"};
 	CHECK_EQ_INT(server(trad, 1, NULL, NULL, false, 12, 13, err), 0);
 	CHECK(strstr(err, "the key is encrypted") != NULL);
@@ -634,7 +634,7 @@ TEST(tls_resumption) {
 	ak_future *cf, *sf;
 	hs(l, port, other, "localhost", &c, &s, &cf, &sf);
 	REQUIRE(cf && sf);
-	CHECK(strncmp(failure(cf), "std/net:untrustedCertificate:unknownIssuer:", 43) == 0);
+	CHECK(strncmp(failure(cf), "platform/net:untrustedCertificate:unknownIssuer:", 43) == 0);
 	ak_release(cf);
 	ak_release(sf);
 	close_h(c);
@@ -692,7 +692,7 @@ TEST(tls_resumption) {
 	REQUIRE(l > 0);
 	hs(l, port, c13, "localhost", &c, &s, &cf, &sf);
 	REQUIRE(cf && sf);
-	CHECK(strncmp(failure(cf), "std/net:tls:", 12) == 0);
+	CHECK(strncmp(failure(cf), "platform/net:tls:", 12) == 0);
 	CHECK_EQ_INT(ak_tls_cached(c13), 0);
 	ak_release(cf);
 	ak_release(sf);

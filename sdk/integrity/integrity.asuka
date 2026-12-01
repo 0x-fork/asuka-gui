@@ -16,7 +16,7 @@
 // app installed from Play. Windows, Linux and the web have neither.
 
 /// The platform's attestation.
-native interface Attest {
+platform interface Attest {
   fn supported() -> bool
   async fn generateKey() -> string
   async fn attestKey(keyId: string, challenge: bytes) -> bytes

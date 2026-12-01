@@ -1,0 +1,64 @@
+// What the UI follows may call only what writes no state it follows
+// (rfcs/0018): the compiler follows the calls.
+
+store Cart {
+  state count = 0
+  state items: [string] = []
+
+  pub fn add(item: string) {
+    items.push(item)
+    count += 1
+  }
+
+  pub fn total() -> int = count
+
+  pub fn added(item: string) -> int {
+    add(item)
+    return count
+  }
+}
+
+var hits = 0
+
+fn hit() -> int {
+  hits += 1
+  return hits
+}
+
+fn tally(c: Cart) -> int {
+  c.add("x")
+  return c.count
+}
+
+// A store made and filled here: what it writes isn't followed yet.
+fn starter() -> Cart {
+  let c = Cart()
+  c.add("first")
+  return c
+}
+
+let made = starter()
+
+component Counter {
+  state n = 0
+  use cart: Cart
+
+  fn bump() -> int {
+    n += 1
+    return n
+  }
+
+  let shown = bump()         // ERROR "can't call bump here: it writes n"
+  let viaParam = tally(cart) // ERROR "can't call tally here: it writes count"
+  let total = cart.total()
+  let counted = hit()
+  let fresh = starter().total()
+
+  Column {
+    Text("{shown} {viaParam} {total} {counted} {fresh}")
+    Text("{cart.added("y")}") // ERROR "can't call added here: it writes count"
+    Button("Add") { on press { cart.add("z"); n = bump() } }
+  }
+
+  cleanup { cart.add("gone") }
+}

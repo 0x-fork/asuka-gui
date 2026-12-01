@@ -255,6 +255,10 @@ type Function struct {
 	calls      []*Function
 	reads      int // 0 unknown, 1 computing, 2 done
 	stateful   bool
+	// The errors it may throw (errsets.go): what throws(…) declares
+	// (nil: it says no set), and what its body lets out, inferred.
+	declared *ErrorSet
+	errors   ErrorSet
 }
 
 // IsMethod reports whether f has a receiver.

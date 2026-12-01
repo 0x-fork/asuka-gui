@@ -189,8 +189,8 @@ extend<T: Comparable> Heap<T> {
 
 // newTree and newSet are an empty map's tree and an empty set's (keys
 // only), ordered by K's own < (core/src/std/collections.c).
-native fn newTree<K, V>() -> BTree<K, V>
-native fn newSet<T>() -> BTree<T, bool>
+pure platform fn newTree<K, V>() -> BTree<K, V>
+pure platform fn newSet<T>() -> BTree<T, bool>
 
 // A Cursor is where a walk of a tree is: at the first key not less than
 // at (after: greater than it; none: the first), and how many entries

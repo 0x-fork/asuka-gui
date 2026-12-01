@@ -1,7 +1,7 @@
 // List10k shows 10,000 rows in a List: only the cells on screen have
 // rows, and a recycled cell updates only the props that differ.
 //
-//   asuka dev --platform ios examples/list10k
+//   asuka dev --target ios examples/list10k
 
 struct Item {
   id: int

@@ -1,0 +1,85 @@
+// Package platform/clock is the device's clock: what time it is now, a
+// clock that only goes forward, tickers, and the device's zone. Dates
+// themselves (zones by name, arithmetic, formatting, parsing) are
+// std/time's, which is pure.
+//
+//   let t = clock.now()                 // a time.Time on the device's clock
+//   Text(t.format("EEE d MMM, HH:mm"))
+//   let start = clock.monotonic()
+//   ...
+//   print("took {clock.monotonic() - start}")
+//
+// In tests (asuka test, the fake host) the clock is the test's: now()
+// starts at 2026-01-01T00:00:00Z and moves only as the test's time does
+// (sleep), and the device's zone is UTC, so a test sees the same dates
+// on every run and every computer.
+
+import std/time
+
+/// Now, on zone's clock (none: the device's zone).
+pub fn now(zone: time.Zone? = none) -> time.Time = time.unixNano(wallNanos(), zone: zone ?? device())
+
+/// The device's zone: the IANA zone the system says it's in (read with
+/// Asuka's copy of the tz database, as every named zone is), else the
+/// zone of its offset now; UTC in tests.
+///
+///   let local = t.inZone(clock.zone())
+pub fn zone() -> time.Zone = device()
+
+fn device() -> time.Zone {
+  let name = zoneName()
+  if !name.isEmpty() {
+    if let z = try? time.zone(name) {
+      return z
+    }
+  }
+  let off = offset(wallNanos() / 1_000_000_000)
+  return if off == 0 { .utc } else { .fixed(seconds: off) }
+}
+
+/// A clock that only goes forward (the system's time can be set back):
+/// for measuring how long something takes.
+pub platform fn monotonic() -> Duration
+
+/// How long it's been since t.
+pub fn since(t: time.Time) -> Duration = now().sub(t)
+
+/// The time every period, from period from now, until the loop that
+/// reads it ends: for await t in clock.ticks(1s) { now = t }.
+pub fn ticks(every: Duration) -> Stream<time.Time> = Stream(send => {
+  while true {
+    await sleep(every)
+    send(now())
+  }
+})
+
+/// Times every period, as a stream, until stop.
+pub struct Ticker {
+  /// now(), every period: for await t in ticker.ticks { … }.
+  ticks: Stream<time.Time>
+  /// Ends ticks: the loop reading them ends at the next one, without it.
+  /// (Leaving the loop, or the task's end, stops it too.)
+  stop: fn()
+}
+
+/// A ticker of every period, from period from now:
+///
+///   let ticker = clock.ticker(1s)
+///   defer { ticker.stop() }
+///   for await t in ticker.ticks { now = t }
+pub fn ticker(every: Duration) -> Ticker {
+  var stopped = false
+  let ticks = Stream<time.Time>(send => {
+    while !stopped {
+      await sleep(every)
+      if !stopped {
+        send(now())
+      }
+    }
+  })
+  return Ticker(ticks: ticks, stop: () => { stopped = true })
+}
+
+platform fn wallNanos() -> int
+platform fn offset(unix: int) -> int
+platform fn zoneName() -> string

@@ -2,7 +2,7 @@
 
 `asuka build` は、アプリのディレクトリ（または指定したディレクトリ）から、一つのプラットフォーム向けのリリースビルドを作り、そのディレクトリの `dist` に出力します。アプリは事前にコンパイルされ、プラットフォーム自身のコンパイラーで、そのプラットフォーム向けに最適化してビルドされます。配布するものにインタープリターは含まれません。また [`@debug`](language/control-flow.md#開発ビルド向けのコード) は false なので、開発専用のコードも含まれません。`asuka publish` は、iOS と Android のビルドをそれぞれのストアにアップロードします。行き先は TestFlight と App 審査、または Google Play のトラックです（[ストアへの公開](#ストアへの公開)を参照）。デスクトップのビルドについては、インストール済みのアプリが更新に使う署名済みのアップデートを、GitHub のリリースか S3 バケットにアップロードします（[自動アップデート](#自動アップデート)を参照）。
 
-| `--platform` | `dist` に作られるもの | ビルドできる環境 | ユーザーへの届け方 |
+| `--target` | `dist` に作られるもの | ビルドできる環境 | ユーザーへの届け方 |
 |---|---|---|---|
 | `ios` | `<Name>.ipa`（App Store 向けに署名済み） | Xcode のある Mac | TestFlight、App Store（`asuka publish`） |
 | `android` | `<Name>.aab`（アップロード鍵で署名済み） | JDK、Android SDK、NDK があればどのシステムでも | Google Play（`asuka publish`） |
@@ -11,7 +11,7 @@
 | `linux` | `linux-<arch>/`：インストールプレフィックス、`.tar.gz`、`.deb`、`.rpm`（自分の OpenPGP 鍵で署名）、AppImage、Flatpak（マニフェストと、flatpak-builder があれば `.flatpak` のバンドル） | C コンパイラーのある Linux、または Zig のあるどのシステムでも | `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak。apt と dnf のリポジトリ（`asuka publish --repo`） |
 | `web` | `web/`（静的サイト） | Zig のあるどのシステムでも | 任意の Web サーバーや CDN |
 
-`--platform` を省略すると、Mac、Windows PC、Linux マシンでは、そのコンピューター向けにビルドします。ビルドにはプラットフォームのコンパイラーを使います（Apple のプラットフォームでは Xcode のもの、Android では NDK のもの、Windows と Linux ではシステムのもの）。[Zig](https://ziglang.org/download) は、Web 向けにビルドするときと、ほかのシステムから Windows と Linux 向けにビルドするときに使います（`ASUKA_CC=zig` を指定すると、どこでも Zig を使います）。デスクトップのビルドの中身は[デスクトップ](desktop.md#デスクトップアプリの構成)を参照してください。
+`--target` を省略すると、Mac、Windows PC、Linux マシンでは、そのコンピューター向けにビルドします。ビルドにはプラットフォームのコンパイラーを使います（Apple のプラットフォームでは Xcode のもの、Android では NDK のもの、Windows と Linux ではシステムのもの）。[Zig](https://ziglang.org/download) は、Web 向けにビルドするときと、ほかのシステムから Windows と Linux 向けにビルドするときに使います（`ASUKA_CC=zig` を指定すると、どこでも Zig を使います）。デスクトップのビルドの中身は[デスクトップ](desktop.md#デスクトップアプリの構成)を参照してください。
 
 ## asuka.toml
 
@@ -74,7 +74,7 @@ keyAlias = "upload"
 - `android.googleServices` は、`platform/push` に使う Firebase プロジェクトの `google-services.json` です。`android.mapsKey` は、`platform/maps` に使う Google Maps Platform の API キーです。
 - `ios.usage` は保護されたリソースの利用目的の説明文（`NSCameraUsageDescription` など。Mac のものも含みます）を指定し、`ios.infoPlist` は Info.plist にどんな型のキーでも追加し、`ios.entitlements` はエンタイトルメント（App Groups、キーチェーン共有、Associated Domains）を追加します。`ios.backgroundModes` は `UIBackgroundModes` に値を追加します（`"audio"` なら、画面がロックされていても録音・再生できます）。`android.permissions` はパーミッションを、`android.manifest` はマニフェストに要素と属性を追加します。[ios](asuka-toml.md#ios) と [android](asuka-toml.md#android) を参照してください。
 
-アプリがインポートしたパッケージは、自分に必要なパーミッションと利用目的の説明文をアプリに追加します。`platform/camera` ならカメラ、`platform/location` なら位置情報のものです。ただしデフォルトの説明文は汎用的なので、`ios.usage` に自分の言葉で書いてください。パッケージによっては、App ID のケイパビリティも必要です（`platform/push` には Push Notifications、`platform/appleauth` には Sign in with Apple、`platform/integrity` には App Attest、`platform/agerange` には Declared Age Range、`platform/icloud` には iCloud とそのコンテナー）。developer.apple.com でケイパビリティを有効にしてから、プロファイルを作り直してください。プロファイルに足りないケイパビリティは、`asuka build --platform ios`（と `--platform mac`）が教えてくれます。
+アプリがインポートしたパッケージは、自分に必要なパーミッションと利用目的の説明文をアプリに追加します。`platform/camera` ならカメラ、`platform/location` なら位置情報のものです。ただしデフォルトの説明文は汎用的なので、`ios.usage` に自分の言葉で書いてください。パッケージによっては、App ID のケイパビリティも必要です（`platform/push` には Push Notifications、`platform/appleauth` には Sign in with Apple、`platform/integrity` には App Attest、`platform/agerange` には Declared Age Range、`platform/icloud` には iCloud とそのコンテナー）。developer.apple.com でケイパビリティを有効にしてから、プロファイルを作り直してください。プロファイルに足りないケイパビリティは、`asuka build --target ios`（と `--target mac`）が教えてくれます。
 
 ## バリアントとビルド定数
 
@@ -101,9 +101,9 @@ profile = "Notes Staging App Store"
 ```
 
 ```sh
-asuka build --platform ios --variant staging      # dist/staging/Notes Staging.ipa
-asuka publish --platform android --variant staging --track internal
-asuka build --platform ios                        # リリース版。ファイルそのままのキー
+asuka build --target ios --variant staging        # dist/staging/Notes Staging.ipa
+asuka publish --target android --variant staging --track internal
+asuka build --target ios                          # リリース版。ファイルそのままのキー
 ```
 
 独自の ID（`idSuffix` か、別に書いた `id`）を持つバリアントは、独立したアプリになります。ほかのバリアントと並んでインストールされ、ホーム画面にはそれぞれのアイコンと名前が並び、データも別々です。ストアにとっても別のアプリなので、App Store Connect と Google Play でそのバリアント用のアプリを作り、専用の App ID とプロビジョニングプロファイル（テーブルに `ios.profile` を書きます）、専用の Firebase アプリを用意してください。ビルドは `dist/<name>` に置かれ、ほかのバリアントのものとは分かれます。CI では `ASUKA_VARIANT=staging` で、ジョブのすべてのコマンドにバリアントを指定できます。
@@ -113,7 +113,7 @@ asuka build --platform ios                        # リリース版。ファイ�
 プログラムは、ビルドが与える定数を [`@define`](language/control-flow.md#ビルドが与える値) で読みます。asuka.toml の [`[defines]`](asuka-toml.md#defines) に、バリアントの値が上書きされ、さらに 1 回のビルドに限って `--define KEY=VALUE` が上書きされます。
 
 ```sh
-asuka build --platform android --define API_URL=https://pr-42.example.com
+asuka build --target android --define API_URL=https://pr-42.example.com
 ```
 
 これらの定数はアプリにコンパイルされ、アプリは誰でも分解できます。サーバーのアドレスや公開してよいキーは入れてかまいませんが、秘密は入れないでください。ビルド自体が必要とする秘密（署名鍵、アップロード鍵のパスワード）は[環境変数](asuka-toml.md#環境変数)で渡し、アプリが必要とする秘密はサーバーに置いて、アプリからそこに問い合わせます。
@@ -121,18 +121,18 @@ asuka build --platform android --define API_URL=https://pr-42.example.com
 ## iOS
 
 ```sh
-asuka build --platform ios
+asuka build --target ios
 ```
 
 このコマンドは、App Store 向けに署名した `.ipa` を作ります。中身はアプリ本体で、アプリが使うシステムのフレームワーク（インポートしたパッケージと表示する要素に応じて、WebKit や AVKit など）だけをリンクします。署名には、チームの配布用証明書（Xcode の「Accounts」設定から取得し、キーチェーンに入っているもの）と、アプリの ID 用のプロビジョニングプロファイルを使います。プロファイルは `ios.profile` か `--profile` で指定したもの、指定がなければインストール済みのもののうち最も合うものです。`--distribution ad-hoc` または `development` を指定すると、代わりにプロファイルに登録されたデバイス向けに署名します。`--simulator` を指定すると、シミュレーター用の署名なしの `.app` を作ります。
 
-`std/sqlite` を使うアプリでは、SQLite がアプリのほかの部分と同じようにアプリに組み込まれます。アプリの隣に、別に埋め込んだり署名したりするライブラリはありません。
+`platform/sqlite` を使うアプリでは、SQLite がアプリのほかの部分と同じようにアプリに組み込まれます。アプリの隣に、別に埋め込んだり署名したりするライブラリはありません。
 
 `shareTarget` を指定すると、共有拡張機能も署名されます。使うのは、アプリと同じチームの、拡張機能自身の ID（`com.example.notes` なら `com.example.notes.share`）用のプロファイルです。`ios.shareProfile` で指定したもの、指定がなければインストール済みのもののうち最も合うものが使われます。ワイルドカードのプロファイル（`com.example.*`）なら、アプリと拡張機能の両方に使えます。developer.apple.com で拡張機能の ID を登録し、アプリのときと同じようにプロファイルを作ってください。
 
 ファイルを受け取る `shareTarget` には、App Group `group.<app ID>` も必要です。拡張機能は、このグループを通してファイルをアプリに渡します。developer.apple.com でグループを登録し、両方の ID（アプリと拡張機能）にそのグループを指定した App Groups ケイパビリティを付けてから、それぞれのプロファイルを作り直してください。ワイルドカードの ID には App Groups を付けられません。プロファイルにグループが含まれていなければ、ビルドはその旨を表示して止まります。シミュレーターでは、こうした準備はどれも必要ありません。独自の共有シート（`platform/sharesheet`）を持つアプリも、受け取るものが何であれ、データを渡すためにこのグループが必要です。
 
-`asuka publish --platform ios` は、ビルドしてから App Store Connect にアップロードします（[ストアへの公開](#ストアへの公開)を参照）。Apple の Transporter でもアップロードできます。
+`asuka publish --target ios` は、ビルドしてから App Store Connect にアップロードします（[ストアへの公開](#ストアへの公開)を参照）。Apple の Transporter でもアップロードできます。
 
 **プライバシーマニフェスト。** App Store ではプライバシーマニフェストが必須で、Apple のリストにある API のうちアプリが使うものについて、それぞれ理由を記載する必要があります。Asuka は、バイナリが使うものをもとにこのマニフェストを書き出します。Asuka は時刻とファイルの日時を読み取ります。マニフェストでは、トラッキングをしないことを宣言し、アプリが収集するデータを `ios.collected` に書いたとおりに記載します。App Store Connect はこれを、アプリのプライバシーラベルと照合します。
 
@@ -156,18 +156,18 @@ keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2
 鍵を `asuka.toml` で指定し（`android.keystore`、`android.keyAlias`）、パスワードを環境変数で渡します。
 
 ```sh
-ASUKA_KEYSTORE_PASSWORD=... asuka build --platform android
+ASUKA_KEYSTORE_PASSWORD=... asuka build --target android
 ```
 
-（鍵のパスワードがキーストアと異なる場合は `ASUKA_KEY_PASSWORD` も渡します。CI では `ASUKA_KEYSTORE` と `ASUKA_KEY_ALIAS` でキーストアとエイリアスを指定します。）これで Google Play 向けの `.aab` ができます。対象は、64 ビットと 32 ビットの ARM のスマートフォンと x86_64（エミュレーター、Chromebook）で、Android 7 以降です。中身は、アーキテクチャごとにコンパイルしたアプリです。Play はこの `.aab` から、各スマートフォンのアーキテクチャだけを含む APK を作ります。`std/sqlite` を使うアプリでは、各アーキテクチャのアプリに SQLite が組み込まれます。`asuka publish --platform android` は、ビルドしてから Google Play にアップロードします（[ストアへの公開](#ストアへの公開)を参照）。
+（鍵のパスワードがキーストアと異なる場合は `ASUKA_KEY_PASSWORD` も渡します。CI では `ASUKA_KEYSTORE` と `ASUKA_KEY_ALIAS` でキーストアとエイリアスを指定します。）これで Google Play 向けの `.aab` ができます。対象は、64 ビットと 32 ビットの ARM のスマートフォンと x86_64（エミュレーター、Chromebook）で、Android 7 以降です。中身は、アーキテクチャごとにコンパイルしたアプリです。Play はこの `.aab` から、各スマートフォンのアーキテクチャだけを含む APK を作ります。`platform/sqlite` を使うアプリでは、各アーキテクチャのアプリに SQLite が組み込まれます。`asuka publish --target android` は、ビルドしてから Google Play にアップロードします（[ストアへの公開](#ストアへの公開)を参照）。
 
 `--apk` を付けると、代わりにすべてのアーキテクチャを含む署名済みのリリース用 `.apk` を作ります。そのままインストールできます（`adb install dist/<Name>.apk`）。リリースビルドのテストや、ストアを通さずにアプリを配るときに使います。
 
-**テレビ**：`asuka.toml` の `[tv]` で `android = true` にすると、Android のビルドは Android TV のアプリにもなり、スマートフォンとテレビで同じ `.aab` を使います。`asuka build --platform tvos` は Apple TV のアプリを作ります。tvOS のプロファイルで署名した `.ipa` が `dist/tvos` にでき、`asuka publish --platform tvos` でアップロードできます（[ストアへの公開](#ストアへの公開)を参照）。[テレビ](tv.md)を参照してください。
+**テレビ**：`asuka.toml` の `[tv]` で `android = true` にすると、Android のビルドは Android TV のアプリにもなり、スマートフォンとテレビで同じ `.aab` を使います。`asuka build --target tvos` は Apple TV のアプリを作ります。tvOS のプロファイルで署名した `.ipa` が `dist/tvos` にでき、`asuka publish --target tvos` でアップロードできます（[ストアへの公開](#ストアへの公開)を参照）。[テレビ](tv.md)を参照してください。
 
-**Apple Watch**：`asuka build --platform watchos` はウォッチ単体のアプリを作ります。watchOS のプロファイル（とそれを運ぶ小さな iPhone アプリ用の iOS のプロファイル）で署名した `.ipa` が `dist/watchos` にでき、`asuka publish --platform watchos` がそれをアップロードします（[ストアへの公開](#ストアへの公開)を参照）。`asuka.toml` の `[watch]` に `companion = true` と書くと、代わりに iPhone アプリがウォッチのアプリを運びます。`asuka build --platform ios` が両方を一つの `.ipa` にビルドします。[Apple Watch と Wear OS](watch.md) を参照してください。
+**Apple Watch**：`asuka build --target watchos` はウォッチ単体のアプリを作ります。watchOS のプロファイル（とそれを運ぶ小さな iPhone アプリ用の iOS のプロファイル）で署名した `.ipa` が `dist/watchos` にでき、`asuka publish --target watchos` がそれをアップロードします（[ストアへの公開](#ストアへの公開)を参照）。`asuka.toml` の `[watch]` に `companion = true` と書くと、代わりに iPhone アプリがウォッチのアプリを運びます。`asuka build --target ios` が両方を一つの `.ipa` にビルドします。[Apple Watch と Wear OS](watch.md) を参照してください。
 
-**Wear OS**：`asuka build --platform wearos` はスタンドアロンの Wear OS アプリを作ります。Android と同じくアップロード鍵で署名した `.aab`（`--apk` なら `.apk`）が `dist/wearos` にでき、Wear OS 3 以降で動きます。`asuka publish --platform wearos` はそれを、同じアプリ ID のストア掲載情報の中の Google Play の Wear OS トラックにアップロードします（[Wear OS](watch.md#wear-os) を参照）。
+**Wear OS**：`asuka build --target wearos` はスタンドアロンの Wear OS アプリを作ります。Android と同じくアップロード鍵で署名した `.aab`（`--apk` なら `.apk`）が `dist/wearos` にでき、Wear OS 3 以降で動きます。`asuka publish --target wearos` はそれを、同じアプリ ID のストア掲載情報の中の Google Play の Wear OS トラックにアップロードします（[Wear OS](watch.md#wear-os) を参照）。
 
 ## ストアへの公開
 
@@ -182,9 +182,9 @@ issuerId = "57246542-96fe-1a63-e053-0824d011072a"
 ```
 
 ```sh
-asuka publish --platform ios                                  # TestFlight へ：チームのテスターに配布
-asuka publish --platform ios --groups "Friends, QA" --notes "Try the new sync."
-asuka publish --platform ios --review --notes @release-notes/ios --release manual
+asuka publish --target ios                                    # TestFlight へ：チームのテスターに配布
+asuka publish --target ios --groups "Friends, QA" --notes "Try the new sync."
+asuka publish --target ios --review --notes @release-notes/ios --release manual
 ```
 
 このコマンドは `.ipa` をアップロードし、Apple の処理が終わるのを待ちます（たいていは数分ですが、1 時間以上かかることもあります）。その間、Apple が警告した内容や却下した内容を表示します。そのあと、次のように動きます。
@@ -194,16 +194,16 @@ asuka publish --platform ios --review --notes @release-notes/ios --release manua
 - `--review` は、App Store のバージョン（`asuka.toml` の `version`）がなければ作成し、そこにビルドを割り当てて審査に提出します。初回の提出では、先に App Store Connect でストアの掲載情報、スクリーンショット、プライバシーに関する回答を入力しておく必要があります。足りないものは表示されます。`--release auto` は承認されるとすぐにリリースし、`--release manual` はリリースを手動で行うまで待ちます。
 - `--no-wait` は、Apple がアップロードを受け取った時点で終了します。
 
-`asuka publish --platform mac --appstore` は、同じキーで Mac App Store に対して同じことを行います。`.pkg`（`--appstore` でビルドしたもの）、アプリの macOS 向けのビルドとバージョン、Mac 版の TestFlight、審査が対象です。
+`asuka publish --target mac --appstore` は、同じキーで Mac App Store に対して同じことを行います。`.pkg`（`--appstore` でビルドしたもの）、アプリの macOS 向けのビルドとバージョン、Mac 版の TestFlight、審査が対象です。
 
-`asuka publish --platform tvos` は、同じキーとオプションで Apple TV アプリに対して同じことを行います。tvOS の `.ipa`（アプリの ID に対応する tvOS の App Store 用プロファイルで署名したもの。`--profile` で選べます。iPhone アプリのプロファイルでは署名できません）、アプリの tvOS 向けのビルドとバージョン、TestFlight のグループ、審査が対象です。App Store Connect では iPhone アプリと Apple TV アプリは一つのレコードで、バンドル ID と App 内課金を共有します。先にそのレコードに tvOS を追加してください（アプリのページで Add Platform › tvOS）。`asuka publish` はビルドの前にこれを確認します。
+`asuka publish --target tvos` は、同じキーとオプションで Apple TV アプリに対して同じことを行います。tvOS の `.ipa`（アプリの ID に対応する tvOS の App Store 用プロファイルで署名したもの。`--profile` で選べます。iPhone アプリのプロファイルでは署名できません）、アプリの tvOS 向けのビルドとバージョン、TestFlight のグループ、審査が対象です。App Store Connect では iPhone アプリと Apple TV アプリは一つのレコードで、バンドル ID と App 内課金を共有します。先にそのレコードに tvOS を追加してください（アプリのページで Add Platform › tvOS）。`asuka publish` はビルドの前にこれを確認します。
 
 **Google Play。** Google Play Android Developer API を有効にしたプロジェクトで、Google Cloud のサービス アカウントを作成し、JSON キーを発行します（「IAM」›「サービス アカウント」›「キー」）。Play Console の「ユーザーと権限」でそのアカウントのメールアドレスを招待し、アプリをリリースする権限を付与します。キーは `asuka.toml`（`[android]` の `serviceAccount = "play.json"`）か `ASUKA_PLAY_SERVICE_ACCOUNT`（パスか JSON そのもの）で指定します。Play は、アプリの最初の `.aab` を Play Console からしか受け付けません。Play Console でアプリを作成し、最初のビルドは手動でアップロードしてください。2 つ目以降のビルドは `asuka publish` でアップロードできます。
 
 ```sh
-asuka publish --platform android                              # 内部テストトラック
-asuka publish --platform android --track beta --notes @release-notes/android
-asuka publish --platform android --track production --rollout 0.1
+asuka publish --target android                                # 内部テストトラック
+asuka publish --target android --track beta --notes @release-notes/android
+asuka publish --target android --track production --rollout 0.1
 ```
 
 - `--track` は `internal`（デフォルト、内部テスト）、`alpha`（クローズドテスト）、`beta`（オープンテスト）、`production`（製品版）、またはクローズドテストのトラックの名前です。
@@ -216,10 +216,10 @@ asuka publish --platform android --track production --rollout 0.1
 ## macOS
 
 ```sh
-asuka build --platform mac
+asuka build --target mac
 ```
 
-このコマンドは、Mac 上で `dist/darwin-arm64/<Name>.app` を作ります。Apple シリコン搭載の Mac 向けで、macOS 11 以降に対応しています。隣には配布用の `<name>-<version>-darwin-arm64.zip` も作られます（Apple のツールと同じ方法で圧縮され、署名と公証が保たれます）。`--arch amd64` を付けると、代わりに Intel Mac 向けを別のビルドとして `dist/darwin-amd64` に作ります（両方に対応してサイズが倍になるユニバーサルアプリにはしません）。ビルドごとにファイル名が異なるので、1 つのリリースに並べて置けます。アプリには実行ファイルと、アプリの設定（`Contents/Resources/asuka-app.json`）、Info.plist、アイコン、言語、アセットを含み、アドホック署名されています。つまり、自分の Mac で動かせる状態です。アプリがインポートしたパッケージは、iOS と同じく `ios.usage` から利用目的の説明文を追加します（位置情報の説明文は、Mac では `NSLocationWhenInUseUsageDescription` から取った `NSLocationUsageDescription` になります）。あわせて、それに必要な hardened runtime のエンタイトルメント（`com.apple.security.device.camera`、`...audio-input`、`...personal-information.location` など）も追加します。これがないと、Developer ID で署名したアプリは、カメラ、マイク、ユーザーのデータへのアクセスを拒否されます。アプリのネイティブパッケージの Swift は、ビルドするアーキテクチャ向けに実行ファイルへコンパイルされます（[ネイティブコード](native.md)を参照）。`std/sqlite` を使うアプリでは、SQLite も実行ファイルに組み込まれます（[ライブラリ](data.md#ライブラリ)）。
+このコマンドは、Mac 上で `dist/darwin-arm64/<Name>.app` を作ります。Apple シリコン搭載の Mac 向けで、macOS 11 以降に対応しています。隣には配布用の `<name>-<version>-darwin-arm64.zip` も作られます（Apple のツールと同じ方法で圧縮され、署名と公証が保たれます）。`--arch amd64` を付けると、代わりに Intel Mac 向けを別のビルドとして `dist/darwin-amd64` に作ります（両方に対応してサイズが倍になるユニバーサルアプリにはしません）。ビルドごとにファイル名が異なるので、1 つのリリースに並べて置けます。アプリには実行ファイルと、アプリの設定（`Contents/Resources/asuka-app.json`）、Info.plist、アイコン、言語、アセットを含み、アドホック署名されています。つまり、自分の Mac で動かせる状態です。アプリがインポートしたパッケージは、iOS と同じく `ios.usage` から利用目的の説明文を追加します（位置情報の説明文は、Mac では `NSLocationWhenInUseUsageDescription` から取った `NSLocationUsageDescription` になります）。あわせて、それに必要な hardened runtime のエンタイトルメント（`com.apple.security.device.camera`、`...audio-input`、`...personal-information.location` など）も追加します。これがないと、Developer ID で署名したアプリは、カメラ、マイク、ユーザーのデータへのアクセスを拒否されます。アプリのプラットフォームパッケージの Swift は、ビルドするアーキテクチャ向けに実行ファイルへコンパイルされます（[プラットフォームパッケージ](native.md)を参照）。`platform/sqlite` を使うアプリでは、SQLite も実行ファイルに組み込まれます（[ライブラリ](data.md#ライブラリ)）。
 
 `.zip` の隣には、アプリのディスクイメージ `<name>-<version>-darwin-arm64.dmg` も作られます。Mac アプリのダウンロードとしてはこれが一般的な形です。開くとアプリと「アプリケーション」フォルダーが並んだウィンドウが表示され、アプリをフォルダーにドラッグすればインストールできます。ディスクイメージのアイコンはアプリのアイコンです。LZFSE で圧縮され、アプリと同じ ID で署名されます。`--notarize` を付ければ、こちらも公証とステープルが行われます。ディスクイメージから直接起動したアプリは自分自身を更新できません（`update.unsupported()` は `.translocated`）。「アプリケーション」フォルダーにドラッグしたあとなら更新できます。`--package dmg` でディスクイメージだけを、`--package zip` で `.zip` だけを作ります。`asuka.toml` の `mac.packages` を書けば、すべてのビルドで同じ指定になります。
 
@@ -232,7 +232,7 @@ Mac App Store 以外でほかの人に配布するには、Developer ID で署�
 
 ```sh
 xcrun notarytool store-credentials asuka   # 初回のみ：Apple ID、チーム、App 用パスワード
-asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize asuka
+asuka build --target mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize asuka
 ```
 
 `--notarize` は、署名したアプリを Apple の公証サービスに送り、結果を待ちます（たいていは数分です）。却下された場合はサービスのログを表示します。最後にチケットをアプリにステープルするので、オフラインでも開けます。続いて、同じ ID で署名したディスクイメージにも同じことを行います。CI では `--notarize env` を指定すると、キーチェーンのプロファイルの代わりに、環境変数の `ASUKA_APPLE_ID`、`ASUKA_APPLE_PASSWORD`（App 用パスワード）、`ASUKA_TEAM_ID` を使います。
@@ -240,21 +240,21 @@ asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)"
 プッシュ通知（`platform/push`）、Sign in with Apple（`platform/appleauth`）、App Attest（`platform/integrity`）、iCloud（`platform/icloud`）には、プロビジョニングプロファイルでしか付与されないエンタイトルメントが必要です。developer.apple.com（Profiles）で、それらのケイパビリティを有効にしたアプリの ID に対して macOS の Developer ID プロファイルを作成し、ダウンロードしてください。
 
 ```sh
-asuka build --platform mac --profile Notes.provisionprofile --notarize asuka
+asuka build --target mac --profile Notes.provisionprofile --notarize asuka
 ```
 
 プロファイルは `Contents/embedded.provisionprofile` としてアプリに入ります。アプリは、プロファイルのエンタイトルメントのうちパッケージが必要とするもの（`com.apple.developer.aps-environment`、`com.apple.developer.applesignin`、`com.apple.developer.devicecheck.appattest-environment`）、アプリの ID とチーム、そして hardened runtime を付けて署名されます。プロファイルに足りないものはビルドが教えてくれます。`--sign` を省略すると、プロファイルが許可する、キーチェーン内の証明書（Developer ID Application）で署名します。プロファイルに含まれない証明書を `--sign` に指定するとエラーになります。`--profile` には、パス、またはインストール済みのプロファイルの名前か UUID を指定します。`ASUKA_MAC_PROFILE` や asuka.toml の `mac.profile` でも同じ指定ができます。どれも指定がなければ、これらのパッケージを使うアプリは、アプリの ID に最も合うインストール済みのプロファイル（Xcode のプロファイル用フォルダーにあるもの）で署名されます。それもなければプロファイルなしで署名されます。その場合、Mac で何が動かないかをビルドが表示し、アプリのそれ以外の部分は問題なく動きます。
 
-`--appstore` を指定すると、代わりに Mac App Store 向けの `dist/darwin-arm64/<name>-<version>-darwin-arm64.pkg` を作ります。アプリは App Sandbox に入り（ネットワークと、ユーザーが選んだファイルにアクセスできます）、Mac App Store のプロファイルの証明書（Apple Distribution）で署名されます。プロファイルは asuka.toml の `mac.appStoreProfile`、なければ `--profile`、それもなければ最も合うものです。パッケージは、チームの Mac Installer Distribution 証明書で署名されます。`asuka publish --platform mac --appstore` は、これをビルドして、iOS アプリと同じように App Store Connect にアップロードします。TestFlight の `--groups`、Mac App Store の審査への提出の `--review`、`--notes`、以前にビルドした `.pkg` を渡す `--file` が使えます（[ストアへの公開](#ストアへの公開)を参照）。アプリのパッケージがより新しい macOS を必要とする場合（`platform/camera` は macOS 13）、アプリはそのことを Info.plist に書きます。公証はストア外で配布するアプリのためのものなので、`--appstore` と `--notarize` を一緒に指定するとエラーになります。
+`--appstore` を指定すると、代わりに Mac App Store 向けの `dist/darwin-arm64/<name>-<version>-darwin-arm64.pkg` を作ります。アプリは App Sandbox に入り（ネットワークと、ユーザーが選んだファイルにアクセスできます）、Mac App Store のプロファイルの証明書（Apple Distribution）で署名されます。プロファイルは asuka.toml の `mac.appStoreProfile`、なければ `--profile`、それもなければ最も合うものです。パッケージは、チームの Mac Installer Distribution 証明書で署名されます。`asuka publish --target mac --appstore` は、これをビルドして、iOS アプリと同じように App Store Connect にアップロードします。TestFlight の `--groups`、Mac App Store の審査への提出の `--review`、`--notes`、以前にビルドした `.pkg` を渡す `--file` が使えます（[ストアへの公開](#ストアへの公開)を参照）。アプリのパッケージがより新しい macOS を必要とする場合（`platform/camera` は macOS 13）、アプリはそのことを Info.plist に書きます。公証はストア外で配布するアプリのためのものなので、`--appstore` と `--notarize` を一緒に指定するとエラーになります。
 
 ## Windows
 
 ```sh
-asuka build --platform windows               # x64。Arm 版 Windows ではエミュレーションで動きます
-asuka build --platform windows --arch arm64  # Arm の PC でネイティブに動きます
+asuka build --target windows                 # x64。Arm 版 Windows ではエミュレーションで動きます
+asuka build --target windows --arch arm64    # Arm の PC でネイティブに動きます
 ```
 
-このコマンドは、`dist/windows-amd64/<Name>`（Arm 向けは `windows-arm64`）というフォルダーを作ります。`<Name>.exe` がアプリそのものです（Windows では clang、どのシステムでも Zig で、アーキテクチャに合わせてビルドされます）。その隣には、アプリの設定 `asuka-app.json` とアプリのアセットが置かれます。`std/sqlite` を使うアプリでは、SQLite が `.exe` に組み込まれます。`.exe` は GUI プログラム（コンソールウィンドウを開きません）で、リソースがリンクされています。Windows が使う各サイズのアイコン、バージョン情報（`version` と `build`）、そしてコモンコントロール 6、モニターごとの DPI 対応、UTF-8 を要求する、Windows 10 と 11 向けのマニフェストです。このマニフェストにより、アプリは開いたユーザーの権限で動きます（名前がどうであれ、管理者権限を求めることはありません）。ディレクトリに独自のリソースのオブジェクトファイル（COFF の `.syso`、`rsrc_windows_amd64.syso`）を置いたアプリでは、代わりにそのリソースが使われます。
+このコマンドは、`dist/windows-amd64/<Name>`（Arm 向けは `windows-arm64`）というフォルダーを作ります。`<Name>.exe` がアプリそのものです（Windows では clang、どのシステムでも Zig で、アーキテクチャに合わせてビルドされます）。その隣には、アプリの設定 `asuka-app.json` とアプリのアセットが置かれます。`platform/sqlite` を使うアプリでは、SQLite が `.exe` に組み込まれます。`.exe` は GUI プログラム（コンソールウィンドウを開きません）で、リソースがリンクされています。Windows が使う各サイズのアイコン、バージョン情報（`version` と `build`）、そしてコモンコントロール 6、モニターごとの DPI 対応、UTF-8 を要求する、Windows 10 と 11 向けのマニフェストです。このマニフェストにより、アプリは開いたユーザーの権限で動きます（名前がどうであれ、管理者権限を求めることはありません）。ディレクトリに独自のリソースのオブジェクトファイル（COFF の `.syso`、`rsrc_windows_amd64.syso`）を置いたアプリでは、代わりにそのリソースが使われます。
 
 フォルダーの隣には、electron-builder が作るのと同じ種類の配布用パッケージが置かれます。どれも `asuka build` がどのシステムからでも作れます（NSIS、WiX、Windows SDK は不要です）。
 
@@ -282,14 +282,14 @@ homepage = "https://example.com"
 SmartScreen が発行元を認識できるように、`.pfx` 形式でエクスポートしたコード署名証明書でアプリに署名します。ビルドは `.exe`、インストーラーとそのアンインストーラー、MSI、MSIX に署名します。
 
 ```sh
-ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --platform windows
+ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --target windows
 ```
 
 ビルドは SHA-256 で署名し、証明書の期限が切れたあとも署名が有効であり続けるよう、署名にタイムスタンプを付けます。タイムスタンプには、最初に応答した RFC 3161 サーバーを使います。候補は `ASUKA_WINDOWS_TIMESTAMP` に指定したサーバー（カンマ区切りのリスト）で、指定がなければ DigiCert、Sectigo、GlobalSign のサーバーです。どれも応答しなければ、ビルドはその旨を表示して失敗します。`ASUKA_WINDOWS_TIMESTAMP=none` にすると、タイムスタンプなしで署名します（その場合、署名は証明書の期限とともに無効になります）。署名には、Windows では `signtool`（Windows SDK のもの。`PATH` にあればそれを、なければインストール済みの最新のものを使います）、それ以外のシステムでは `osslsigncode`（`brew install osslsigncode`、`apt install osslsigncode`）を使います。`ASUKA_WINDOWS_CERT` がなければ、`.exe` は署名されません。ハードウェアトークンやクラウドサービス（Azure Trusted Signing、キー コンテナー）にある証明書では、それぞれのツールで署名します。`ASUKA_WINDOWS_SIGN_COMMAND` にそのツールのコマンドを指定し、ファイルのパスが入る位置に `%1` と書くと、ビルドは自分で署名する代わりに、署名するファイルごとにそのコマンドを実行します。
 
 ```sh
 ASUKA_WINDOWS_SIGN_COMMAND='AzureSignTool sign -kvu https://vault.vault.azure.net -kvc cert -kvm -tr http://timestamp.digicert.com -td sha256 %1' \
-  asuka build --platform windows
+  asuka build --target windows
 ```
 
 通知を表示するアプリ（`platform/notify`）では、初回にユーザーの「スタート」メニューにショートカットが作られます。Windows でアプリがトースト通知を出すには、これが必要です。ショートカットの AppUserModelID は asuka.toml の `id`（なければアプリの名前から作ったもの）です。
@@ -297,8 +297,8 @@ ASUKA_WINDOWS_SIGN_COMMAND='AzureSignTool sign -kvu https://vault.vault.azure.ne
 ## Linux
 
 ```sh
-asuka build --platform linux                # このマシンのアーキテクチャ（それ以外の環境では amd64）
-asuka build --platform linux --arch arm64   # amd64 または arm64
+asuka build --target linux                  # このマシンのアーキテクチャ（それ以外の環境では amd64）
+asuka build --target linux --arch arm64     # amd64 または arm64
 ```
 
 どのシステムからでもビルドでき、ビルドに GTK のインストールは要りません（アプリは起動時に GTK 4 と libadwaita を開きます）。Linux ではそのマシンの C コンパイラーで、それ以外では Zig でビルドされます。`dist/linux-amd64`（`--arch arm64` では `linux-arm64`）には次のものが作られます。
@@ -383,11 +383,11 @@ url = "https://packages.example.com/notes"   # 配信する場所
 s3 = { bucket = "packages", prefix = "notes", endpoint = "https://<account>.r2.cloudflarestorage.com" }
 ```
 
-鍵があれば、`asuka build` が `.rpm` と AppImage に署名します。そのうえで `asuka publish --platform linux` を実行すると、`.deb` と `.rpm` が `linux.repository` のリポジトリ（その `s3` バケット、または `dir` で指定したディレクトリ）か、`--repo` で指定した先（ディレクトリ、または `s3://bucket/prefix`）に署名付きで書き込まれます。リポジトリにあった既存のバージョンは残ります。`updates` があれば、アップデートはこれまでどおり `updates` の指定先に公開されます。
+鍵があれば、`asuka build` が `.rpm` と AppImage に署名します。そのうえで `asuka publish --target linux` を実行すると、`.deb` と `.rpm` が `linux.repository` のリポジトリ（その `s3` バケット、または `dir` で指定したディレクトリ）か、`--repo` で指定した先（ディレクトリ、または `s3://bucket/prefix`）に署名付きで書き込まれます。リポジトリにあった既存のバージョンは残ります。`updates` があれば、アップデートはこれまでどおり `updates` の指定先に公開されます。
 
 ```sh
-asuka publish --platform linux --repo ../packages
-asuka publish --platform linux --arch arm64 --repo s3://packages/notes
+asuka publish --target linux --repo ../packages
+asuka publish --target linux --arch arm64 --repo s3://packages/notes
 ```
 
 リポジトリの中身は、すべて `asuka publish` 自身が Go で書き出します。
@@ -418,7 +418,7 @@ sudo dnf install notes
 ## Web
 
 ```sh
-asuka build --platform web
+asuka build --target web
 ```
 
 このコマンドは `dist/web` に静的サイトを作ります。中身は、`index.html`、WebAssembly にしたアプリ（Zig でビルドされます）、Asuka のスクリプト、アプリの Service Worker、アセット、アイコン付きの Web アプリマニフェスト、gzip で圧縮したコピー、そして Cloudflare と Netlify 向けの `_headers` ファイルです。ファイル名にはダイジェストが付くので、`index.html`、マニフェスト、`sw.js` 以外は無期限にキャッシュできます。これらのファイルは Service Worker が保持するので、アプリはオフラインでも起動します（[オフライン](web.md#オフライン)）。このフォルダーを任意の Web サーバーや CDN から、`.wasm` を `application/wasm` として、HTTPS で配信してください（Service Worker、Web Push、セキュアストアには HTTPS が必要です）。中身の詳細と、ブラウザーでの動作の違いについては [Web](web.md) を参照してください。
@@ -476,7 +476,7 @@ app {
 }
 ```
 
-アプリは起動の 10 秒後に確認し、その後は 1 日に 1 回確認します（`interval` で変えられます）。新しいバージョンが出ていれば、リリースノートとともに **アップデートをインストール**、**後で通知**、**このバージョンをスキップ** のボタンを表示します（スキップしたバージョンはバックグラウンドの確認では二度と提示されませんが、その次のバージョンは提示されます）。「今後はアップデートを自動的にダウンロードしてインストール」というチェックボックスもあり、これをオンにすると、確認で見つかったアップデートは尋ねずにインストールされ、次回の起動から新しいバージョンが動きます。インストール中はダウンロードの進捗を表示し、終わると **今すぐ再起動** を表示します。`update.checkForUpdates()` は、ユーザーが求めたときの確認（メニュー項目やボタンから）を行います。このときウィンドウは、アプリが最新であることや、アプリが自分で更新できないことも伝えます。`automaticChecks()`、`setAutomaticChecks(on)`、`automaticDownloads()`、`setAutomaticDownloads(on)`、`lastCheck()`、`skippedVersion()` はユーザーの選択（std/storage でデバイスに保存されます）で、設定画面を作るのに使えます。`UpdateWindow { automaticChecks: false }` にすると、ユーザーがオンにするまでバックグラウンドでは確認しません。ウィンドウの文言は Asuka が用意したもので、アプリの言語で表示されます。
+アプリは起動の 10 秒後に確認し、その後は 1 日に 1 回確認します（`interval` で変えられます）。新しいバージョンが出ていれば、リリースノートとともに **アップデートをインストール**、**後で通知**、**このバージョンをスキップ** のボタンを表示します（スキップしたバージョンはバックグラウンドの確認では二度と提示されませんが、その次のバージョンは提示されます）。「今後はアップデートを自動的にダウンロードしてインストール」というチェックボックスもあり、これをオンにすると、確認で見つかったアップデートは尋ねずにインストールされ、次回の起動から新しいバージョンが動きます。インストール中はダウンロードの進捗を表示し、終わると **今すぐ再起動** を表示します。`update.checkForUpdates()` は、ユーザーが求めたときの確認（メニュー項目やボタンから）を行います。このときウィンドウは、アプリが最新であることや、アプリが自分で更新できないことも伝えます。`automaticChecks()`、`setAutomaticChecks(on)`、`automaticDownloads()`、`setAutomaticDownloads(on)`、`lastCheck()`、`skippedVersion()` はユーザーの選択（platform/storage でデバイスに保存されます）で、設定画面を作るのに使えます。`UpdateWindow { automaticChecks: false }` にすると、ユーザーがオンにするまでバックグラウンドでは確認しません。ウィンドウの文言は Asuka が用意したもので、アプリの言語で表示されます。
 
 アプリ独自の UI を作る場合は、`check()`、`Release.install`、`relaunch()` を使うか、アップデーターの状態 `update.updater` を読みます。これは store で、`phase` が確認中、利用可能、ダウンロード中（`downloaded` と `total` 付き）、準備完了などを表します。
 
@@ -525,7 +525,7 @@ Web ではインストールするものはありません。`check()` はブラ
 
 ### ビルドと公開
 
-`updates` と秘密鍵があれば、`asuka build --platform mac`、`windows`、`linux` は、ビルドの隣の `dist/updates` に次のものを書き出します。
+`updates` と秘密鍵があれば、`asuka build --target mac`、`windows`、`linux` は、ビルドの隣の `dist/updates` に次のものを書き出します。
 
 - `notes-1.2.0-<target>.tar.gz`：インストールされた状態のアプリをまとめて署名したもの（SHA-256 に対する Ed25519 署名）。中身は、Mac ではバンドル、Windows ではフォルダーの中身で、Linux ではビルドの `.tar.gz` そのものです。ターゲットは `darwin-arm64`、`darwin-amd64`、`windows-amd64`、`windows-arm64`、`linux-amd64`、`linux-arm64` です。
 - 以前に公開したバージョンからの差分アップデート（`notes-1.1.0-to-1.2.0-<target>.delta`）。ビルドは、公開済みのマニフェストが示す場所から以前のバージョンを（署名を確かめながら）ダウンロードし、変わった部分を書き出します。内容は、インストール済みのアプリから移動またはコピーするファイル、変更されたファイルの bsdiff パッチ、そして残りのファイルです。アプリは自分のバージョンからの差分だけをダウンロードし、それが失敗したとき（インストール後にアプリが変更されていた場合）はアーカイブ全体をダウンロードします。最初のバージョンには差分はありません。
@@ -537,10 +537,10 @@ Web ではインストールするものはありません。`check()` はブラ
 `asuka publish` はビルドしてから、これらを配布用のパッケージ（Mac の `.zip` と `.dmg`、Windows のインストーラー、`.zip`、`.msi`、`.msix`、Linux の `.deb`、`.rpm`、AppImage、Flatpak のバンドル。Linux の `.tar.gz` はアップデートのアーカイブそのものです）と一緒にアップロードします。マニフェストは最後にアップロードするので、ファイルがまだ揃っていないマニフェストをアプリが読むことはありません。
 
 ```sh
-asuka publish --platform mac --sign "Developer ID Application: …" --notarize asuka
-asuka publish --platform mac --arch amd64 --sign "Developer ID Application: …" --notarize asuka
-asuka publish --platform windows --arch arm64
-asuka publish --platform linux --draft
+asuka publish --target mac --sign "Developer ID Application: …" --notarize asuka
+asuka publish --target mac --arch amd64 --sign "Developer ID Application: …" --notarize asuka
+asuka publish --target windows --arch arm64
+asuka publish --target linux --draft
 ```
 
 - `github` の場合は、そのバージョンのタグ（`v1.2.0`）のリリースにアップロードします。[GitHub CLI](https://cli.github.com) にサインインしている必要があります（`gh auth login` または `GH_TOKEN`）。リリースがなければ下書きとして作り、そのあと公開します。プレリリースのバージョンならプレリリースとして公開し、独自の `tagPrefix` を使っている場合は最新リリース（latest）にはしません。`--draft` を指定すると下書きのまま残るので、すべてのプラットフォームが揃ってから公開できます（`gh release edit v1.2.0 --draft=false`）。アプリが確認するのは、公開済みの最新リリースです。
@@ -587,13 +587,13 @@ feed = "https://api.example.com/updates?target={target}&version={version}&channe
 ストアのリリースのあいだ、スマートフォンのアプリ（と Apple TV、Apple Watch のアプリ）は Expo のアップデートと同じように、コードを無線で更新できます。更新されるのはアプリの Asuka のコードで、ビルドにコンパイルされたコードの代わりにコアの VM が実行し、デスクトップのアップデートと同じ鍵で署名されます。asuka.toml に `[updates]` を書いて作ったビルドがアップデートを受け取ります。
 
 ```sh
-asuka build --platform ios --update      # dist/updates に、署名したアップデートとそのマニフェストを書き出す
-asuka publish --platform ios --update    # 作って、[updates] の指定先にアップロードする
+asuka build --target ios --update        # dist/updates に、署名したアップデートとそのマニフェストを書き出す
+asuka publish --target ios --update      # 作って、[updates] の指定先にアップロードする
 ```
 
-`--platform android` は Android のアップデートを作り、Android TV もそれを受け取ります（同じビルドだからです）。`--platform tvos` は Apple TV のアップデートを `dist/tvos/updates` に、`--platform watchos` は Apple Watch のアップデートを `dist/watchos/updates` に、`--platform wearos` は Wear OS のウォッチのアップデートを `dist/wearos/updates` に作ります。アップデートはプラットフォームごとに別々です。アップデートは一つのプラットフォームのビルドのために作られ、マニフェストもそのプラットフォームの名前になる（`update-tvos-<フィンガープリント>.json`）ので、iPhone が Apple TV やウォッチのアップデートを受け取ることも、その逆もありません。変更を届けたいプラットフォームごとに公開してください。
+`--target android` は Android のアップデートを作り、Android TV もそれを受け取ります（同じビルドだからです）。`--target tvos` は Apple TV のアップデートを `dist/tvos/updates` に、`--target watchos` は Apple Watch のアップデートを `dist/watchos/updates` に、`--target wearos` は Wear OS のウォッチのアップデートを `dist/wearos/updates` に作ります。アップデートはプラットフォームごとに別々です。アップデートは一つのプラットフォームのビルドのために作られ、マニフェストもそのプラットフォームの名前になる（`update-tvos-<フィンガープリント>.json`）ので、iPhone が Apple TV やウォッチのアップデートを受け取ることも、その逆もありません。変更を届けたいプラットフォームごとに公開してください。
 
-アップデートは、それを作るときに基にしたネイティブ部分と同じビルドにだけ合います。つまりビルドの*フィンガープリント*で、CLI のバージョン、プラットフォーム、ビルドが持つホストの部品（`Video` のプレーヤー、`WebView` の WebKit など、アプリが表示するもの）、アプリが読み込むパッケージとアプリ自身のネイティブコード、ビルドがリンクする組み込み関数、アプリのアセット、asuka.toml（バージョンとビルド番号を除く）から計算されます。Apple TV のビルドのフィンガープリントは iPhone のものと異なります。ホストの部品が少なく、tvOS を対象に挙げたパッケージだけが組み込まれるからです。ウォッチのビルドも同様で、そのホストはウォッチ独自のものです。それ以上を必要とするアップデート（新しいネイティブパッケージやアセット、権限、ビルドが表示していなかった要素）は次のストアビルドのためのものです。そのマニフェストにはインストール済みのどのビルドも持たないフィンガープリントが書かれるので、どの端末にも届きません。
+アップデートは、それを作るときに基にしたネイティブ部分と同じビルドにだけ合います。つまりビルドの*フィンガープリント*で、CLI のバージョン、プラットフォーム、ビルドが持つホストの部品（`Video` のプレーヤー、`WebView` の WebKit など、アプリが表示するもの）、アプリが読み込むパッケージとアプリ自身のプラットフォームのコード、ビルドがリンクする組み込み関数、アプリのアセット、asuka.toml（バージョンとビルド番号を除く）から計算されます。Apple TV のビルドのフィンガープリントは iPhone のものと異なります。ホストの部品が少なく、tvOS を対象に挙げたパッケージだけが組み込まれるからです。ウォッチのビルドも同様で、そのホストはウォッチ独自のものです。それ以上を必要とするアップデート（新しいプラットフォームパッケージやアセット、権限、ビルドが表示していなかった要素）は次のストアビルドのためのものです。そのマニフェストにはインストール済みのどのビルドも持たないフィンガープリントが書かれるので、どの端末にも届きません。
 
 アプリでは、`update.UpdateWindow()` が起動して少ししてから、その後は 1 日に一度確認し、見つけたアップデートをダウンロードして、次の起動で実行します。スマートフォンではウィンドウは表示しません。`update.check()`、`Release.install()`、`relaunch()`（すぐに実行します）で手動でも行え、`update.version()` は実行中のバージョンを返します（`1.4.0+1764150000`。`+` の後ろがアップデートの番号です）。あるアップデートの起動が 2 回続けて最初の数秒で終わると（起動時のクラッシュはそうなります）、ビルド自身のコードに戻り、そのアップデートは二度と受け取りません。Apple TV では、アップデートはアプリのキャッシュに保存され、アプリが動いていないあいだに tvOS が消すことがあります。そのときはアップデートをもう一度ダウンロードするまで、ビルド自身のコードで動きます。
 
@@ -603,7 +603,7 @@ asuka publish --platform ios --update    # 作って、[updates] の指定先に
 
 Asuka のアプリは、Xcode や Android Studio で作ったアプリの中に組み込めます。Asuka で一度だけ書いた機能を、ネイティブアプリから表示できるということです。（Web では、ビルドしたアプリを自分のページの要素の中で動かせます。[Web](web.md) を参照してください。）
 
-**iOS。** `asuka build --platform ios --xcframework` は `dist/AsukaApp.xcframework` を作ります。中身は、アプリ本体（実機とシミュレーターの両方向け）、Swift のモジュールインターフェース、アプリのアセットです。これをターゲットに追加し（Embed & Sign）、ほかのビューコントローラーと同じように Asuka アプリを表示します。
+**iOS。** `asuka build --target ios --xcframework` は `dist/AsukaApp.xcframework` を作ります。中身は、アプリ本体（実機とシミュレーターの両方向け）、Swift のモジュールインターフェース、アプリのアセットです。これをターゲットに追加し（Embed & Sign）、ほかのビューコントローラーと同じように Asuka アプリを表示します。
 
 ```swift
 import AsukaApp
@@ -612,9 +612,9 @@ present(AsukaViewController(), animated: true)
 // push したり、タブにしたり、ウィンドウのルートにしたりもできます
 ```
 
-`std/sqlite` を使うアプリでは、SQLite はこのフレームワークの中にあり、そのシンボルはフレームワークの中に閉じています。あなたのアプリが SQLite を持っていても干渉しません。
+`platform/sqlite` を使うアプリでは、SQLite はこのフレームワークの中にあり、そのシンボルはフレームワークの中に閉じています。あなたのアプリが SQLite を持っていても干渉しません。
 
-**Android。** `asuka build --platform android --aar` は `dist/maven` に Maven リポジトリを作ります。中身は、ABI ごとのアプリのライブラリ、アセット、宣言済みの `AsukaActivity` で、依存関係（Material、AndroidX）は POM に記載されています。その隣には、アプリが使うオプションのモジュール（`platform/push`、`platform/maps`）も置かれます。`std/sqlite` を使うアプリでは、SQLite はアプリのライブラリに入っています。リポジトリと、コマンドが表示する依存関係をプロジェクトに追加し、Activity を起動します。
+**Android。** `asuka build --target android --aar` は `dist/maven` に Maven リポジトリを作ります。中身は、ABI ごとのアプリのライブラリ、アセット、宣言済みの `AsukaActivity` で、依存関係（Material、AndroidX）は POM に記載されています。その隣には、アプリが使うオプションのモジュール（`platform/push`、`platform/maps`）も置かれます。`platform/sqlite` を使うアプリでは、SQLite はアプリのライブラリに入っています。リポジトリと、コマンドが表示する依存関係をプロジェクトに追加し、Activity を起動します。
 
 ```kotlin
 // settings.gradle.kts
@@ -631,7 +631,7 @@ startActivity(Intent(this, dev.asuka.AsukaActivity::class.java))
 
 ネイティブのクラッシュのフレームは、アプリのバイナリ内のアドレスです。クラッシュレポートのサービス（あるいは App Store Connect や Google Play）は、ビルドのシンボルを使ってこれを関数名と行番号に変換します。アプリが捕捉しなかったエラーは、シンボルの有無にかかわらず、Asuka がそのメッセージとともに報告します。
 
-**iOS。** `asuka build --platform ios` は、アプリをデバッグ情報付きでビルドし、Xcode のアーカイブと同じように、各バイナリ（アプリ本体、共有シートがある場合はそのフレームワーク、拡張機能）の dSYM を作り、そのあとバイナリからシンボルを取り除きます。dSYM は `.ipa`（またはシミュレーター用の `.app`）の隣の `dist/<Name>.dSYMs` に置かれ、シンボルは `.ipa` の中（`Symbols/`）にも入ります。そのため、App Store Connect と Xcode の Organizer は、表示するクラッシュをシンボル化できます。dSYM は、利用しているクラッシュレポートのサービスにアップロードしてください。
+**iOS。** `asuka build --target ios` は、アプリをデバッグ情報付きでビルドし、Xcode のアーカイブと同じように、各バイナリ（アプリ本体、共有シートがある場合はそのフレームワーク、拡張機能）の dSYM を作り、そのあとバイナリからシンボルを取り除きます。dSYM は `.ipa`（またはシミュレーター用の `.app`）の隣の `dist/<Name>.dSYMs` に置かれ、シンボルは `.ipa` の中（`Symbols/`）にも入ります。そのため、App Store Connect と Xcode の Organizer は、表示するクラッシュをシンボル化できます。dSYM は、利用しているクラッシュレポートのサービスにアップロードしてください。
 
 ```sh
 sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes.dSYMs
@@ -639,7 +639,7 @@ sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes.dSYMs
 upload-symbols -gsp GoogleService-Info.plist -p ios dist/Notes.dSYMs
 ```
 
-**Android。** `asuka build --platform android` は、アプリのシンボルテーブルを Gradle のために残します。Gradle はパッケージするライブラリからシンボルを取り除き、そのシンボルを、R8 が名前を変えた Kotlin のマッピングとともに `.aab` に入れます。Google Play はこれらを使って、ネイティブのクラッシュと ANR をシンボル化し、スタックトレースの難読化を解除します。クラッシュレポートのサービス向けには、`.aab` の隣にも `dist/<Name>-native-debug-symbols.zip` と `dist/<Name>-mapping.txt` が置かれます。
+**Android。** `asuka build --target android` は、アプリのシンボルテーブルを Gradle のために残します。Gradle はパッケージするライブラリからシンボルを取り除き、そのシンボルを、R8 が名前を変えた Kotlin のマッピングとともに `.aab` に入れます。Google Play はこれらを使って、ネイティブのクラッシュと ANR をシンボル化し、スタックトレースの難読化を解除します。クラッシュレポートのサービス向けには、`.aab` の隣にも `dist/<Name>-native-debug-symbols.zip` と `dist/<Name>-mapping.txt` が置かれます。
 
 ```sh
 sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes-native-debug-symbols.zip
@@ -654,10 +654,10 @@ sentry-cli upload-proguard --org ORG --project PROJECT dist/Notes-mapping.txt
 
 リリースビルドは再現可能です。同じソースを、同じバージョンの Asuka と同じコンパイラー（Xcode、Android NDK、Zig、システムの C コンパイラー）でビルドすれば、どのプラットフォームでも、どのコンピューターでビルドしても、プロジェクトやチェックアウトがどこにあっても、いつビルドしても、まったく同じバイト列になります。そのため、アップデートの差分には実際に変わった部分だけが入り（AppImage の差分、デスクトップアプリのアップデート、スマートフォンでのアプリのコードのアップデート）、リリースが本当にそのソースから作られたものかどうかは、誰でももう一度ビルドして比べれば確かめられます。
 
-リリースビルドに記録されるファイル名は、ビルドしたコンピューター上のパスではなく、プロジェクトでの名前（`app.asuka`、`std/http/http.asuka`）です。エラーのトレースにもこの名前が表示されます。また、ビルドが日時を書き込むもの（`.tar.gz`、`.deb`、`.rpm`、AppImage、`.zip` の中のファイル、Linux アプリの metainfo の release、Web の `version.json`、スマートフォンのビルドがコードのアップデートの新旧を判断する基準の時刻）には、[reproducible-builds.org](https://reproducible-builds.org/docs/source-date-epoch/) の取り決めどおり `SOURCE_DATE_EPOCH`（1970 年からの秒数）が使われます。設定されていなければ、アプリのある git リポジトリの最後のコミットの時刻、リポジトリの外なら、アプリのファイルのうち最も新しい更新時刻です。ビルドを実行した時刻が使われることはありません。リポジトリのないソース（タグのアーカイブなど）からビルドするときは設定してください。
+リリースビルドに記録されるファイル名は、ビルドしたコンピューター上のパスではなく、プロジェクトでの名前（`app.asuka`、`platform/http/http.asuka`）です。エラーのトレースにもこの名前が表示されます。また、ビルドが日時を書き込むもの（`.tar.gz`、`.deb`、`.rpm`、AppImage、`.zip` の中のファイル、Linux アプリの metainfo の release、Web の `version.json`、スマートフォンのビルドがコードのアップデートの新旧を判断する基準の時刻）には、[reproducible-builds.org](https://reproducible-builds.org/docs/source-date-epoch/) の取り決めどおり `SOURCE_DATE_EPOCH`（1970 年からの秒数）が使われます。設定されていなければ、アプリのある git リポジトリの最後のコミットの時刻、リポジトリの外なら、アプリのファイルのうち最も新しい更新時刻です。ビルドを実行した時刻が使われることはありません。リポジトリのないソース（タグのアーカイブなど）からビルドするときは設定してください。
 
 ```sh
-SOURCE_DATE_EPOCH=1767225600 asuka build --platform linux
+SOURCE_DATE_EPOCH=1767225600 asuka build --target linux
 sha256sum dist/linux-amd64/*.deb    # このバージョンをどこでビルドしても同じ
 ```
 
@@ -672,7 +672,7 @@ sha256sum dist/linux-amd64/*.deb    # このバージョンをどこでビルド
 
 リリースする前に、ユーザーが使うのと同じ環境でリリースビルドを動かしてみてください。
 
-- スマートフォン：iOS は `--distribution development` でビルドしたもの、Android は Play の内部テストトラックから入れたもの（`asuka publish --platform android --track internal`）です。後者では、Play が `.aab` から作る APK がインストールされます。TestFlight と Play の内部テストでは、シミュレーターでは確かめられないことも確認できます。
+- スマートフォン：iOS は `--distribution development` でビルドしたもの、Android は Play の内部テストトラックから入れたもの（`asuka publish --target android --track internal`）です。後者では、Play が `.aab` から作る APK がインストールされます。TestFlight と Play の内部テストでは、シミュレーターでは確かめられないことも確認できます。
 - Mac：署名・公証済みの `.dmg` を別の Mac でダウンロードし、アプリを「アプリケーション」フォルダーにドラッグして試します（Gatekeeper が確認するのはダウンロードしたものです）。`spctl --assess --type execute -vv Notes.app` で、Gatekeeper がどう判断するかがわかります。
 - Windows と Linux：フォルダー、インストーラー、MSI、Linux では `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak を、そのアプリを一度も入れたことのないマシンで試します（Linux では GTK 4.14 と libadwaita 1.5 以降のあるマシン）。
 - Web：ビルドしたサイトを HTTPS で配信し、サポートする各ブラウザーで試します。
@@ -737,7 +737,7 @@ jobs:
           ASUKA_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASUKA_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASUKA_ASC_KEY: ${{ secrets.ASC_KEY }}
-        run: asuka publish --platform ios --profile $RUNNER_TEMP/app.mobileprovision --no-wait
+        run: asuka publish --target ios --profile $RUNNER_TEMP/app.mobileprovision --no-wait
       - uses: actions/upload-artifact@v4
         with: { name: ios, path: dist/*.ipa }
       - name: attach to the tag's release
@@ -768,7 +768,7 @@ jobs:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: echo "$KEYSTORE" | base64 --decode > $RUNNER_TEMP/upload.jks
       - name: build, and upload to Play's internal test track
-        run: asuka publish --platform android --track internal
+        run: asuka publish --target android --track internal
         env:
           ASUKA_KEYSTORE: ${{ runner.temp }}/upload.jks
           ASUKA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -829,8 +829,8 @@ CLI は自分のバージョンの Asuka でアプリをビルドするため、
           ASUKA_APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASUKA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
-          asuka build --platform mac --arch amd64 --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+          asuka build --target mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+          asuka build --target mac --arch amd64 --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
       - name: attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -858,12 +858,12 @@ CLI は自分のバージョンの Asuka でアプリをビルドするため、
           ASUKA_WINDOWS_CERT: ${{ runner.temp }}/cert.pfx
           ASUKA_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          asuka build --platform windows
-          asuka build --platform windows --arch arm64
+          asuka build --target windows
+          asuka build --target windows --arch arm64
       - name: Linux, amd64 and arm64
         run: |
-          asuka build --platform linux
-          asuka build --platform linux --arch arm64
+          asuka build --target linux
+          asuka build --target linux --arch arm64
       - name: attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -883,7 +883,7 @@ CLI は自分のバージョンの Asuka でアプリをビルドするため、
           ASUKA_APPLE_ID: ${{ secrets.APPLE_ID }}
           ASUKA_APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASUKA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: asuka publish --platform mac --draft --version "${GITHUB_REF_NAME#v}" --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+        run: asuka publish --target mac --draft --version "${GITHUB_REF_NAME#v}" --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
 ```
 
 Windows と Linux のジョブでは次のようにします。
@@ -891,7 +891,7 @@ Windows と Linux のジョブでは次のようにします。
 ```yaml
         run: |
           for p in "windows" "windows --arch arm64" "linux" "linux --arch arm64"; do
-            asuka publish --platform $p --draft --version "${GITHUB_REF_NAME#v}"
+            asuka publish --target $p --draft --version "${GITHUB_REF_NAME#v}"
           done
 ```
 
@@ -906,7 +906,7 @@ Windows と Linux のジョブでは次のようにします。
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           for a in amd64 arm64; do
-            asuka publish --platform linux --arch $a --draft --version "${GITHUB_REF_NAME#v}"
+            asuka publish --target linux --arch $a --draft --version "${GITHUB_REF_NAME#v}"
           done
 ```
 

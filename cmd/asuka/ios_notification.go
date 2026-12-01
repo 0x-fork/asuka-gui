@@ -13,7 +13,7 @@ import (
 // AsukaNotificationService is its principal class; the app starts there
 // without a screen (platform/host's process: "notification"), and its
 // push.rewrite answers. What the app keeps is the same there: its data is
-// in the App Group they share (std/fs's appDir), its keychain items in
+// in the App Group they share (platform/fs's appDir), its keychain items in
 // the app's group.
 
 const notificationExe = "AsukaNotification"

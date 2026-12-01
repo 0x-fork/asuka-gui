@@ -50,10 +50,10 @@ func TestWebStaticServers(t *testing.T) {
 		}
 		os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte(toml), 0o644)
 		os.WriteFile(filepath.Join(dir, "app.asuka"), []byte("component Static {\n  SafeArea {\n    Text(\"static: up\")\n  }\n}\n\napp { Static() }\n"), 0o644)
-		b := exec.Command(cli, "build", "--platform", "web", dir)
+		b := exec.Command(cli, "build", "--target", "web", dir)
 		b.Dir = root(t)
 		if out, err := b.CombinedOutput(); err != nil {
-			t.Fatalf("asuka build --platform web: %v\n%s", err, out)
+			t.Fatalf("asuka build --target web: %v\n%s", err, out)
 		}
 		return filepath.Join(dir, "dist", "web")
 	}

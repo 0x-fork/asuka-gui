@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// DesktopDir is the folder of an Asuka native package's C, for the
+// DesktopDir is the folder of a platform package's C, for the
 // desktop hosts (Windows, Linux), with the generated <pkg>.asuka.h and
 // <pkg>.asuka.c beside the package's own files:
 //

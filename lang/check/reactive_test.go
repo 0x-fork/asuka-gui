@@ -16,7 +16,7 @@ let viaFn = readsCount() + 1
 fn readsCount() -> int = count
 fn pure(x: int) -> int = x + 1
 fn indirect() -> int = readsCount()
-fn onDesktop() -> bool = environment().platform == .macOS
+fn onDesktop() -> bool = environment().target == .macOS
 
 component C(title: string) {
   state n = 0

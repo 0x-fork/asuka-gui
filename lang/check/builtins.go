@@ -197,16 +197,16 @@ func (c *Checker) builtinCall(e *syntax.CallExpr, b *Builtin, want Type) Type {
 		call.Result = c.allRace(e, b, call.Args, first)
 		c.callEffects(e, b.name, true, false)
 	case BMount:
-		// mount(view, provide: store, platform: .android, at: "/inbox"):
-		// the store (or stores, [a, b]) provided to the view, the platform it runs on (asuka
+		// mount(view, provide: store, target: .android, at: "/inbox"):
+		// the store (or stores, [a, b]) provided to the view, the target it runs as (asuka
 		// test's unless it says), where its Router starts.
 		ps := []*Param{{Name: "view", Type: View}, {Name: "provide", Type: nil, Default: zeroLit},
-			{Name: "platform", Type: nil, Default: zeroLit}, {Name: "at", Type: String, Default: zeroLit}}
+			{Name: "target", Type: nil, Default: zeroLit}, {Name: "at", Type: String, Default: zeroLit}}
 		args := c.matchArgs(e, ps, "mount")
 		if args[2] != nil {
-			pt := c.prelude.Scope.LookupLocal("Platform").(*TypeName)
+			pt := c.prelude.Scope.LookupLocal("Target").(*TypeName)
 			c.resolveType(pt)
-			c.assign(args[2], pt.Type, "mount's platform")
+			c.assign(args[2], pt.Type, "mount's target")
 		}
 		if args[3] != nil {
 			c.assign(args[3], String, "where mount's Router starts")
@@ -1133,9 +1133,6 @@ func (c *Checker) makeStd(path string) *Package {
 		add("pow", BMath, "math.pow", f2)
 		add("atan2", BMath, "math.atan2", f2)
 		add("hypot", BMath, "math.hypot", f2)
-		add("random", BMath, "math.random", &FuncType{Result: Float})
-		add("randomInt", BMath, "math.random_int", &FuncType{Params: []Type{Int, Int}, Result: Int})
-		add("seed", BMath, "math.seed", &FuncType{Params: []Type{Int}, Result: Void})
 		add("clamp", BMath, "math.clampf", &FuncType{Params: []Type{Float, Float, Float}, Result: Float})
 		pi := &Global{object: object{name: "pi"}, Pkg: p, Kind: ConstGlobal, Type: Float, Value: &syntax.BasicLit{Kind: syntax.FLOAT, Value: "3.141592653589793"}, Pub: true}
 		p.Scope.Insert(pi)

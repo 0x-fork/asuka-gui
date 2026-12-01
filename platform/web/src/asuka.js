@@ -11,7 +11,7 @@
 // keeping the app's state), assets (where its assets are served:
 // "assets"), name (the app's: its stored data is kept under it), fonts
 // (the app's font files, assets/fonts), sqlite (the URL of SQLite's
-// module, asqlite.wasm, which an app that imports std/sqlite has: SQLite's
+// module, asqlite.wasm, which an app that imports platform/sqlite has: SQLite's
 // worker starts with it), serviceWorker (the
 // URL of the app's service worker, sw.js with the app's settings, which
 // the page registers: its notifications and pushes), vapidPublicKey (the
@@ -32,7 +32,7 @@ import { startCore } from "./core.js";
 import { Crash } from "./crash.js";
 import { app as nativeApp, savedIcon } from "./native.js";
 import { showDevError, hideDevError } from "./deverror.js";
-// What packages' generated JavaScript (asuka native) builds on: globalThis.asuka.native.
+// What packages' generated JavaScript (asuka platform generate) builds on: globalThis.asuka.native.
 export * as native from "./native.js";
 
 let hosts = 0;
@@ -61,13 +61,13 @@ export async function start(options = {}) {
   worker.register(options.serviceWorker);
   // A new build kept offline takes over before the page reloads as it (platform/update).
   nativeApp.takeOver = () => worker.takeOver();
-  // SQLite's worker starts beside the app (std/sqlite), loading its module meanwhile.
+  // SQLite's worker starts beside the app (platform/sqlite), loading its module meanwhile.
   const sqliteWasm = options.sqlite;
   const sqlite = sqliteWasm ? import("./sqlite.js").then((m) => m.load(new URL(sqliteWasm, document.baseURI))) : null;
   sqlite?.catch(() => {});
   const safe = name.replace(/[^\w.-]/g, "_");
   const data = "/data/" + safe;
-  // The app's files, and its caches (std/fs's cacheDir: the core's
+  // The app's files, and its caches (platform/fs's cacheDir: the core's
   // /cache/<the data directory's name>) kept apart, each in its own
   // database.
   await Promise.all([fs.mount({ name, dir: data, output: dev?.log }), fs.mount({ name: name + "#cache", dir: "/cache/" + safe })]);

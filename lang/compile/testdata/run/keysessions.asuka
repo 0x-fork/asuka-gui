@@ -7,8 +7,9 @@
 // core/test/testdata/tls's.)
 
 import std/crypto
-import std/http
-import std/net
+import platform/http
+import platform/net
+import platform/random
 
 let caCert = "-----BEGIN CERTIFICATE-----\nMIIBjTCCATOgAwIBAgIBATAKBggqhkjOPQQDAjAtMQ4wDAYDVQQKEwVBc3VrYTEb\nMBkGA1UEAxMSQXN1a2EgVGVzdCBSb290IENBMCAXDTIwMDEwMTAwMDAwMFoYDzIx\nMDAwMTAxMDAwMDAwWjAtMQ4wDAYDVQQKEwVBc3VrYTEbMBkGA1UEAxMSQXN1a2Eg\nVGVzdCBSb290IENBMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECyRmvRYi7QOm\neQIRdtNOnlzZHyy1n7uq5T8WL2gd42+Y7Uctp/KlGv7Zvu9QuTx8hgTvf7jiUnKx\nmz/gUrAn16NCMEAwDgYDVR0PAQH/BAQDAgEGMA8GA1UdEwEB/wQFMAMBAf8wHQYD\nVR0OBBYEFLWT2I2jCfD1aYgoj3ezAEjE7TzcMAoGCCqGSM49BAMCA0gAMEUCIFbi\nuG+NA3Jsajv2GraiA6bpLipNYkGJwn5pQrcGsIu3AiEAnXjsiSzN4pygxGmtb/15\nl7v04cVdxJW/EfgSTolak0Q=\n-----END CERTIFICATE-----\n"
 let serverCert = "-----BEGIN CERTIFICATE-----\nMIIBwDCCAWagAwIBAgIBCjAKBggqhkjOPQQDAjA1MQ4wDAYDVQQKEwVBc3VrYTEj\nMCEGA1UEAxMaQXN1a2EgVGVzdCBJbnRlcm1lZGlhdGUgQ0EwIBcNMjAwMTAxMDAw\nMDAwWhgPMjEwMDAxMDEwMDAwMDBaMBQxEjAQBgNVBAMTCWxvY2FsaG9zdDBZMBMG\nByqGSM49AgEGCCqGSM49AwEHA0IABPyfsmAgj6VaabWGl4l0/xwp7YzZAz+3uxtz\n0EumKbR+DwG4jBqvy03O+j64zUT0QHwDLB/oFtl73vnkjrXzxa6jgYUwgYIwDgYD\nVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMB8GA1UdIwQYMBaAFLGZ\nd6pjZAvb4+UF0L8iI7zMyVwBMDoGA1UdEQQzMDGCCWxvY2FsaG9zdIIMdGVzdC5l\neGFtcGxlhwR/AAABhxAAAAAAAAAAAAAAAAAAAAABMAoGCCqGSM49BAMCA0gAMEUC\nICo/7le7q1Yi74YaiVFlkaXOQSDDP4Tv3htnmJ21TF/QAiEAjspArnXHHP6Sty2m\nujsmotrOy+V0+SPlTHBzqCmYsVs=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBtjCCAVygAwIBAgIBAjAKBggqhkjOPQQDAjAtMQ4wDAYDVQQKEwVBc3VrYTEb\nMBkGA1UEAxMSQXN1a2EgVGVzdCBSb290IENBMCAXDTIwMDEwMTAwMDAwMFoYDzIx\nMDAwMTAxMDAwMDAwWjA1MQ4wDAYDVQQKEwVBc3VrYTEjMCEGA1UEAxMaQXN1a2Eg\nVGVzdCBJbnRlcm1lZGlhdGUgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAR3\n9btvwcSSICx3nswg7kHH17LdxcYIH4aoMOaNBke+liRaY576tZQC2cNn1zcBw3mN\n6qI9UoZHUABZY/uu/ce8o2MwYTAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUw\nAwEB/zAdBgNVHQ4EFgQUsZl3qmNkC9vj5QXQvyIjvMzJXAEwHwYDVR0jBBgwFoAU\ntZPYjaMJ8PVpiCiPd7MASMTtPNwwCgYIKoZIzj0EAwIDSAAwRQIgCTB3za83/X6h\nRz8HkNdVJZHvGjxktCrFjb+9zwsW5FQCIQD7l/RWgQAFpso8AyBsi5gfAa32ISjD\nPWEnoqkCySd42g==\n-----END CERTIFICATE-----\n"
@@ -24,7 +25,7 @@ test "encrypted keys" {
     print("wrong password")
   }
   let tlsKey = try await crypto.decryptPrivateKey(serverKey, password: "asuka")
-  let text = await tlsKey.encryptedPEM(password: "another")
+  let text = try await tlsKey.encryptedPEM(password: "another", random: random.bytes(32))
   print(text.hasPrefix("-----BEGIN ENCRYPTED PRIVATE KEY-----\n"))
   print((try await crypto.decryptPrivateKey(text, password: "another")) == tlsKey)
   print((try? crypto.privateKey(text)) == none)

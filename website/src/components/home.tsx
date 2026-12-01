@@ -111,9 +111,9 @@ const en: Copy = {
     runs: [
       ["asuka new hello && cd hello", ""],
       ["asuka dev", "this computer: Mac, PC or Linux"],
-      ["asuka dev --platform ios", "the iOS simulator"],
-      ["asuka dev --platform android", "an emulator or a phone"],
-      ["asuka dev --platform web", "your browser"],
+      ["asuka dev --target ios", "the iOS simulator"],
+      ["asuka dev --target android", "an emulator or a phone"],
+      ["asuka dev --target web", "your browser"],
       ["asuka test", "the file's test blocks"],
     ],
     note: (examples) => (
@@ -244,9 +244,9 @@ const zh: Copy = {
     runs: [
       ["asuka new hello && cd hello", ""],
       ["asuka dev", "本机：Mac、PC、Linux"],
-      ["asuka dev --platform ios", "iOS 模拟器"],
-      ["asuka dev --platform android", "Android 模拟器或手机"],
-      ["asuka dev --platform web", "浏览器"],
+      ["asuka dev --target ios", "iOS 模拟器"],
+      ["asuka dev --target android", "Android 模拟器或手机"],
+      ["asuka dev --target web", "浏览器"],
       ["asuka test", "文件里的测试块"],
     ],
     note: (examples) => <>保存文件，应用几毫秒内就会重新加载，状态原样保留，在手机上也是如此；测试就写在代码旁边。更多用法请看{examples}，其中的 gallery 展示了全部组件。</>,
@@ -372,9 +372,9 @@ const ja: Copy = {
     runs: [
       ["asuka new hello && cd hello", ""],
       ["asuka dev", "このコンピューター：Mac、PC、Linux"],
-      ["asuka dev --platform ios", "iOS シミュレーター"],
-      ["asuka dev --platform android", "Android エミュレーターか実機"],
-      ["asuka dev --platform web", "ブラウザー"],
+      ["asuka dev --target ios", "iOS シミュレーター"],
+      ["asuka dev --target android", "Android エミュレーターか実機"],
+      ["asuka dev --target web", "ブラウザー"],
       ["asuka test", "ファイルのテストブロック"],
     ],
     note: (examples) => (

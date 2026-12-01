@@ -92,7 +92,7 @@ let full = "{first} {last}"
 let left = todos.count(t => !t.done)
 ```
 
-它在被读取时才计算，之后只有当它读过的内容发生变化时才会重新计算；读取两次，也只计算一次。它读取的就是代码里写的那些部分：`todos.count(t => !t.done)` 读取每一项的 `done` 和总项数，所以给某一项改名不会让 `left` 重新计算。`let` 不能写入状态。
+它在被读取时才计算，之后只有当它读过的内容发生变化时才会重新计算；读取两次，也只计算一次。它读取的就是代码里写的那些部分：`todos.count(t => !t.done)` 读取每一项的 `done` 和总项数，所以给某一项改名不会让 `left` 重新计算。`let` 不能写入状态，也不能调用会写入状态的函数：编译器会顺着调用检查，并指出它找到的写入。
 
 ## 哪些部分会更新
 
@@ -225,11 +225,12 @@ component Tab(value: string) {
 被取消的 task 会在它正在等待的那个 `await` 处结束，并在结束途中运行它的 `defer`：这里就是停止它所启动的东西的地方。
 
 ```asuka
+import platform/clock
 component Clock {
-  state now = time.now()
+  state now = clock.now()
 
   task {
-    let ticker = time.ticker(1s)
+    let ticker = clock.ticker(1s)
     defer { ticker.stop() }
     for await t in ticker.ticks { now = t }
   }
@@ -285,9 +286,9 @@ let landscape = environment().width > environment().height
 - `screenReader`：VoiceOver、TalkBack、讲述人或 Orca 是否已开启。见[无障碍](accessibility.md#屏幕阅读器是否开启)。
 - `widthClass`、`heightClass`：窗口在每个方向上给应用留出了多少空间，按平台的分类方式表示为 `.compact`、`.medium` 或 `.expanded`。如果要决定是否在内容旁边放一个侧边栏，或者在列表旁边显示详情，应该根据它们来判断，而不是自己定一个宽度阈值。iOS 上报的是 UIKit 的尺寸类别，只有 compact 和 regular 两种（regular 对应 expanded）；Android 上报的是 Material 的窗口尺寸类别。macOS、Windows、Linux 和 Web 会根据窗口尺寸套用 Material 的划分。
 - `locale`、`languages`、`timeZone`：用户的区域格式、用户能阅读的语言，以及用户的时区。大多数应用通过[文案目录和格式化函数](i18n.md)间接使用它们。
-- `platform`：应用所运行的系统：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。
-- `tv`：应用是否运行在电视上（Apple TV，此时 `platform` 是 `.iOS`；以及 Android TV），由遥控器移动焦点来操作，而不是触摸。见[电视](tv.md)。
-- `watch`：应用是否运行在手表上（Apple Watch，此时 `platform` 是 `.iOS`；Wear OS，此时是 `.android`）：屏幕很小，只会被瞥上一眼，还有数码表冠或旋转输入。见 [Apple Watch 与 Wear OS](watch.md)。
+- `target`：应用所运行的系统：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。
+- `tv`：应用是否运行在电视上（Apple TV，此时 `target` 是 `.iOS`；以及 Android TV），由遥控器移动焦点来操作，而不是触摸。见[电视](tv.md)。
+- `watch`：应用是否运行在手表上（Apple Watch，此时 `target` 是 `.iOS`；Wear OS，此时是 `.android`）：屏幕很小，只会被瞥上一眼，还有数码表冠或旋转输入。见 [Apple Watch 与 Wear OS](watch.md)。
 - `posture`、`fold`：折叠屏是怎么拿着的（`.flat`、`.tabletop`、`.book`），以及折痕穿过窗口的位置。见[平板与折叠屏](layout.md#平板与折叠屏)。
 - `multipleWindows`：`Window` 在这里能否打开独立的窗口：桌面端、Web 和 iPad 上可以。见 [iPad 上的窗口](navigation.md#ipad-上的窗口)。
 
@@ -301,14 +302,14 @@ if environment().widthClass == .expanded {
 }
 ```
 
-平台的原生视图本身就会呈现出应有的样子；对于应用自己绘制的部分，可以根据 `platform` 做分支，好让它们遵循各平台的设计规范。比如 [`examples/usage`](../../examples/usage) 在 iOS 上绘制 UIKit 风格的嵌入式分组列表，在 Android 上则绘制 Material 3 风格的列表。
+平台的原生视图本身就会呈现出应有的样子；对于应用自己绘制的部分，可以根据 `target` 做分支，好让它们遵循各平台的设计规范。比如 [`examples/usage`](../../examples/usage) 在 iOS 上绘制 UIKit 风格的嵌入式分组列表，在 Android 上则绘制 Material 3 风格的列表。
 
 ## 持久化的值
 
-状态只在应用运行期间存在。store 模块（`import std/store`）可以在多次启动之间保留设置之类的小数据：`read` 读出保存的值（没有的话就是默认值），`write` 把值保存下来。用一个 effect 就能把状态的每一个值都保存下来：
+状态只在应用运行期间存在。store 模块（`import platform/store`）可以在多次启动之间保留设置之类的小数据：`read` 读出保存的值（没有的话就是默认值），`write` 把值保存下来。用一个 effect 就能把状态的每一个值都保存下来：
 
 ```asuka
-import std/store
+import platform/store
 
 state units = store.read("units", "metric")
 effect { store.write("units", units) }

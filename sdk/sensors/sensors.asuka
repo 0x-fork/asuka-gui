@@ -124,7 +124,7 @@ struct Sample {
 }
 
 /// The platform's sensors.
-native interface Sensors {
+platform interface Sensors {
   /// Whether the device has the sensor.
   fn available(sensor: Sensor) -> bool
   /// Calls reading with the sensor's samples, about every interval (at

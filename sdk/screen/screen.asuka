@@ -94,7 +94,7 @@ pub struct Window {
 }
 
 /// The platform's screen.
-native interface Screens {
+platform interface Screens {
   /// The displays now, the primary first.
   fn displays() -> [Display]
   /// Calls changed with the displays now, then each time they change,

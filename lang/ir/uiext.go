@@ -342,7 +342,7 @@ func (b *fb) appHandlers() {
 }
 
 // Native components (LOWERING.md's "Native components"): a package's
-// native component X is one native view, of the kind "<class>#X" (the
+// platform component X is one native view, of the kind "<class>#X" (the
 // class its platforms' code registers the package under: check.Package.
 // NativeClass). Its handlers are set first, then its props (its header
 // parameters', then the rest: the caller's values, else their defaults),

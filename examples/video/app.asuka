@@ -3,8 +3,8 @@
 // tracks (a stream's own, and a WebVTT file of the app's), picture in
 // picture and full screen.
 //
-//   asuka dev --platform ios examples/video
-//   asuka dev --platform android examples/video
+//   asuka dev --target ios examples/video
+//   asuka dev --target android examples/video
 
 struct Clip {
   title: string

@@ -79,11 +79,11 @@ pub fn resolve(base: string, ref: string) -> string = resolveRef(base, ref)
 
 /// text escaped for a query: letters, digits and -_.~ kept, a space as
 /// +, the rest as %XX.
-pub native fn escape(text: string) -> string
+pub pure platform fn escape(text: string) -> string
 
 /// text escaped for a path: as escape, but / and the sub-delimiters
 /// (!$&'()*+,;=:@) kept and a space as %20.
-pub native fn pathEscape(text: string) -> string
+pub pure platform fn pathEscape(text: string) -> string
 
 /// A query's text unescaped (%XX, and + as a space); none for a bad
 /// escape.
@@ -107,9 +107,9 @@ pub fn parseQuery(raw: string) -> [(string, string)] {
   return out
 }
 
-native fn parts(text: string) -> [string]?
-native fn resolveRef(base: string, ref: string) -> string
-native fn unescapeText(text: string, plus: bool) -> string?
-native fn queryValue(raw: string, name: string) -> string?
-native fn queryValues(raw: string, name: string) -> [string]
-native fn queryPairs(raw: string) -> [string]
+pure platform fn parts(text: string) -> [string]?
+pure platform fn resolveRef(base: string, ref: string) -> string
+pure platform fn unescapeText(text: string, plus: bool) -> string?
+pure platform fn queryValue(raw: string, name: string) -> string?
+pure platform fn queryValues(raw: string, name: string) -> [string]
+pure platform fn queryPairs(raw: string) -> [string]

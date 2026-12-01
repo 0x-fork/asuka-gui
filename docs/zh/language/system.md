@@ -44,7 +44,7 @@ component ShareLink(link: string) {
 }
 ```
 
-应用在各个平台上包含哪些代码，由 `@platform` 决定，它是编译时就已确定的常量（见[特定平台的代码](control-flow.md#特定平台的代码)）；`environment().platform` 则是视图实际运行的平台，和环境里的其他值一样会被追踪。
+应用为各个目标包含哪些代码，由 `@target` 决定，它是编译时就已确定的常量（见[特定目标的代码](control-flow.md#特定目标的代码)）；`environment().target` 则是视图实际运行的目标，和环境里的其他值一样会被追踪。
 
 `useKeys` 和这些 `on…` 注册写在组件的主体里（或 app 代码块里）。app 代码块还可以把它们当作事件来处理：`on openURL(url) { … }`、`on files(paths) { … }`、`on share(items) { … }`、`on quit(e) { … }`、`on secondInstance(args, dir) { … }`、`on foreground { … }`、`on background { … }`。它的第一个 `Window` 是主窗口；如果 app 代码块在它的 `Window` 之外什么都不显示（只有托盘图标、菜单栏），它就没有主窗口（见[导航](../navigation.md#窗口)）。
 

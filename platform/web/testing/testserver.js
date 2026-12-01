@@ -1,4 +1,4 @@
-// The server std/http's and std/websocket's tests talk to on every
+// The server platform/http's and platform/websocket's tests talk to on every
 // platform (internal/testserver): started with go run, its base URL read
 // from its first line; it serves until its input closes.
 

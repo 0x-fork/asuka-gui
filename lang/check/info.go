@@ -168,8 +168,8 @@ const (
 	CallFunc          CallKind = iota + 1 // a declared function
 	CallMethod                            // a struct's, an enum's, a store's or a component's method
 	CallIface                             // an interface's method, by name
-	CallNativeNew                         // a native interface made: X()
-	CallNative                            // a native interface's method (Index: its number, from 1)
+	CallNativeNew                         // a platform interface made: X()
+	CallNative                            // a platform interface's method (Index: its number, from 1)
 	CallBuiltinMethod                     // a built-in type's method (Method)
 	CallBuiltin                           // a function the compiler provides
 	CallClosure                           // a function value
@@ -336,6 +336,10 @@ type MatchInfo struct {
 	// can't happen for statements, and the checker reported it for
 	// expressions.
 	Exhaustive bool
+	// Rethrow: a match of a caught error whose arms take every error
+	// its do's body may throw (rfcs/0018): an error no arm takes (a
+	// fault) is thrown on, as the catch would have let it go.
+	Rethrow bool
 }
 
 // ElementCall is a component's, a screen's or an element's use: its
@@ -475,6 +479,10 @@ type FuncCtx struct {
 	threwAt  syntax.Node
 	globals  []*Global
 	retTypes []Type
+	// The errors that may leave it (errsets.go): what it throws and
+	// calls with try, and the catch regions open in it as it's checked.
+	errs       errSrc
+	errRegions []*errRegion
 	// loose: a lambda whose result may yet be the optional of Result,
 	// which its call's arguments say (inferArgs); its values wait there.
 	loose *looseLambda

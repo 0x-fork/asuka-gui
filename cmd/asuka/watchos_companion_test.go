@@ -46,13 +46,13 @@ func TestWatchCompanionInfo(t *testing.T) {
 }
 
 // A companion's watch app ships in the iPhone app's .ipa: asuka build
-// --platform watchos makes none of its own for watches (the simulator's
+// --target watchos makes none of its own for watches (the simulator's
 // still runs it alone).
 func TestBuildWatchCompanionRefused(t *testing.T) {
 	cfg := &appConfig{Name: "Pair", ID: "dev.asuka.pair"}
 	cfg.Watch.Companion = true
 	err := buildWatch(&asukaApp{dir: t.TempDir(), cfg: cfg}, &buildOptions{})
-	if err == nil || !strings.Contains(err.Error(), "asuka build --platform ios") {
+	if err == nil || !strings.Contains(err.Error(), "asuka build --target ios") {
 		t.Fatalf("a companion's watch-only build: %v", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestWatchCompanionSimulatorBuild(t *testing.T) {
 		"app.asuka":  "import platform/companion\nimport platform/widget\n\napp {\n  Text(\"{companion.available()}\")\n  Button(\"Set\") { on press { widget.set(\"steps\", widget.Entry(value: \"1\")) } }\n}\n",
 	})
 	out := t.TempDir()
-	if err := cmdBuild([]string{"--platform", "ios", "--simulator", "-o", out, dir}); err != nil {
+	if err := cmdBuild([]string{"--target", "ios", "--simulator", "-o", out, dir}); err != nil {
 		t.Fatal(err)
 	}
 	app := filepath.Join(out, "Pair.app")

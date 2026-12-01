@@ -96,7 +96,7 @@ component Reader {
 
 ### 读取和写入
 
-用 `icloud.readFile(path)`、`writeFile(path, data)`、`delete(path)` 和 `rename(from:, to:)` 读写应用的文件。它们会和 iCloud 自己的读写相互协调（NSFileCoordinator），因此同步时不会碰到写了一半的文件，应用也不会读到 iCloud 正在替换的文件。文件不在本机时，`readFile` 会先下载它并等待下载完成。`writeFile` 一次写入整个文件，并创建所需的目录，之后由 iCloud 上传。`std/fs` 的函数也能处理已经下载的文件，但可能会和同步发生竞争。
+用 `icloud.readFile(path)`、`writeFile(path, data)`、`delete(path)` 和 `rename(from:, to:)` 读写应用的文件。它们会和 iCloud 自己的读写相互协调（NSFileCoordinator），因此同步时不会碰到写了一半的文件，应用也不会读到 iCloud 正在替换的文件。文件不在本机时，`readFile` 会先下载它并等待下载完成。`writeFile` 一次写入整个文件，并创建所需的目录，之后由 iCloud 上传。`platform/fs` 的函数也能处理已经下载的文件，但可能会和同步发生竞争。
 
 `icloud.download(path)` 开始下载一个文件，下载的进度可以从它的 `File` 上看到。`icloud.evict(path)` 把文件从本机移除，但在 iCloud 里保留，以腾出空间：下次读取时会重新下载。
 

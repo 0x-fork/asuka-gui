@@ -193,7 +193,7 @@ func TestOTAFingerprintTVOS(t *testing.T) {
 	}
 }
 
-// asuka build --platform tvos --update writes tvOS's update, in
+// asuka build --target tvos --update writes tvOS's update, in
 // dist/tvos/updates, for tvOS's builds; iOS's goes in dist/updates.
 func TestBuildOTAUpdateTVOS(t *testing.T) {
 	pub, priv := testKeys(t)
@@ -206,7 +206,7 @@ func TestBuildOTAUpdateTVOS(t *testing.T) {
 		"app.asuka":  "app { Text(\"A\") }\n",
 	})
 	for _, c := range []struct{ platform, dir string }{{platformTVOS, "dist/tvos/updates"}, {platformIOS, "dist/updates"}} {
-		if err := cmdBuild([]string{"--platform", c.platform, "--update", dir}); err != nil {
+		if err := cmdBuild([]string{"--target", c.platform, "--update", dir}); err != nil {
 			t.Fatalf("%s: %v", c.platform, err)
 		}
 		fp, _ := otaFingerprintOf(t, dir, c.platform)
@@ -223,12 +223,12 @@ func TestBuildOTAUpdateTVOS(t *testing.T) {
 			t.Errorf("%s: the module %s isn't named for its platform", c.platform, m.URL)
 		}
 	}
-	if err := cmdBuild([]string{"--platform", platformTVOS, "--xcframework", dir}); err == nil || !strings.Contains(err.Error(), "--xcframework is iOS's") {
+	if err := cmdBuild([]string{"--target", platformTVOS, "--xcframework", dir}); err == nil || !strings.Contains(err.Error(), "--xcframework is iOS's") {
 		t.Errorf("tvOS's --xcframework: %v", err)
 	}
 }
 
-// asuka publish --platform tvos --update signs tvOS's update and uploads
+// asuka publish --target tvos --update signs tvOS's update and uploads
 // it as iOS's is: the module, then its manifest, update-tvos-<fp>.json,
 // to the version's release.
 func TestPublishOTAUpdateTVOS(t *testing.T) {
@@ -252,7 +252,7 @@ func TestPublishOTAUpdateTVOS(t *testing.T) {
 	}
 	defer func(c string) { ghCommand = c }(ghCommand)
 	ghCommand = filepath.Join(bin, "gh")
-	if err := cmdPublish([]string{"--platform", platformTVOS, "--update", dir}); err != nil {
+	if err := cmdPublish([]string{"--target", platformTVOS, "--update", dir}); err != nil {
 		t.Fatal(err)
 	}
 	fp, feed := otaFingerprintOf(t, dir, platformTVOS)

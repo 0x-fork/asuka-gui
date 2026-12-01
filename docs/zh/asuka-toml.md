@@ -147,8 +147,8 @@ profile = "Notes Dev"
 
 ```sh
 asuka dev --variant dev                        # Notes Dev，com.example.notes.dev
-asuka build --platform android --variant dev   # 它的 .aab，在 dist/dev 里
-asuka publish --platform ios                   # 文件本身的配置：Notes
+asuka build --target android --variant dev     # 它的 .aab，在 dist/dev 里
+asuka publish --target ios                     # 文件本身的配置：Notes
 ```
 
 表会逐个键地合并，一直深入到最里层：上面的 `[variant.dev.ios]` 设置了描述文件，同时保留文件里的 `ios.team`。其他类型的值，不论是字符串、数组还是表数组（`[[widgets]]`），都会整个替换文件里的值。变体的名称只能包含字母、数字、`-` 和 `_`。除了文件里的键，变体还可以写：
@@ -521,11 +521,11 @@ banner = "banner.png"
 | `banner` | 路径 | 由 `icon` 生成 | 一张横向的 PNG（16:9，1920 × 1080 或更大），作为电视启动器上的应用图片：Android TV 的横幅（320 × 180）、Apple TV 的图标和顶部栏图片，各自从中间裁成所需的形状。不设置时，使用放在 `background` 颜色中间的图标。 |
 | `background` | 颜色 | 图标角落的颜色 | `"#rrggbb"`：由图标生成的横幅背后的颜色，也是 Apple TV 图标的背景层。 |
 
-Apple TV 构建（`asuka build --platform tvos`）不需要任何键：它就是 iOS 应用，用 tvOS 描述文件签名。见[电视](tv.md)。
+Apple TV 构建（`asuka build --target tvos`）不需要任何键：它就是 iOS 应用，用 tvOS 描述文件签名。见[电视](tv.md)。
 
 ## watch
 
-Apple Watch 构建（`asuka build --platform watchos`）的配置。
+Apple Watch 构建（`asuka build --target watchos`）的配置。
 
 ```toml
 [watch]
@@ -535,7 +535,7 @@ profile = "Counter Watch"
 
 | 键 | 类型 | 默认值 | 含义 |
 |---|---|---|---|
-| `companion` | 布尔值 | `false` | 由 iPhone 应用携带手表应用：`asuka build --platform ios` 会把两者构建进同一个 `.ipa`，它们通过 `platform/companion` 通信。不设置时，`asuka build --platform watchos` 生成的是独立手表应用。 |
+| `companion` | 布尔值 | `false` | 由 iPhone 应用携带手表应用：`asuka build --target ios` 会把两者构建进同一个 `.ipa`，它们通过 `platform/companion` 通信。不设置时，`asuka build --target watchos` 生成的是独立手表应用。 |
 | `profile` | 字符串 | 已安装的最匹配的那个 | 手表应用的描述文件：名称、UUID 或路径，应为应用 ID 加上 `.watchkitapp` 的 watchOS 描述文件。对独立手表应用，`--profile` 会覆盖它；携带手表应用的 iPhone 应用用的是 `ios.profile`。 |
 | `widgetProfile` | 字符串 | 已安装的最匹配的那个 | 手表的小组件扩展（即它的复杂功能）的描述文件，对应 ID `<id>.watchkitapp.widgets`。 |
 
@@ -577,7 +577,7 @@ Linux 构建的 desktop 文件、AppStream metainfo 和软件包对应用的描�
 | `debDepends` | 字符串数组 | 无 | `.deb` 额外依赖的软件包，按 Debian 的语法书写：`"libfoo1 (>= 1.2)"`、`"a \| b"`。 |
 | `rpmRequires` | 字符串数组 | 无 | `.rpm` 额外依赖的软件包，按 RPM 的语法书写：`"foo >= 1.2"`、`"(a or b)"`。 |
 | `signingKey` | 路径 | 无 | 用来签名 `.rpm`、AppImage（和 `appimagetool --sign` 的签法一样）以及 apt 和 dnf 软件源的 OpenPGP 私钥（`asuka linux keygen` 生成的 `asuka-linux.key`；`~/` 表示主目录），供在你自己的电脑上构建时使用。`ASUKA_LINUX_GPG_KEY`（密钥本身或它的路径）会覆盖它；密钥加密过时，用 `ASUKA_LINUX_GPG_PASSPHRASE` 解密。 |
-| `repository` | 表 | 无 | `asuka publish --platform linux` 把 `.deb` 和 `.rpm` 写入的 apt 和 dnf 软件源：`url` 是提供它的 HTTPS 地址（写进 `.repo` 文件和用户要运行的命令里）；`s3` 是提供它的存储桶（`bucket`、`prefix`、`region`、`endpoint`、`pathStyle`，和 `updates.s3` 一样），或者用 `dir` 指定一个目录。`--repo` 可以改写写入位置。 |
+| `repository` | 表 | 无 | `asuka publish --target linux` 把 `.deb` 和 `.rpm` 写入的 apt 和 dnf 软件源：`url` 是提供它的 HTTPS 地址（写进 `.repo` 文件和用户要运行的命令里）；`s3` 是提供它的存储桶（`bucket`、`prefix`、`region`、`endpoint`、`pathStyle`，和 `updates.s3` 一样），或者用 `dir` 指定一个目录。`--repo` 可以改写写入位置。 |
 
 见[打包与发布](shipping.md#linux)和[签名的软件包与软件源](shipping.md#签名的软件包与软件源)。
 
@@ -772,7 +772,7 @@ build = ["cargo", "build", "--release", "--manifest-path", "index/Cargo.toml", "
 output = "index/target/{target}/release/notes-index{exe}"
 ```
 
-`asuka run --bin notes` 和 `asuka build --bin notes` 分别运行和构建其中一个（只有一个时可以省略 `--bin`），`asuka test` 会把每个程序的测试和应用的测试一起运行。桌面构建会把它们放进应用：Mac 的 `Contents/Helpers`、Linux 的 `bin`、Windows `.exe` 的旁边；手机和 Web 会忽略它们；`asuka dev` 启动时也会构建一次。应用用 `command.bundled(name)`（std/command）找到它们。应用自带的程序把数据保存在应用保存的地方。`asuka run`、`test` 和 `build --bin` 处理 Asuka 程序；由 `build` 构建的程序由它自己的工具链运行和测试。见[应用自带的程序](programs.md#应用自带的程序)。
+`asuka run --bin notes` 和 `asuka build --bin notes` 分别运行和构建其中一个（只有一个时可以省略 `--bin`），`asuka test` 会把每个程序的测试和应用的测试一起运行。桌面构建会把它们放进应用：Mac 的 `Contents/Helpers`、Linux 的 `bin`、Windows `.exe` 的旁边；手机和 Web 会忽略它们；`asuka dev` 启动时也会构建一次。应用用 `command.bundled(name)`（platform/command）找到它们。应用自带的程序把数据保存在应用保存的地方。`asuka run`、`test` 和 `build --bin` 处理 Asuka 程序；由 `build` 构建的程序由它自己的工具链运行和测试。见[应用自带的程序](programs.md#应用自带的程序)。
 
 ## 环境变量
 

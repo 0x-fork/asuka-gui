@@ -10,7 +10,7 @@
 
 ## 如何修正
 
-声明 `fn main() { … }`，并通过 std/os 读取参数。
+声明 `fn main() { … }`，并通过 platform/os 读取参数。
 
 ## 错误示例
 
@@ -23,7 +23,7 @@ fn main(args: [string]) {
 ## 正确示例
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   print(os.args())

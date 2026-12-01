@@ -4,11 +4,12 @@
 // language: tr.inbox() reads the catalogs, checked as the app compiles.
 // Try it in a language with
 //
-//   asuka dev --platform ios --lang ar examples/i18n
-//   asuka dev --platform ios --lang en-XA examples/i18n   (a pseudo locale)
+//   asuka dev --target ios --lang ar examples/i18n
+//   asuka dev --target ios --lang en-XA examples/i18n   (a pseudo locale)
 
 import std/i18n
 import std/time
+import platform/locale
 
 app {
   Tabs {
@@ -128,7 +129,7 @@ screen Settings {
       Row {
         justify: .spaceBetween
         padding: [12, 16]
-        on press { i18n.setLocale(tag) }
+        on press { locale.set(tag) }
         Text(if tag.isEmpty() { tr.systemLanguage() } else { i18n.autonym(tag) })
         if tag == i18n.locale() {
           Symbol("checkmark") { color: .accent }

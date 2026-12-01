@@ -12,8 +12,9 @@
 // than half-written syntax. Turn it off once the text is whole.
 //
 // Its look is a Theme (fonts, colors and spacing of each part); a link
-// tapped goes to on link when the app handles it (else a web, mail or
-// phone link opens); and render draws any block the app's way:
+// tapped goes to on link, for the app to open (platform/device's
+// openURL, or navigate for its own); and render draws any block the
+// app's way:
 //
 //   markdown.View(reply) {
 //     theme: markdown.Theme(font: .callout, linkColor: .purple)
@@ -40,10 +41,10 @@ pub component View(text: string) {
   /// Markdown's own (a code block highlighted, a diagram drawn from its
   /// code, an image of the app's).
   prop render: (fn(Block) -> View?)? = none
-  /// A link tapped, its destination as written (a relative one too).
-  /// With a handler, the app decides what it opens; without, a web, mail
-  /// or phone link opens in the app that takes it, and others do
-  /// nothing.
+  /// A link tapped, its destination as written (a relative one too):
+  /// the app decides what it opens (platform/device's openURL for a web,
+  /// mail or phone link, navigate for one of its own). Without a
+  /// handler, a tap does nothing.
   event link(url: string)
 
   let blocks = blocksOf(paragraphs(if streaming { heal(text) } else { text }), theme)
@@ -54,13 +55,7 @@ pub component View(text: string) {
       BlockView(b) {
         theme: theme
         render: render
-        on link(url) {
-          if link {
-            emit link(url)
-          } else if opens(url) {
-            openLink(url)
-          }
-        }
+        on link(url) { emit link(url) }
       }
     }
   }
@@ -243,13 +238,6 @@ fn headingFont(theme: Theme, level: int) -> Font {
   return theme.headings.get(level - 1) ?? (theme.headings.last() ?? theme.font)
 }
 
-/// Whether a link opens without the app's say: a web, mail or phone
-/// address.
-fn opens(url: string) -> bool {
-  let u = url.trim().lower()
-  return u.hasPrefix("http://") || u.hasPrefix("https://") || u.hasPrefix("mailto:") || u.hasPrefix("tel:")
-}
-
 // ---- The core's paragraphs, made blocks ----
 
 /// A paragraph's run of text in one style, as the core reads it.
@@ -298,17 +286,13 @@ struct Paragraph {
 /// The paragraphs Markdown reads as (the core's, md4c).
 fn paragraphs(text: string) -> [Paragraph] = (try? json.decode<[Paragraph]>(read(text))) ?? []
 
-native fn read(text: string) -> string
-
-// A link opened in the app that takes it (platform/device's openURL,
-// without the package and its native code).
-native fn openLink(url: string)
+pure platform fn read(text: string) -> string
 
 /// What text being written will most likely become: a code fence it
 /// opened closed, and in its last paragraph, the code, emphasis and
 /// strikethrough it opened closed, and a link whose destination is being
 /// written ended.
-pub native fn heal(text: string) -> string
+pub pure platform fn heal(text: string) -> string
 
 /// A run as a span drawn with theme: its style, a link in the link color,
 /// code on the code background, an image in the line.

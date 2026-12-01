@@ -128,7 +128,7 @@ pub fn must(pattern: string) -> Regex {
 
 /// text with the pattern syntax's characters escaped: a pattern that
 /// matches text as it is.
-pub native fn quote(text: string) -> string
+pub pure platform fn quote(text: string) -> string
 
 fn groups(m: [int], text: string) -> [string] {
   var out: [string] = []
@@ -140,8 +140,8 @@ fn groups(m: [int], text: string) -> [string] {
   return out
 }
 
-native fn program(pattern: string) throws -> bytes
-native fn test(program: bytes, text: string) -> bool
-native fn search(program: bytes, text: string, limit: int) -> [[int]]
-native fn names(program: bytes) -> [string]
-native fn substitute(program: bytes, text: string, template: string, limit: int) -> string
+pure platform fn program(pattern: string) throws -> bytes
+pure platform fn test(program: bytes, text: string) -> bool
+pure platform fn search(program: bytes, text: string, limit: int) -> [[int]]
+pure platform fn names(program: bytes) -> [string]
+pure platform fn substitute(program: bytes, text: string, template: string, limit: int) -> string

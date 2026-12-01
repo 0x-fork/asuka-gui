@@ -1,4 +1,4 @@
-// std/log's builtins (core/src/std/log.c), called as the VM calls them:
+// platform/log's builtins (core/src/std/log.c), called as the VM calls them:
 // a level that's off costs no allocation; lines as text and JSON, their
 // fields merged and quoted; ASUKA_LOG. A test's process (ak_os_testing)
 // writes them to stderr, read back here from a file it's pointed at.

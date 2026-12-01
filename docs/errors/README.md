@@ -13,6 +13,7 @@ Every error and warning Asuka reports has a code: a stable name, said in the ter
 - [cannot-infer-type](cannot-infer-type.md): The compiler can't tell a value's type from what's written.
 - [cleanup-reads-what-it-follows](cleanup-reads-what-it-follows.md): An effect's cleanup that reads what the effect follows.
 - [closure-keeps-itself](closure-keeps-itself.md): A closure that calls itself through the variable it's stored in.
+- [constant-throws](constant-throws.md): A value made at build time throws.
 - [constraint-not-met](constraint-not-met.md): A type that lacks what a generic or a method needs of it.
 - [deprecated-syntax](deprecated-syntax.md): A form the language replaced, which `asuka fmt` rewrites.
 - [duplicate-declaration](duplicate-declaration.md): A name declared twice in one place.
@@ -38,7 +39,7 @@ Every error and warning Asuka reports has a code: a stable name, said in the ter
 - [invalid-entry](invalid-entry.md): A program's `fn main` declared otherwise than it runs.
 - [invalid-extension](invalid-extension.md): An `extend` of what can't be extended, or in a form it doesn't take.
 - [invalid-extern](invalid-extern.md): An extern declaration C can't stand behind.
-- [invalid-flag-spec](invalid-flag-spec.md): A type `flag.parse` can't read a command line into.
+- [invalid-flag-spec](invalid-flag-spec.md): A type `flag.parse` (and `os.flags`) can't read a command line into.
 - [invalid-for](invalid-for.md): A `for` over something it doesn't go over.
 - [invalid-literal](invalid-literal.md): A number, a color, a duration or an escape that isn't written right.
 - [invalid-modifier](invalid-modifier.md): `pub`, `mut`, `async`, `throws` or type parameters where they don't apply.
@@ -64,7 +65,7 @@ Every error and warning Asuka reports has a code: a stable name, said in the ter
 - [missing-try](missing-try.md): A call of a function that throws without `try`.
 - [missing-type](missing-type.md): A declaration whose type must be written.
 - [mixed-numbers](mixed-numbers.md): An operator on numbers of two types.
-- [native-type](native-type.md): A native component's prop or event of a type the platform's view can't take.
+- [native-type](native-type.md): A platform component's prop or event of a type the platform's view can't take.
 - [no-children](no-children.md): Children given to an element that takes none, or not those.
 - [no-such-operator](no-such-operator.md): An operator other languages have and Asuka doesn't.
 - [no-value](no-value.md): Something used as a value that gives none.
@@ -107,6 +108,7 @@ Every error and warning Asuka reports has a code: a stable name, said in the ter
 - [tr-in-package](tr-in-package.md): `tr` in a package that isn't the app.
 - [type-arguments](type-arguments.md): The wrong number of type arguments.
 - [type-mismatch](type-mismatch.md): A value of another type than the one expected.
+- [undeclared-error](undeclared-error.md): A function throws an error its throws(…) doesn't name.
 - [undefined-name](undefined-name.md): A name nothing declares where it's used.
 - [unexpected-block](unexpected-block.md): A block after a call that takes none.
 - [unhandled-error](unhandled-error.md): An error that can leave where nothing takes it.

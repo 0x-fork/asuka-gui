@@ -1,0 +1,53 @@
+// Package platform/random has the system's randomness, for keys, nonces,
+// salts and tokens (bytes, uuid: what std/crypto is given), and random
+// numbers, choices and shuffles from a fast generator each thread seeds
+// from it (not for secrets).
+//
+//   let key = random.bytes(32)
+//   let id = random.uuid()
+//   let roll = random.int(1, 6)
+//   let card = random.pick(deck)
+//   random.seed(42) // the same numbers on every run, on this thread
+
+/// count bytes of the system's randomness: safe for keys, nonces, salts
+/// and tokens.
+pub platform fn bytes(count: int) -> bytes
+
+/// A random (version 4) UUID, lower-case: 0f8fad5b-d9cb-469f-a165-70867728950e.
+pub platform fn uuid() -> string
+
+/// A float from 0 up to (not including) 1.
+pub platform fn float() -> float
+
+/// An int from min to max, both included (from max to min when max is
+/// the smaller).
+pub platform fn int(min: int, max: int) -> int
+
+/// true with the probability p (0 to 1).
+pub fn chance(p: float) -> bool = float() < p
+
+/// One of items, or none when there are none.
+pub fn pick<T>(items: [T]) -> T? {
+  if items.isEmpty() {
+    return none
+  }
+  return items.get(int(0, items.count() - 1))
+}
+
+/// items in a random order (Fisher and Yates's shuffle).
+pub fn shuffled<T>(items: [T]) -> [T] {
+  var out = items
+  var i = out.count() - 1
+  while i > 0 {
+    let j = int(0, i)
+    let x = out[i]
+    out[i] = out[j]
+    out[j] = x
+    i -= 1
+  }
+  return out
+}
+
+/// Makes this thread's numbers from now on the ones seed gives: the same
+/// on every run.
+pub platform fn seed(seed: int)

@@ -332,7 +332,7 @@ func buildIOS(app *asukaApp, o *buildOptions) error {
 	fmt.Printf("asuka: %s in %.0fs\n", ipa, time.Since(start).Seconds())
 	if prof.kind == "app-store" {
 		p := map[bool]string{true: platformTVOS, false: platformIOS}[tc.tv()]
-		fmt.Printf("asuka: asuka publish --platform %s builds and uploads it to App Store Connect (or upload this one: asuka publish --platform %s --file %s)\n", p, p, ipa)
+		fmt.Printf("asuka: asuka publish --target %s builds and uploads it to App Store Connect (or upload this one: asuka publish --target %s --file %s)\n", p, p, ipa)
 	}
 	return nil
 }

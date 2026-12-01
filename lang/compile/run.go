@@ -93,7 +93,7 @@ func Run(runner string, m *bytecode.Module, test bool, pattern string, flags ...
 
 // Foreign is the C m calls, for a runner: its externs' glue and units,
 // the C they call (asuka.toml's [c], read by the CLI; a test's own), with
-// link's flags, and the C of the std packages it imports (std/sqlite's
+// link's flags, and the C of the std packages it imports (platform/sqlite's
 // SQLite). Nil when m has none.
 func Foreign(m *bytecode.Module, units []cbuild.CUnit, link []string) (*cbuild.Foreign, error) {
 	if m.C == nil {
@@ -262,7 +262,7 @@ func RunMainC(m *bytecode.Module, sanitize bool, o MainOptions) (MainRun, error)
 	}
 	var f *cbuild.Foreign
 	if m.C != nil && len(m.C.Std) > 0 {
-		// The C of the std packages it imports (std/sqlite's SQLite).
+		// The C of the std packages it imports (platform/sqlite's SQLite).
 		if f, err = Foreign(&bytecode.Module{C: &bytecode.C{Std: m.C.Std}}, nil, nil); err != nil {
 			return MainRun{}, err
 		}

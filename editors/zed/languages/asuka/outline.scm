@@ -7,7 +7,7 @@
 
 (component_declaration
   (visibility)? @context
-  "native"? @context
+  "platform"? @context
   "component" @context
   name: (_) @name) @item
 
@@ -47,7 +47,7 @@
 
 (interface_declaration
   (visibility)? @context
-  "native"? @context
+  "platform"? @context
   "interface" @context
   name: (_) @name) @item
 
@@ -68,7 +68,7 @@
 
 (function_declaration
   (visibility)? @context
-  ["static" "extern" "native"]? @context
+  ["static" "extern" "platform"]? @context
   "async"? @context
   "mut"? @context
   "fn" @context

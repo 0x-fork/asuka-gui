@@ -46,7 +46,7 @@ export interface Doc {
   editUrl: string
   /** A page of the API reference, its part: its sidebar is that part's. */
   reference?: ReferenceGroup
-  /** A guide's packages in the API reference (std/http): what its examples import. */
+  /** A guide's packages in the API reference (platform/http): what its examples import. */
   references?: string[]
 }
 

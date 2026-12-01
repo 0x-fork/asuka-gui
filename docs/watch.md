@@ -8,7 +8,7 @@ as it does everywhere, so a screen written for a phone is the same
 screen on the wrist, made to fit.
 
 The same code runs on the watch. A watch app is built from the iOS
-app's code, so it's `@platform == .iOS` there, as on an Apple TV, and
+app's code, so it's `@target == .iOS` there, as on an Apple TV, and
 your iOS files and branches work as they are. `environment().watch`
 tells you the app is on a watch, to show less, bigger.
 
@@ -18,13 +18,13 @@ It runs on Wear OS watches too, from the Android app's code: see
 ## Running it
 
 ```sh
-asuka dev --platform watchos .                # a watch simulator, reloaded on save
-asuka build --platform watchos --simulator .  # a release .app for the simulator
-asuka build --platform watchos .              # an .ipa of a watch-only app, in dist/watchos
-asuka publish --platform watchos .            # built and uploaded to App Store Connect, for TestFlight
+asuka dev --target watchos .                  # a watch simulator, reloaded on save
+asuka build --target watchos --simulator .    # a release .app for the simulator
+asuka build --target watchos .                # an .ipa of a watch-only app, in dist/watchos
+asuka publish --target watchos .              # built and uploaded to App Store Connect, for TestFlight
 ```
 
-`asuka dev --platform watchos` runs the app on an Apple Watch
+`asuka dev --target watchos` runs the app on an Apple Watch
 simulator: the one booted, else the newest Apple Watch Series, which it
 makes if there's none and boots (`--device` names another). Saves
 reload it with its state kept, as on a phone. Xcode installs the watch
@@ -38,7 +38,7 @@ needs. Try the app on a watch with a release build, through TestFlight.
 
 ## Building and shipping
 
-`asuka build --platform watchos` makes a watch-only app: it installs
+`asuka build --target watchos` makes a watch-only app: it installs
 from the watch's App Store and runs without an iPhone app (watchOS 10
 and later). Its executable runs on every Apple Watch that has watchOS
 10, from Series 4 on. The `.ipa` in `dist/watchos` is what App Store
@@ -56,8 +56,8 @@ the record's in App Store Connect. Make both at developer.apple.com
 picks the watch app's ([asuka.toml](asuka-toml.md#watch)); `ios.profile`
 the iPhone app's.
 
-`asuka publish --platform watchos` makes that build and uploads it to
-App Store Connect, as `--platform ios` does an iPhone app's
+`asuka publish --target watchos` makes that build and uploads it to
+App Store Connect, as `--target ios` does an iPhone app's
 ([Publishing](shipping.md#publishing)), with the same flags: `--groups`
 gives it to TestFlight's groups, `--notes` says what's new, `--review`
 submits it for App Review, `--no-wait` stops once it's uploaded, and
@@ -78,8 +78,8 @@ code](shipping.md#phones-updates-of-the-apps-code)): build it with
 builds.
 
 ```sh
-asuka build --platform watchos --update      # in dist/watchos/updates: the update, signed, and its manifest
-asuka publish --platform watchos --update    # built, and uploaded where [updates] says
+asuka build --target watchos --update        # in dist/watchos/updates: the update, signed, and its manifest
+asuka publish --target watchos --update      # built, and uploaded where [updates] says
 ```
 
 The watch's updates are its own: its builds' fingerprint is of the
@@ -101,14 +101,14 @@ An app that has both, an iPhone app and its watch app, says so in
 companion = true
 ```
 
-`asuka build --platform ios` then builds the watch app too, from the
+`asuka build --target ios` then builds the watch app too, from the
 same code, and puts it in the iPhone app's `Watch` folder: one `.ipa`,
-one record in App Store Connect, and `asuka publish --platform ios`
+one record in App Store Connect, and `asuka publish --target ios`
 uploads both. Installing the iPhone app offers the watch app on the
 paired watch, and the watch app installs from the watch's App Store on
 its own too, and runs without the iPhone near. A device build signs it
 with a watchOS profile for `<id>.watchkitapp` (`[watch]` `profile`, or
-the best match) beside the iPhone app's; `asuka build --platform
+the best match) beside the iPhone app's; `asuka build --target
 watchos --simulator` still builds the watch app alone, for its
 simulator.
 
@@ -257,14 +257,15 @@ component Today(steps: int, goal: int) {
 
 ## Packages on Apple Watch
 
-The standard library's packages run on the watch, those with native
-code too where watchOS has what they call: `std/http` (URLSession),
-`std/sqlite` and `std/store`. `std/websocket` doesn't: watchOS keeps
+The standard library runs on the watch, and so do the platform SDK's
+packages for files, the network and data where watchOS has what they
+call: `platform/fs`, `platform/http` (URLSession), `platform/sqlite` and
+`platform/store`. `platform/websocket` doesn't: watchOS keeps
 apps from WebSockets and other direct connections outside of audio
 streaming, so it throws `unsupported` there.
 
-Of the platform SDK's, those whose services the watch has are built for
-it: `platform/device` (its info, the wrist's haptics, `openURL`),
+Of the platform SDK's others, those whose services the watch has are
+built for it: `platform/device` (its info, the wrist's haptics, `openURL`),
 `secure`, `biometric`, `health`, `location`, `audio`, `speech`,
 `nowplaying`, `network`, `purchase`, `appleauth`, `notify`, `push`,
 `crash`, `widget` (complications) and `companion`. [On Apple
@@ -272,9 +273,9 @@ Watch](device.md#on-apple-watch) says where each differs from an
 iPhone's. The rest throw `unsupported` there, as on any platform that
 lacks what they wrap: check `environment().watch` and do without.
 
-## Native packages on watchOS
+## Platform packages on watchOS
 
-A native package's Swift is built for watchOS when its `Package.swift`
+A platform package's Swift is built for watchOS when its `Package.swift`
 names watchOS among its platforms (or names none):
 
 ```swift
@@ -282,7 +283,7 @@ platforms: [.iOS("16.0"), .watchOS("10.0"), .macOS("11.0")],
 ```
 
 One that doesn't is left out of the watch's build, and its module
-throws `unsupported` there ([Native code](native.md#ios-and-macos-swift)).
+throws `unsupported` there ([Platform packages](native.md#ios-and-macos-swift)).
 Its Swift uses `#if os(watchOS)` where the watch differs: the watch has
 no UIKit views, so a package's view (`//asuka:view`) gives a SwiftUI
 view (`AnyView`) there, and colors are SwiftUI's. `watchOS.entitlements`
@@ -292,41 +293,41 @@ beside `Package.swift` holds what it needs of a watch app.
 
 The same app runs on Wear OS watches (Wear OS 3 and later): the Android
 host, built for a watch, with Android's views styled as Wear OS draws
-its own. The app's code is the Android app's, so it's `@platform ==
+its own. The app's code is the Android app's, so it's `@target ==
 .android` there and your Android files and branches work as they are;
 `environment().watch` is true, as on Apple Watch.
 
 ### Running and building on Wear OS
 
 ```sh
-asuka dev --platform wearos .            # a Wear OS emulator or watch, reloaded on save
-asuka build --platform wearos .          # an .aab in dist/wearos, for Google Play
-asuka build --platform wearos --apk .    # an .apk instead, to install with adb install
-asuka publish --platform wearos .        # built and uploaded to Google Play's Wear OS track
+asuka dev --target wearos .              # a Wear OS emulator or watch, reloaded on save
+asuka build --target wearos .            # an .aab in dist/wearos, for Google Play
+asuka build --target wearos --apk .      # an .apk instead, to install with adb install
+asuka publish --target wearos .          # built and uploaded to Google Play's Wear OS track
 ```
 
-`asuka dev --platform wearos` runs the app on a watch adb reaches (a
+`asuka dev --target wearos` runs the app on a watch adb reaches (a
 watch over Wi-Fi debugging), else on a Wear OS emulator it starts: make
 one in Android Studio's Device Manager (a Wear OS device, round or
 square, and a Wear OS system image). `--device` names another. Saves
 reload it with its state kept, as on a phone. In the emulator, its
 extended controls' Rotary input turns the crown.
 
-`asuka build --platform wearos` makes a standalone watch app: it
+`asuka build --target wearos` makes a standalone watch app: it
 installs from the watch's Play Store and runs without a phone, and
 Google Play offers it to watches alone. It's signed with the upload key,
 as an Android build is (`asuka.toml`'s `[android]` `keystore` and
 `keyAlias`, and `ASUKA_KEYSTORE_PASSWORD`). Its app ID is the app's, the
 Android phone app's too: Google Play keeps both in one listing. Add Wear
 OS to the listing in the Play Console (Advanced settings › Form
-factors) before the first upload. `asuka publish --platform wearos`
+factors) before the first upload. `asuka publish --target wearos`
 uploads the build to the Wear OS form factor's track, `wear:` and
 `--track`'s name (`wear:internal` by default), with a version code above
 every build of the listing, the phone's too, so the two never take each
 other's.
 
 A watch's over-the-air updates are its own, as Apple Watch's are:
-`asuka build --platform wearos --update` writes them in
+`asuka build --target wearos --update` writes them in
 `dist/wearos/updates`, and `platform/update` on the watch reads the
 feed's `update-wearos-<fingerprint>.json`.
 
@@ -400,7 +401,7 @@ whatever the watch's touch feedback setting.
 
 - `platform/companion` is Apple's WatchConnectivity: on Wear OS
   `available()` is false and its calls throw `unsupported`. Talk to the
-  phone app through your server, with `std/http` or `std/websocket`.
+  phone app through your server, with `platform/http` or `platform/websocket`.
 - `platform/health` is Health Connect, which is a phone's: on a watch
   `health.available()` is false. Asuka has no workout session on either
   watch (Apple's HKWorkoutSession, Wear OS's Health Services).

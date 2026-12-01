@@ -92,10 +92,12 @@ pub struct BigInt {
   /// n! (1·2·…·n), by a product tree; 0! is 1. A negative n is an error.
   static fn factorial(n: int) -> BigInt = BigInt(data: bigFactorial(n))
 
-  /// A number in [0, below), each as likely, from the system's secure
-  /// randomness (std/crypto's): for keys and nonces. below must be
-  /// positive.
-  static fn random(below: BigInt) -> BigInt = BigInt(data: bigRandom(below.data))
+  /// A number in [0, below), each as likely, made from random (32 random
+  /// bytes or more: platform/random's bytes(32); the same bytes make the
+  /// same number): for keys and nonces. below must be positive.
+  ///
+  ///   let n = BigInt.random(below: p, random: random.bytes(32))
+  static fn random(below: BigInt, random: bytes) -> BigInt = BigInt(data: bigRandom(below.data, random))
 
   /// The sum.
   fn add(o: BigInt) -> BigInt = BigInt(data: bigAdd(data, o.data))
@@ -263,42 +265,42 @@ pub struct BigInt {
 }
 
 // The runtime's side (core/src/std/bigint.c), over BigInt's data.
-native fn bigFromInt(n: int) -> bytes
-native fn bigParse(text: string, radix: int) -> bytes?
-native fn bigText(a: bytes, radix: int) -> string
-native fn bigToInt(a: bytes) -> int?
-native fn bigToFloat(a: bytes) -> float
-native fn bigFromFloat(x: float) -> bytes?
-native fn bigFromBytes(b: bytes, signed: bool) -> bytes
-native fn bigToBytes(a: bytes, size: int, signed: bool) -> bytes
-native fn bigAdd(a: bytes, b: bytes) -> bytes
-native fn bigSub(a: bytes, b: bytes) -> bytes
-native fn bigMul(a: bytes, b: bytes) -> bytes
-native fn bigMulInt(a: bytes, n: int) -> bytes
-native fn bigAddInt(a: bytes, n: int, sub: bool) -> bytes
-native fn bigQuoInt(a: bytes, n: int) -> bytes
+pure platform fn bigFromInt(n: int) -> bytes
+pure platform fn bigParse(text: string, radix: int) -> bytes?
+pure platform fn bigText(a: bytes, radix: int) -> string
+pure platform fn bigToInt(a: bytes) -> int?
+pure platform fn bigToFloat(a: bytes) -> float
+pure platform fn bigFromFloat(x: float) -> bytes?
+pure platform fn bigFromBytes(b: bytes, signed: bool) -> bytes
+pure platform fn bigToBytes(a: bytes, size: int, signed: bool) -> bytes
+pure platform fn bigAdd(a: bytes, b: bytes) -> bytes
+pure platform fn bigSub(a: bytes, b: bytes) -> bytes
+pure platform fn bigMul(a: bytes, b: bytes) -> bytes
+pure platform fn bigMulInt(a: bytes, n: int) -> bytes
+pure platform fn bigAddInt(a: bytes, n: int, sub: bool) -> bytes
+pure platform fn bigQuoInt(a: bytes, n: int) -> bytes
 // which: 0 the quotient toward zero, 1 its remainder, 2 the quotient
 // toward negative infinity, 3 its remainder.
-native fn bigDiv(a: bytes, b: bytes, which: int) -> bytes
-native fn bigDivBoth(a: bytes, b: bytes, floor: bool) -> [bytes]
-native fn bigNeg(a: bytes) -> bytes
-native fn bigAbs(a: bytes) -> bytes
-native fn bigCmp(a: bytes, b: bytes) -> int
-native fn bigPow(a: bytes, e: int) -> bytes
-native fn bigModPow(a: bytes, e: bytes, m: bytes) -> bytes
-native fn bigModInverse(a: bytes, m: bytes) -> bytes?
-native fn bigGcd(a: bytes, b: bytes) -> bytes
-native fn bigLcm(a: bytes, b: bytes) -> bytes
-native fn bigSqrt(a: bytes) -> bytes
-native fn bigAnd(a: bytes, b: bytes) -> bytes
-native fn bigOr(a: bytes, b: bytes) -> bytes
-native fn bigXor(a: bytes, b: bytes) -> bytes
-native fn bigNot(a: bytes) -> bytes
-native fn bigShl(a: bytes, n: int) -> bytes
-native fn bigShr(a: bytes, n: int) -> bytes
-native fn bigBitLength(a: bytes) -> int
-native fn bigBit(a: bytes, i: int) -> bool
-native fn bigTrailingZeros(a: bytes) -> int
-native fn bigIsPrime(a: bytes, rounds: int) -> bool
-native fn bigRandom(below: bytes) -> bytes
-native fn bigFactorial(n: int) -> bytes
+pure platform fn bigDiv(a: bytes, b: bytes, which: int) -> bytes
+pure platform fn bigDivBoth(a: bytes, b: bytes, floor: bool) -> [bytes]
+pure platform fn bigNeg(a: bytes) -> bytes
+pure platform fn bigAbs(a: bytes) -> bytes
+pure platform fn bigCmp(a: bytes, b: bytes) -> int
+pure platform fn bigPow(a: bytes, e: int) -> bytes
+pure platform fn bigModPow(a: bytes, e: bytes, m: bytes) -> bytes
+pure platform fn bigModInverse(a: bytes, m: bytes) -> bytes?
+pure platform fn bigGcd(a: bytes, b: bytes) -> bytes
+pure platform fn bigLcm(a: bytes, b: bytes) -> bytes
+pure platform fn bigSqrt(a: bytes) -> bytes
+pure platform fn bigAnd(a: bytes, b: bytes) -> bytes
+pure platform fn bigOr(a: bytes, b: bytes) -> bytes
+pure platform fn bigXor(a: bytes, b: bytes) -> bytes
+pure platform fn bigNot(a: bytes) -> bytes
+pure platform fn bigShl(a: bytes, n: int) -> bytes
+pure platform fn bigShr(a: bytes, n: int) -> bytes
+pure platform fn bigBitLength(a: bytes) -> int
+pure platform fn bigBit(a: bytes, i: int) -> bool
+pure platform fn bigTrailingZeros(a: bytes) -> int
+pure platform fn bigIsPrime(a: bytes, rounds: int) -> bool
+pure platform fn bigRandom(below: bytes, random: bytes) -> bytes
+pure platform fn bigFactorial(n: int) -> bytes

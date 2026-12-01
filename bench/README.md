@@ -41,7 +41,7 @@ each row, so a change to it updates the rows, not the screen.
 The same file in every app on a platform (`asuka/meter/swift/Meter.swift`,
 `asuka/meter/android/src/main/kotlin/dev/asuka/app/Meter.kt`, which the
 Compose app links to; the Asuka app calls them through its native
-package, `meter/`, a `native interface` in Asuka):
+package, `meter/`, a `platform interface` in Asuka):
 
 - **iOS**: a frame's cost is the main thread's busy time between two
   vsyncs: the run loop's time awake, from a `CFRunLoopObserver`'s

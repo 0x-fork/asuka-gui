@@ -230,7 +230,7 @@ func TestPublishRepoFlag(t *testing.T) {
 	for _, p := range []string{platformWindows, platformMac, platformIOS, platformAndroid} {
 		o := publishOptions{}
 		o.platform = p
-		if err := o.check(map[string]bool{"repo": true}); err == nil || !strings.Contains(err.Error(), "--repo is for --platform linux") {
+		if err := o.check(map[string]bool{"repo": true}); err == nil || !strings.Contains(err.Error(), "--repo is for --target linux") {
 			t.Errorf("%s: %v", p, err)
 		}
 	}

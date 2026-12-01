@@ -1,5 +1,5 @@
-// An app that uses std/sqlite: the builds' tests find SQLite linked into
+// An app that uses platform/sqlite: the builds' tests find SQLite linked into
 // it.
-import std/sqlite
+import platform/sqlite
 
 app { Text("runs") }

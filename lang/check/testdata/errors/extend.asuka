@@ -13,7 +13,7 @@ extend Money {
   fn half() -> Money = self // ERROR "half is declared twice in this extension"
   var rate = 1 // ERROR "an extension adds no state: its constants are let"
   fn bump() { cents += 1 } // ERROR "bump is a fn: declare it mut fn to change the value"
-  native fn raw() -> int // ERROR "an extension's fns have bodies"
+  platform fn raw() -> int // ERROR "an extension's fns have bodies"
 }
 
 extend string {

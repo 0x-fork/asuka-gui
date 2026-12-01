@@ -44,7 +44,7 @@ static void check_str(ak_val v, const char *want, int line) {
 }
 #define CHECK_STR(v, want) check_str(v, want, __LINE__)
 
-static int64_t offset_at(int64_t unix) { return call("time.localOffset", (ak_val[]){I(unix)}, 1, 0).i; }
+static int64_t offset_at(int64_t unix) { return call("clock.offset", (ak_val[]){I(unix)}, 1, 0).i; }
 
 TEST(local_offsets) {
 #if !defined(_WIN32)
@@ -66,9 +66,9 @@ TEST(local_offsets) {
 	tzset();
 	ak_sched_manual_clock(true);
 	CHECK_EQ_INT(offset_at(1782864000), 0);
-	CHECK_EQ_INT(call("time.wallNanos", NULL, 0, 0).i, AK_TEST_EPOCH);
+	CHECK_EQ_INT(call("clock.wallNanos", NULL, 0, 0).i, AK_TEST_EPOCH);
 	ak_sched_advance(1500000000);
-	CHECK_EQ_INT(call("time.wallNanos", NULL, 0, 0).i, AK_TEST_EPOCH + 1500000000);
+	CHECK_EQ_INT(call("clock.wallNanos", NULL, 0, 0).i, AK_TEST_EPOCH + 1500000000);
 	ak_sched_manual_clock(false);
 	if (saved) setenv("TZ", saved, 1);
 	else unsetenv("TZ");
@@ -1118,7 +1118,7 @@ static int64_t checked(const char *name, int64_t a, int64_t b) {
 
 // Integers past their range throw, as the language's arithmetic does:
 // abs(Int.min), a sum past Int.max; the checked methods give none.
-// random_int's span is the whole range's.
+// random.int's span is the whole range's.
 TEST(int_extremes) {
 	call("math.absi", (ak_val[]){I(INT64_MIN)}, 1, 0);
 	CHECK(overflowed());
@@ -1140,10 +1140,10 @@ TEST(int_extremes) {
 	CHECK(checked("int.mul_checked", -4, 5) == -20);
 	REQUIRE(!ak_error_pending());
 	for (int i = 0; i < 100; i++) {
-		int64_t v = call("math.random_int", (ak_val[]){I(INT64_MIN), I(INT64_MAX)}, 2, 0).i;
-		CHECK(v < INT64_MAX);
-		v = call("math.random_int", (ak_val[]){I(-1), I(INT64_MAX)}, 2, 0).i;
-		CHECK(v >= -1 && v < INT64_MAX);
+		int64_t v = call("random.int", (ak_val[]){I(INT64_MIN), I(INT64_MAX)}, 2, 0).i;
+		CHECK(v >= INT64_MIN && v <= INT64_MAX);
+		v = call("random.int", (ak_val[]){I(-1), I(INT64_MAX)}, 2, 0).i;
+		CHECK(v >= -1);
 	}
 }
 

@@ -1,5 +1,6 @@
-import std/storage
+import platform/storage
 import std/time
+import platform/clock
 
 let periodNames = ["Today", "This week", "This month"]
 let milks = ["Whole", "Oat", "Almond", "Soy"]
@@ -229,9 +230,9 @@ component Pages {
 }
 
 component Dates {
-  state when = (time.now() + 24h).truncate(1h)
+  state when = (clock.now() + 24h).truncate(1h)
 
-  let now = time.now()
+  let now = clock.now()
 
   Section("Dates") {
     DateRow("Date") {
@@ -256,7 +257,7 @@ component Dates {
 }
 
 component DateRow(label: string) {
-  prop value = time.now()
+  prop value = clock.now()
   prop mode: DateMode = .date
   event valueChange(value: time.Time)
 
@@ -267,7 +268,7 @@ component DateRow(label: string) {
     time.Picker {
       value: value
       mode: mode
-      min: time.now()
+      min: clock.now()
       on valueChange(v) { emit valueChange(v) }
     }
   }

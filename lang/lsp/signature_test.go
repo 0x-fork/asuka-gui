@@ -32,7 +32,7 @@ component Row(title: string) {
 	for _, tc := range []struct{ at, label, active string }{
 		{"let q = area(1 |)", "fn area(width: float, height: float = 1) -> float", "width: float"},
 		{"let q = area(1, height: |)", "fn area(width: float, height: float = 1) -> float", "height: float = 1"},
-		{"View { Text(|) }", "native component Text(text: string)", "text: string"},
+		{"View { Text(|) }", "platform component Text(text: string)", "text: string"},
 		{"View { Row(|) }", "component Row(title: string)", "title: string"},
 		{"let b = Box(|)", "store Box<T>(initial: T)", "initial: T"},
 		{"View { on press { emit archive(id: |) } }", "event archive(id: string)", "id: string"},

@@ -3,6 +3,7 @@
 
 import std/i18n
 import std/time
+import platform/clock
 
 test "relative times" {
   let now = time.unixNano(1773576000000000000) // 2026-03-15 12:00 UTC
@@ -18,7 +19,7 @@ test "relative times" {
   print(i18n.formatRelative(now.add(-20 * 24h), now: now))
   print(i18n.formatRelative(now.add(-400 * 24h), now: now))
   print(i18n.formatRelative(now.add(1234 * 24h), now: now, numeric: true))
-  expect(i18n.formatRelative(time.now().add(-90s)) == "1 minute ago")
+  expect(i18n.formatRelative(clock.now().add(-90s), now: clock.now()) == "1 minute ago")
 }
 
 // Output:

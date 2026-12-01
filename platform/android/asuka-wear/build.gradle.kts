@@ -1,5 +1,5 @@
 // Wear OS: what a watch app has of Wear's libraries (the Asuka CLI's
-// asukaModules, in a Wear OS build alone: asuka build --platform wearos).
+// asukaModules, in a Wear OS build alone: asuka build --target wearos).
 // Its lists' layout (androidx.wear's WearableLinearLayoutManager), ambient
 // mode (AmbientLifecycleObserver), the widgets' complications (a
 // ComplicationDataSourceService for each kind) and tiles (TileService,

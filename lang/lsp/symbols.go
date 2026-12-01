@@ -100,7 +100,7 @@ func (sb *symbolBuilder) decl(d syntax.Node) (DocumentSymbol, bool) {
 	case *syntax.ComponentDecl:
 		kw := "component"
 		if d.Native.IsValid() {
-			kw = "native component"
+			kw = "platform component"
 		}
 		s := sb.sym(d.Name.Name, symClass, kw, d, d.Name)
 		s.Children = sb.block(d.Body)
@@ -145,7 +145,7 @@ func (sb *symbolBuilder) decl(d syntax.Node) (DocumentSymbol, bool) {
 	case *syntax.InterfaceDecl:
 		kw := "interface"
 		if d.Native.IsValid() {
-			kw = "native interface"
+			kw = "platform interface"
 		}
 		s := sb.sym(d.Name.Name, symInterface, kw, d, d.Name)
 		for _, m := range d.Members {

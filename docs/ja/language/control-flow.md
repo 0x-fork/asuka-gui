@@ -117,23 +117,23 @@ fn tally(words: [string]) -> ([string: int], [int: [string]]) {
 }
 ```
 
-## 特定のプラットフォーム向けのコード
+## 特定のターゲット向けのコード
 
-`@platform` は、アプリのビルド先のプラットフォームを表す `Platform` 型の値です（`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web`）。これはコンパイル時に決まる定数で、追跡されません。ファイルのトップレベルやコンポーネントの本体も含め、値を書ける場所ならどこでも使えます。`@platform` で決まる分岐のうち、あるプラットフォームが通らない側は、そのプラットフォームのビルドに含まれません。コードも、文字列も、ビューも含まれません。
+`@target` は、アプリのビルド先（ターゲット）を表す `Target` 型の値です（`.iOS`、`.android`、`.macOS`、`.windows`、`.linux`、`.web`）。これはコンパイル時に決まる定数で、追跡されません。ファイルのトップレベルやコンポーネントの本体も含め、値を書ける場所ならどこでも使えます。`@target` で決まる分岐のうち、あるターゲットが通らない側は、そのターゲット向けのビルドに含まれません。コードも、文字列も、ビューも含まれません。
 
 ```asuka check
 import platform/device
 
-let saveKey = if @platform == .macOS { "⌘S" } else { "Ctrl+S" }
+let saveKey = if @target == .macOS { "⌘S" } else { "Ctrl+S" }
 
 component Toolbar {
   prop link: string
 
   Row {
-    if @platform == .iOS || @platform == .android {
+    if @target == .iOS || @target == .android {
       Button("Share") { on press { device.share(link) } }
     }
-    match @platform {
+    match @target {
       .macOS | .windows | .linux => Text("Save with {saveKey}")
       _ => Text("Saved as you go")
     }
@@ -141,13 +141,13 @@ component Toolbar {
 }
 ```
 
-これは `if` とその `else if`、`match @platform`（`@platform` が `.unknown` になることはないので、`.unknown` を扱う必要はありません）、`@platform` の比較に対する `&&`、`||`、`!`、そしてビューの中の `if` に当てはまります。ビューの中の `if` では、もう一方の分岐のビューは作られることすらありません。ただし、どのプラットフォーム向けにビルドしても、すべての分岐がチェックされます。プラットフォームの API はどのプラットフォームでも同じ宣言なので、Linux 向けの分岐にある誤りは、iOS 向けにビルドするときもエラーになります。あるプラットフォーム専用の宣言は、専用のファイルに分けたほうがわかりやすいことがよくあります。[特定のプラットフォーム向けのファイル](packages.md#特定のプラットフォーム向けのファイル)を参照してください。
+これは `if` とその `else if`、`match @target`（`@target` が `.unknown` になることはないので、`.unknown` を扱う必要はありません）、`@target` の比較に対する `&&`、`||`、`!`、そしてビューの中の `if` に当てはまります。ビューの中の `if` では、もう一方の分岐のビューは作られることすらありません。ただし、どのターゲット向けにビルドしても、すべての分岐がチェックされます。パッケージの API はどのターゲットでも同じ宣言なので、Linux 向けの分岐にある誤りは、iOS 向けにビルドするときもエラーになります。あるターゲット専用の宣言は、専用のファイルに分けたほうがわかりやすいことがよくあります。[特定のターゲット向けのファイル](packages.md#特定のターゲット向けのファイル)を参照してください。
 
-`environment().platform` は、ビューが動いているプラットフォームをシステムが伝えるものです（テストでは `mount(…, platform:)` が伝えます）。ビューのために追跡されます。プラットフォームごとにどのコードをビルドするかは `@platform` で決めます。Apple TV のアプリは iOS のアプリからビルドされるので、そこでの `@platform` は `.iOS` です。テレビかどうかは `environment().tv` で判断します（[テレビ](../tv.md)）。Apple Watch のアプリも同じで、ウォッチかどうかは `environment().watch` で判断します（[Apple Watch](../watch.md)）。
+`environment().target` は、ビューが動いているターゲットをシステムが伝えるものです（テストでは `mount(…, target:)` が伝えます）。ビューのために追跡されます。ターゲットごとにどのコードをビルドするかは `@target` で決めます。Apple TV のアプリは iOS のアプリからビルドされるので、そこでの `@target` は `.iOS` です。テレビかどうかは `environment().tv` で判断します（[テレビ](../tv.md)）。Apple Watch のアプリも同じで、ウォッチかどうかは `environment().watch` で判断します（[Apple Watch](../watch.md)）。
 
 ## 開発ビルド向けのコード
 
-`@debug` は、アプリが開発ビルドかどうかを表す `bool` です。`asuka dev`、`asuka run`、`asuka test` では true、`asuka build` と `asuka publish` が作るものでは false になります。これも定数で、`@platform` と同じように畳み込まれます。リリースビルドが通らない側、たとえばデバッグメニュー、ステージングサーバーのアドレス、開発中だけ必要なログは、リリースビルドに含まれません。
+`@debug` は、アプリが開発ビルドかどうかを表す `bool` です。`asuka dev`、`asuka run`、`asuka test` では true、`asuka build` と `asuka publish` が作るものでは false になります。これも定数で、`@target` と同じように畳み込まれます。リリースビルドが通らない側、たとえばデバッグメニュー、ステージングサーバーのアドレス、開発中だけ必要なログは、リリースビルドに含まれません。
 
 ```asuka check
 let server = if @debug { "https://staging.example.com" } else { "https://example.com" }
@@ -157,14 +157,14 @@ component About {
 
   Column {
     Text("Version {version}")
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Development build, talking to {server}")
     }
   }
 }
 ```
 
-`!@debug` も畳み込まれ、`@platform` の比較と `&&`、`||` で組み合わせた場合も同じです。通る側の分岐が return するなら、その後ろのコードも含まれません。`if !@debug { return cached }` と書けば、ブロックの残りはリリースビルドに入りません。`@platform` の分岐でも同じです。どのビルドでも両方の分岐がチェックされるので、開発ビルドの側で作業しているあいだに、リリースビルドの側が知らないうちに壊れることはありません。
+`!@debug` も畳み込まれ、`@target` の比較と `&&`、`||` で組み合わせた場合も同じです。通る側の分岐が return するなら、その後ろのコードも含まれません。`if !@debug { return cached }` と書けば、ブロックの残りはリリースビルドに入りません。`@target` の分岐でも同じです。どのビルドでも両方の分岐がチェックされるので、開発ビルドの側で作業しているあいだに、リリースビルドの側が知らないうちに壊れることはありません。
 
 テストは `asuka dev` と同じく開発ビルドです。`asuka test --release` を付けると、出荷するアプリと同じく `@debug` を false にしてテストを実行します。プログラムなら `asuka run --release` も同様です。ベンチマーク（`asuka test --bench`）はリリースビルドが実行するものを計測するので、`@debug` は false です。
 

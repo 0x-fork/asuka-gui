@@ -3,7 +3,7 @@
 
 import std/compress
 import std/encoding
-import std/fs
+import platform/fs
 
 fn hex(s: string) -> bytes = try encoding.hexDecode(s) catch { bytes() }
 
@@ -50,12 +50,12 @@ test "files" {
   try fs.mkdirAll(dir)
   let a = fs.join([dir, "a.txt"])
   try fs.writeText(a, text: "file ".repeat(1000))
-  try await spawn { try compress.encodeFile(from: a, to: a + ".gz") }
+  try await spawn { try fs.compressFile(from: a, to: a + ".gz") }
   print((try fs.stat(a + ".gz")).size < 100)
-  try compress.decodeFile(from: a + ".gz", to: fs.join([dir, "b.txt"]))
+  try fs.decompressFile(from: a + ".gz", to: fs.join([dir, "b.txt"]))
   print(try fs.readText(fs.join([dir, "b.txt"])) == "file ".repeat(1000))
   do {
-    try compress.decodeFile(from: a, to: fs.join([dir, "c.txt"]))
+    try fs.decompressFile(from: a, to: fs.join([dir, "c.txt"]))
   } catch e {
     print("{e.message} {fs.exists(fs.join([dir, "c.txt"]))}")
   }

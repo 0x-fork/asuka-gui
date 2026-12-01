@@ -156,7 +156,7 @@ func (c *Checker) componentMembers(t *TypeName, params *syntax.ParamList, body *
 			comp.Variants = append(comp.Variants, v)
 		}
 	}
-	// A native component's (an element's) View prop: its children.
+	// A platform component's (an element's) View prop: its children.
 }
 
 // memberType is a member's type, inferring it from its value when it has
@@ -1122,7 +1122,7 @@ func (c *Checker) eventSuggest(comp *Component, name string) string {
 	return " (its events: " + s + ")"
 }
 
-// nativeBindEvent is the event a native component reports its prop m
+// nativeBindEvent is the event a platform component reports its prop m
 // with, <name>Change(value: m's type), or nil.
 func nativeBindEvent(comp *Component, m *Member) *Member {
 	ev := comp.Members[m.name+"Change"]
@@ -1151,7 +1151,7 @@ func (c *Checker) bindItem(b *syntax.BindItem, ec *ElementCall) {
 	switch {
 	case comp.Element == nil && !comp.Native && m != nil && m.Kind == PropMember:
 		// A component binds a prop it reports with an event
-		// <prop>Change(value), as a native component does.
+		// <prop>Change(value), as a platform component does.
 		ev = nativeBindEvent(comp, m)
 		if ev == nil {
 			c.errorf(b.Name, diag.NotBindable, "%s can't bind %s: a component binds a prop it reports with event %sChange(%s: %s)", ec.Comp.name, b.Name.Name, b.Name.Name, b.Name.Name, typeString(m.Type))
@@ -1159,7 +1159,7 @@ func (c *Checker) bindItem(b *syntax.BindItem, ec *ElementCall) {
 			return
 		}
 	case comp.Element == nil && comp.Native && m != nil && m.Kind == PropMember:
-		// A package's native component binds a prop it reports with an
+		// A package's platform component binds a prop it reports with an
 		// event <prop>Change(value) (docs/native.md).
 		ev = nativeBindEvent(comp, m)
 		if ev == nil {
@@ -1229,7 +1229,7 @@ func (c *Checker) slotItem(s *syntax.SlotItem, ec *ElementCall) {
 
 // TakesStyle says whether a component takes the style props: when what
 // it shows is one element (a built-in one that takes them, a package's
-// native component, or a component that takes them), the style its
+// platform component, or a component that takes them), the style its
 // caller gives goes on that element, over the element's own.
 func (c *Checker) TakesStyle(t *TypeName) bool {
 	comp := t.Comp
@@ -1263,7 +1263,7 @@ func (c *Checker) rootComponent(t *TypeName) *TypeName {
 }
 
 // rootComponents are what a component's body shows when it's one call,
-// or an if on @platform or @debug whose branches each are, as a build
+// or an if on @target or @debug whose branches each are, as a build
 // compiles one of them: each branch's. Nil when it shows anything else.
 func (c *Checker) rootComponents(t *TypeName) []*TypeName {
 	comp := t.Comp
@@ -1283,7 +1283,7 @@ func (c *Checker) rootComponents(t *TypeName) []*TypeName {
 }
 
 // rootCalls is the one call items show: each branch's of an if on
-// @platform or @debug that picks one per build. Nil when they show none,
+// @target or @debug that picks one per build. Nil when they show none,
 // or more than one, or anything else.
 func rootCalls(items []syntax.Item) []*syntax.CallExpr {
 	var out []*syntax.CallExpr
@@ -1317,7 +1317,7 @@ func rootCalls(items []syntax.Item) []*syntax.CallExpr {
 }
 
 // buildIfCalls is each branch's one call of an if that a build decides
-// (its condition only @platform's and @debug's comparisons), with an
+// (its condition only @target's and @debug's comparisons), with an
 // else; nil otherwise.
 func buildIfCalls(s *syntax.IfStmt) []*syntax.CallExpr {
 	if s.Else == nil || !buildCond(s.Cond) {
@@ -1341,7 +1341,7 @@ func buildIfCalls(s *syntax.IfStmt) []*syntax.CallExpr {
 }
 
 // buildCond reports whether e is decided as the program compiles:
-// @debug, a @define (a bool's), a comparison of @platform with a case,
+// @debug, a @define (a bool's), a comparison of @target with a case,
 // and !, && and || of them.
 func buildCond(e syntax.Expr) bool {
 	switch x := unparen(e).(type) {

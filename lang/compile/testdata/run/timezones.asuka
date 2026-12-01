@@ -3,6 +3,7 @@
 // formats, RFC 9557's annotations; and durations read from text.
 
 import std/time
+import platform/clock
 
 test "converting between zones" {
   let ny = try time.zone("America/New_York")
@@ -13,7 +14,7 @@ test "converting between zones" {
     print("{name}: {t.format("EEE HH:mm zzz XXX")}")
   }
   print(meeting.inZone(.fixed(seconds: 3600)).format("HH:mm z VV"))
-  print(time.Zone.local.name() ?? "none")
+  print(clock.zone().name() ?? "none")
   print(try time.zone("asia/calcutta"))
   print(time.tzdataVersion())
 }

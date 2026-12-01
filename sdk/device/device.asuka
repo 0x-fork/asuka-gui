@@ -159,7 +159,7 @@ pub struct ClipboardFormat {
 }
 
 /// The platform's side.
-native interface Platform {
+platform interface Platform {
   /// The device and the app.
   async fn info() -> NativeInfo
   /// Shows a web page in the app (or the browser, on desktops).
@@ -229,7 +229,7 @@ pub async fn info() throws -> Info {
 /// Asks the system to open url in the app that takes it: a web address in
 /// the browser, another scheme (tel:, mailto:, another app's) in the app
 /// that handles it. browse shows a web page in the app instead.
-pub native fn openURL(url: string)
+pub platform fn openURL(url: string)
 
 /// Opens the app's page of the system's settings, where the user turns
 /// on what they once said no to (the camera, notifications, location):
@@ -298,7 +298,7 @@ pub async fn pickFiles(types: [string] = [], multiple: bool = false) throws -> [
 /// menu, Windows' share UI, the browser's Web Share sheet. Linux has
 /// none: the text goes on the clipboard, with a toast (as a browser
 /// without one does).
-pub native fn share(text: string)
+pub platform fn share(text: string)
 
 /// Shows the share sheet for files (their paths): a video to send, a PDF
 /// to save to Files, photos for AirDrop. It returns once the sheet is
@@ -315,7 +315,7 @@ pub async fn shareFiles(paths: [string], mime: string = "", uti: string = "", ti
   try await coreShareFiles(paths, mime, uti, title, from)
 }
 
-native async fn coreShareFiles(paths: [string], mime: string, uti: string, title: string, from: Ref?) throws
+platform async fn coreShareFiles(paths: [string], mime: string, uti: string, title: string, from: Ref?) throws
 
 /// Haptic feedback, from the lightest to a result's.
 pub enum Haptic {
@@ -340,10 +340,10 @@ pub enum Haptic {
 /// Touch trackpad: an alignment for selection, a level change for the
 /// rest); a browser vibrates where it can (Chrome on Android); Windows
 /// and Linux have no haptics, and do nothing.
-pub native fn haptic(kind: Haptic)
+pub platform fn haptic(kind: Haptic)
 
 /// Puts text on the clipboard (copyImage puts an image there).
-pub native fn copy(text: string)
+pub platform fn copy(text: string)
 
 /// The clipboard's text, none if it has none (copy writes it). iOS asks
 /// the user the first time an app reads what another app put there.

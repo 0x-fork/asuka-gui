@@ -103,7 +103,7 @@ func TestICloudPlistAndSimulator(t *testing.T) {
 	}
 }
 
-// usesApp writes an app (with a dependency, @test/sync, beside it) whose
+// usesApp writes an app (with a dependency, sync, beside it) whose
 // sources are app's and dep's, and loads it as asuka build does.
 func usesApp(t *testing.T, app, dep string) *asukaApp {
 	t.Helper()
@@ -112,9 +112,9 @@ func usesApp(t *testing.T, app, dep string) *asukaApp {
 	os.MkdirAll(dir, 0o755)
 	os.MkdirAll(sync, 0o755)
 	os.WriteFile(filepath.Join(dir, "app.asuka"), []byte(app), 0o644)
-	os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte("id = \"dev.asuka.journal\"\n\n[dependencies]\n\"@test/sync\" = \"file:../sync\"\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "asuka.toml"), []byte("id = \"dev.asuka.journal\"\n\n[dependencies]\nsync = \"../sync\"\n"), 0o644)
 	os.WriteFile(filepath.Join(sync, "sync.asuka"), []byte("pub fn name() -> string = \"sync\"\n"+dep), 0o644)
-	os.WriteFile(filepath.Join(sync, "asuka.toml"), []byte("name = \"@test/sync\"\nversion = \"0.1.0\"\n"), 0o644)
+	os.WriteFile(filepath.Join(sync, "asuka.toml"), []byte("name = \"sync\"\nversion = \"0.1.0\"\n"), 0o644)
 	return projectApp(t, dir, nil)
 }
 
@@ -128,10 +128,10 @@ func TestUseICloud(t *testing.T) {
 		name, app, dep string
 		kv, docs       bool
 	}{
-		{"store", "import platform/icloud\nimport @test/sync\n\nasync fn clear() {\n  let _ = try? await icloud.remove(\"k\")\n}\n" + local, "", true, false},
-		{"documents", "import platform/icloud\nimport @test/sync\n\nasync fn save() {\n  let _ = try? await icloud.writeFile(\"a\", \"b\".bytes())\n}\n" + local, "", false, true},
-		{"a dependency's", "import @test/sync\n" + local, "import platform/icloud\n\npub async fn pull() throws -> bytes = try await icloud.readFile(\"notes.txt\")\n", false, true},
-		{"a local delete", "import platform/icloud\nimport @test/sync\n\nfn account() -> string = \"me\"\n" + local, "", false, false},
+		{"store", "import platform/icloud\nimport sync\n\nasync fn clear() {\n  let _ = try? await icloud.remove(\"k\")\n}\n" + local, "", true, false},
+		{"documents", "import platform/icloud\nimport sync\n\nasync fn save() {\n  let _ = try? await icloud.writeFile(\"a\", \"b\".bytes())\n}\n" + local, "", false, true},
+		{"a dependency's", "import sync\n" + local, "import platform/icloud\n\npub async fn pull() throws -> bytes = try await icloud.readFile(\"notes.txt\")\n", false, true},
+		{"a local delete", "import platform/icloud\nimport sync\n\nfn account() -> string = \"me\"\n" + local, "", false, false},
 	} {
 		c := usesApp(t, x.app, x.dep).cfg
 		if c.icloudKV != x.kv || c.icloudDocs != x.docs {
@@ -150,7 +150,7 @@ func TestUseICloud(t *testing.T) {
 // asks where the device is has none of it; one whose dependency asks for
 // Always has its permission and purpose string.
 func TestLocationByUse(t *testing.T) {
-	const app = "import platform/location\nimport @test/sync\n\nasync fn here() {\n  let _ = try? await location.current()\n}\n\napp { Text(sync.name()) }\n"
+	const app = "import platform/location\nimport sync\n\nasync fn here() {\n  let _ = try? await location.current()\n}\n\napp { Text(sync.name()) }\n"
 	fg := usesApp(t, app, "").cfg
 	man := fg.androidManifest(false)
 	if !strings.Contains(man, "ACCESS_FINE_LOCATION") || strings.Contains(man, "BACKGROUND_LOCATION") || strings.Contains(man, "LocationService") ||
@@ -200,20 +200,20 @@ func TestMacICloudEntitlements(t *testing.T) {
 // nor those whose notifications have no sender.
 func TestConversationsByUse(t *testing.T) {
 	const tail = "\napp { Text(sync.name()) }\n"
-	plain := usesApp(t, "import platform/push\nimport @test/sync\n\nasync fn reg() {\n  let _ = try? await push.register()\n}\n"+tail, "")
+	plain := usesApp(t, "import platform/push\nimport sync\n\nasync fn reg() {\n  let _ = try? await push.register()\n}\n"+tail, "")
 	if fl := usedFeatures(plain, plain.cfg); !slices.Contains(fl, "ASUKA_PUSH") || slices.Contains(fl, "ASUKA_CONVERSATIONS") ||
 		plain.cfg.entitlements["com.apple.developer.usernotifications.communication"] != nil {
 		t.Errorf("push alone: %v %v", fl, plain.cfg.entitlements)
 	}
-	msg := usesApp(t, "import platform/notify\nimport @test/sync\n\nasync fn say() {\n  let n = notify.Notification(body: \"hi\").from(notify.Person(name: \"Ann\"), notify.Conversation())\n  try? await notify.show(n)\n}\n"+tail, "")
+	msg := usesApp(t, "import platform/notify\nimport sync\n\nasync fn say() {\n  let n = notify.Notification(body: \"hi\").from(notify.Person(name: \"Ann\"), notify.Conversation())\n  try? await notify.show(n)\n}\n"+tail, "")
 	if fl := usedFeatures(msg, msg.cfg); !slices.Contains(fl, "ASUKA_CONVERSATIONS") || msg.cfg.entitlements["com.apple.developer.usernotifications.communication"] != true {
 		t.Errorf("a message: %v %v", fl, msg.cfg.entitlements)
 	}
-	lit := usesApp(t, "import platform/notify\nimport @test/sync\n\nasync fn say() {\n  try? await notify.show(notify.Notification(body: \"hi\", sender: notify.Person(name: \"Ann\")))\n}\n"+tail, "")
+	lit := usesApp(t, "import platform/notify\nimport sync\n\nasync fn say() {\n  try? await notify.show(notify.Notification(body: \"hi\", sender: notify.Person(name: \"Ann\")))\n}\n"+tail, "")
 	if fl := usedFeatures(lit, lit.cfg); !slices.Contains(fl, "ASUKA_CONVERSATIONS") {
 		t.Errorf("a message made with its sender: %v", fl)
 	}
-	plainNote := usesApp(t, "import platform/notify\nimport @test/sync\n\nasync fn say() {\n  try? await notify.show(notify.Notification(title: \"hi\"))\n}\n"+tail, "")
+	plainNote := usesApp(t, "import platform/notify\nimport sync\n\nasync fn say() {\n  try? await notify.show(notify.Notification(title: \"hi\"))\n}\n"+tail, "")
 	if fl := usedFeatures(plainNote, plainNote.cfg); slices.Contains(fl, "ASUKA_CONVERSATIONS") {
 		t.Errorf("a notification without a sender: %v", fl)
 	}

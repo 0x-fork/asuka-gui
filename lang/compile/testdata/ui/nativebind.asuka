@@ -2,7 +2,7 @@
 // prop's change event (<prop>Change) writes the state back. A handler of
 // that event (on labelChange) runs too, after the bind's write.
 
-native component Dial {
+platform component Dial {
   prop label: string = "unset"
   prop level: float = 0
   event labelChange(label: string)

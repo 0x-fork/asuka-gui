@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"fmt"
+	"github.com/egoist/asuka/lang/compile"
 	"strings"
 
 	"github.com/egoist/asuka/lang/check"
@@ -102,7 +103,14 @@ func funcSig(f *check.Function) string {
 	b.WriteString(typeParamsString(f.TypeParams))
 	if f.Sig != nil {
 		b.WriteString(paramsString(f.Sig.Params))
-		b.WriteString(resultString(f.Sig.Result, f.Sig.Async, f.Sig.Throws))
+		res := resultString(f.Sig.Result, f.Sig.Async, f.Sig.Throws)
+		if f.Sig.Throws {
+			// What it throws, said or inferred (rfcs/0018).
+			if set := f.Errors(); !set.Any && !set.IsEmpty() {
+				res = strings.Replace(res, " throws", " throws("+strings.Join(set.Names(f.Pkg), ", ")+")", 1)
+			}
+		}
+		b.WriteString(res)
 	} else {
 		b.WriteString("(…)")
 	}
@@ -251,7 +259,7 @@ func typeDecl(tn *check.TypeName) string {
 	case check.InterfaceType:
 		native := ""
 		if tn.Native {
-			native = "native "
+			native = "platform "
 		}
 		fmt.Fprintf(&b, "%s%sinterface %s%s {", pub, native, tn.Name(), tps)
 		n := 0
@@ -320,7 +328,7 @@ func imethSig(m *check.IfaceMethod) string {
 }
 
 // compHeader is component Name(params), screen Name, store Name(params),
-// worker Name(params), native component Text(text: string).
+// worker Name(params), platform component Text(text: string).
 func compHeader(tn *check.TypeName) string {
 	comp := tn.Comp
 	kw := "component"
@@ -333,7 +341,7 @@ func compHeader(tn *check.TypeName) string {
 	case comp.Screen:
 		kw = "screen"
 	case comp.Native:
-		kw = "native component"
+		kw = "platform component"
 	}
 	s := kw + " " + tn.Name() + typeParamsString(tn.TypeParams)
 	if pubDecl(tn.Decl) {
@@ -652,7 +660,7 @@ func (fc *fileCtx) describe(r *ref) (code, doc string) {
 		}
 		return "case " + owner + caseString(r.ecase), fc.declDoc(r.decl)
 	case r.pkg != nil:
-		return "package " + pkgPath(r.pkg), pkgDoc(r.pkg)
+		return "package " + pkgPath(r.pkg), joinDoc(pkgDoc(r.pkg), fc.pkgClass(r.pkg))
 	case r.param != nil:
 		doc = "Parameter of event `" + r.event.Name() + "`"
 		if r.event.Owner != nil {
@@ -806,6 +814,20 @@ func pkgPath(p *check.Package) string {
 		return p.Name
 	}
 	return p.Path
+}
+
+// pkgClass says whether p is pure or a platform package, and why
+// (rfcs/0019): "A platform package: imports platform/http (app.asuka:3),
+// which declares platform interface Transport (http.asuka:40)."
+func (fc *fileCtx) pkgClass(p *check.Package) string {
+	if fc.prog == nil || p == nil || p.Prelude {
+		return ""
+	}
+	c := compile.Classify(fc.prog, fc.fset)[p]
+	if !c.Platform {
+		return "A pure package."
+	}
+	return "A platform package: " + c.Reason + "."
 }
 
 // pkgDoc is a package's comment: its first file's comments at the top,

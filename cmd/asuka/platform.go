@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/asuka/lang/target"
 )
 
-// The platforms an app runs on, as --platform names them.
+// The targets an app is built for, as --target names them.
 const (
 	platformIOS     = "ios"
 	platformAndroid = "android"
@@ -18,20 +18,20 @@ const (
 	platformWeb     = "web"
 	platformLinux   = "linux"
 	// tvOS: an Apple TV, the iOS host built with tvOS's SDK (tv.go). Its
-	// app compiles as iOS's (@platform is .iOS; environment().tv says).
+	// app compiles as iOS's (@target is .iOS; environment().tv says).
 	platformTVOS = "tvos"
 	// watchOS: an Apple Watch, the watch's own host (SwiftUI's:
 	// platform/watchos, watchos.go). Its app compiles as iOS's too, as an
-	// Apple TV's does (@platform is .iOS; environment().watch says).
+	// Apple TV's does (@target is .iOS; environment().watch says).
 	platformWatchOS = "watchos"
 	// Wear OS: a watch, the Android host built for it (wearos.go): its
-	// app compiles as Android's (@platform is .android; environment().watch
+	// app compiles as Android's (@target is .android; environment().watch
 	// says), a standalone Wear OS app of its own.
 	platformWearOS = "wearos"
 )
 
-// langPlatform is the platform a --platform name compiles for (mac:
-// macos): its packages' files for it, what @platform is.
+// langPlatform is the platform a --target name compiles for (mac:
+// macos): its packages' files for it, what @target is.
 func langPlatform(name string) target.Platform {
 	if name == platformTVOS || name == platformWatchOS {
 		return target.IOS
@@ -55,12 +55,12 @@ func osPlatform(goos string) target.Platform {
 	return target.Host()
 }
 
-// platformFlag defines --platform (-p) on fs: one of names, stored in p.
+// targetFlag defines --target (-t) on fs: one of names, stored in p.
 // Its usage names its argument in backquotes, as printFlags reads it.
-func platformFlag(fs *flagSet, p *string, names []string, usage string) {
-	fs.Func("platform", 'p', usage, func(s string) error {
+func targetFlag(fs *flagSet, p *string, names []string, usage string) {
+	fs.Func("target", 't', usage, func(s string) error {
 		if !slices.Contains(names, s) {
-			return fmt.Errorf("%q: one of %s", s, strings.Join(names, ", "))
+			return fmt.Errorf("--target %s: one of %s", s, strings.Join(names, ", "))
 		}
 		*p = s
 		return nil

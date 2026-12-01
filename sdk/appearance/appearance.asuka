@@ -45,7 +45,7 @@ struct Settings {
 }
 
 /// The platform's settings.
-native interface System {
+platform interface System {
   /// The settings now.
   fn current() -> Settings
   /// Calls changed with the settings now, then each time the user
@@ -54,7 +54,7 @@ native interface System {
 }
 
 /// An opaque color of its channels, 0 to 255 (the runtime's).
-native fn rgb(r: int, g: int, b: int) -> Color
+platform fn rgb(r: int, g: int, b: int) -> Color
 
 // Made once; none where the platform has no code for it.
 let system = try? System()
@@ -92,4 +92,4 @@ pub fn current() -> Appearance = followed()
 /// Shows the app light or dark, whatever the system's setting (.system:
 /// follows it again): its views, its windows' title bars and the
 /// platform's controls. environment().colorScheme follows.
-pub native fn setColorScheme(scheme: ColorScheme)
+pub platform fn setColorScheme(scheme: ColorScheme)

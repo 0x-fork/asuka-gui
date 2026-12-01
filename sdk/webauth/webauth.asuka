@@ -24,7 +24,7 @@ pub enum WebAuthError: Error {
 }
 
 /// The system's sign-in sheet.
-native interface Sheet {
+platform interface Sheet {
   async fn open(url: string, callbackScheme: string, ephemeral: bool) -> string
 }
 

@@ -23,7 +23,7 @@
 // shows it on any platform, a page at a time, a button for each
 // (PageButton: what a runner taps):
 //
-//	go run ./cmd/asuka dev --platform ios conformance/app
+//	go run ./cmd/asuka dev --target ios conformance/app
 package conformance
 
 import (

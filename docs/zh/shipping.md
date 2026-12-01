@@ -2,7 +2,7 @@
 
 `asuka build` 会在应用目录（或你指定的目录）下，为某个平台制作发布构建，输出到该目录的 `dist` 中。它会预先编译应用，再用平台自己的编译器为该平台做优化构建：交付出去的东西里没有解释器；[`@debug`](language/control-flow.md#开发构建的代码) 为 false，所以只用于开发的代码不会包含在里面。`asuka publish` 则负责上传：把 iOS 和 Android 构建传到各自的应用商店，也就是 TestFlight 和 App 审核，或者 Google Play 的某个轨道（见[发布到应用商店](#发布到应用商店)）；把桌面构建的已签名更新传到 GitHub Releases 或 S3 存储桶，已安装的应用会从那里自动更新（见[自动更新](#自动更新)）。
 
-| `--platform` | 产物（位于 `dist`） | 构建环境 | 如何交到用户手里 |
+| `--target` | 产物（位于 `dist`） | 构建环境 | 如何交到用户手里 |
 |---|---|---|---|
 | `ios` | `<Name>.ipa`，已为 App Store 签名 | 装有 Xcode 的 Mac | TestFlight、App Store（`asuka publish`） |
 | `android` | `<Name>.aab`，用你的上传密钥签名 | 装有 JDK、Android SDK 和 NDK 的任意系统 | Google Play（`asuka publish`） |
@@ -11,7 +11,7 @@
 | `linux` | `linux-<arch>/`：一个安装前缀目录、一个 `.tar.gz`、一个 `.deb`、一个 `.rpm`（用你的 OpenPGP 密钥签名）、一个 AppImage、一个 Flatpak（清单；装了 flatpak-builder 时还有 `.flatpak` 包） | 装有 C 编译器的 Linux，或装有 Zig 的任意系统 | `.deb`、`.rpm`、AppImage、`.tar.gz`、Flatpak；apt 和 dnf 软件源（`asuka publish --repo`） |
 | `web` | `web/`，一个静态网站 | 装有 Zig 的任意系统 | 任意 Web 服务器或 CDN |
 
-不加 `--platform` 时，在 Mac、Windows PC 或 Linux 机器上会为当前这台电脑构建。构建使用平台的编译器（Apple 平台用 Xcode 的，Android 用 NDK 的，Windows 和 Linux 用系统的）；[Zig](https://ziglang.org/download) 用来为 Web 构建，以及在其他系统上为 Windows 和 Linux 构建（设置 `ASUKA_CC=zig` 则在所有地方都用它）。桌面构建里有什么，见[桌面端](desktop.md#桌面应用是怎么构成的)。
+不加 `--target` 时，在 Mac、Windows PC 或 Linux 机器上会为当前这台电脑构建。构建使用平台的编译器（Apple 平台用 Xcode 的，Android 用 NDK 的，Windows 和 Linux 用系统的）；[Zig](https://ziglang.org/download) 用来为 Web 构建，以及在其他系统上为 Windows 和 Linux 构建（设置 `ASUKA_CC=zig` 则在所有地方都用它）。桌面构建里有什么，见[桌面端](desktop.md#桌面应用是怎么构成的)。
 
 ## asuka.toml
 
@@ -74,7 +74,7 @@ keyAlias = "upload"
 - `android.googleServices` 是 Firebase 项目的 `google-services.json`，供 `platform/push` 使用；`android.mapsKey` 是 Google Maps Platform 的 API 密钥，供 `platform/maps` 使用。
 - `ios.usage` 提供访问受保护资源时的用途说明（`NSCameraUsageDescription` 等，Mac 也会用到）；`ios.infoPlist` 向 Info.plist 添加任意类型的键；`ios.entitlements` 添加 entitlements（App Groups、钥匙串共享、关联域名）；`ios.backgroundModes` 向 `UIBackgroundModes` 追加条目（例如 `"audio"`，用于锁屏时录音和播放）；`android.permissions` 用来添加权限，`android.manifest` 则向清单添加元素和属性。见 [ios](asuka-toml.md#ios) 和 [android](asuka-toml.md#android)。
 
-应用导入的包会自动带上它们需要的权限和用途说明：`platform/camera` 带上相机的，`platform/location` 带上定位的。不过默认的说明比较笼统，最好在 `ios.usage` 里写上你自己的。有些包还要求在 App ID 上开启相应的能力（capability）：`platform/push` 需要 Push Notifications，`platform/appleauth` 需要 Sign in with Apple，`platform/integrity` 需要 App Attest，`platform/agerange` 需要 Declared Age Range，`platform/icloud` 需要 iCloud 及其容器。在 developer.apple.com 上开启之后，重新生成描述文件即可。`asuka build --platform ios`（以及 `--platform mac`）会告诉你描述文件缺了哪些能力。
+应用导入的包会自动带上它们需要的权限和用途说明：`platform/camera` 带上相机的，`platform/location` 带上定位的。不过默认的说明比较笼统，最好在 `ios.usage` 里写上你自己的。有些包还要求在 App ID 上开启相应的能力（capability）：`platform/push` 需要 Push Notifications，`platform/appleauth` 需要 Sign in with Apple，`platform/integrity` 需要 App Attest，`platform/agerange` 需要 Declared Age Range，`platform/icloud` 需要 iCloud 及其容器。在 developer.apple.com 上开启之后，重新生成描述文件即可。`asuka build --target ios`（以及 `--target mac`）会告诉你描述文件缺了哪些能力。
 
 ## 变体与构建常量
 
@@ -101,9 +101,9 @@ profile = "Notes Staging App Store"
 ```
 
 ```sh
-asuka build --platform ios --variant staging      # dist/staging/Notes Staging.ipa
-asuka publish --platform android --variant staging --track internal
-asuka build --platform ios                        # 正式版，使用文件本身的键
+asuka build --target ios --variant staging        # dist/staging/Notes Staging.ipa
+asuka publish --target android --variant staging --track internal
+asuka build --target ios                          # 正式版，使用文件本身的键
 ```
 
 拥有自己 ID 的变体（`idSuffix`，或者单独写的 `id`）就是一个独立的应用：它和其他变体并排安装，主屏幕上各有各的图标和名称，数据也各自独立。应用商店同样把它当作另一个应用：你需要在 App Store Connect 和 Google Play 里为它单独建一个应用，准备它自己的 App ID 和描述文件（在它的表里写 `ios.profile`），以及它自己的 Firebase 应用。它的构建产物放在 `dist/<name>` 里，和其他变体分开。在 CI 中，`ASUKA_VARIANT=staging` 可以为一个任务里的所有命令指定变体。
@@ -113,7 +113,7 @@ asuka build --platform ios                        # 正式版，使用文件本�
 程序用 [`@define`](language/control-flow.md#构建给出的值) 读取构建给出的常量：先是 asuka.toml 的 [`[defines]`](asuka-toml.md#defines)，变体的值覆盖在它之上，单次构建的 `--define KEY=VALUE` 又覆盖在这两者之上：
 
 ```sh
-asuka build --platform android --define API_URL=https://pr-42.example.com
+asuka build --target android --define API_URL=https://pr-42.example.com
 ```
 
 这些常量会被编译进应用，而任何人都可以拆开应用查看：服务器地址或公开的密钥可以放进去，机密不行。构建本身需要的机密（签名密钥、上传密钥的密码）通过[环境变量](asuka-toml.md#环境变量)提供；应用需要的机密则留在你的服务器上，由应用去请求。
@@ -121,18 +121,18 @@ asuka build --platform android --define API_URL=https://pr-42.example.com
 ## iOS
 
 ```sh
-asuka build --platform ios
+asuka build --target ios
 ```
 
 这条命令会生成一个为 App Store 签名的 `.ipa`：其中是应用本身，只链接它用到的系统框架（WebKit、AVKit 等，取决于应用导入的包和显示的元素）。签名使用团队的分发证书（在你的钥匙串里，来自 Xcode 的 Accounts 设置）和对应应用 ID 的描述文件：优先用 `ios.profile` 或 `--profile` 指定的那个，否则从已安装的描述文件中挑选最匹配的。加上 `--distribution ad-hoc` 或 `development` 则改为针对描述文件中登记的设备签名；`--simulator` 会生成一个未签名的 `.app`，供 iOS 模拟器使用。
 
-使用了 `std/sqlite` 的应用，SQLite 会和应用的其余部分一样编译进应用：应用旁边没有需要单独嵌入或签名的库。
+使用了 `platform/sqlite` 的应用，SQLite 会和应用的其余部分一样编译进应用：应用旁边没有需要单独嵌入或签名的库。
 
 设置了 `shareTarget` 时，分享扩展也要签名，用的是同一团队下、针对扩展自身 ID 的描述文件（应用是 `com.example.notes`，扩展就是 `com.example.notes.share`）：优先用 `ios.shareProfile`，否则从已安装的描述文件中挑选最匹配的。通配符描述文件（`com.example.*`）可以同时覆盖两者。你需要在 developer.apple.com 上注册扩展的 ID，并像为应用生成描述文件那样，为它也生成一个。
 
 如果 `shareTarget` 要接收文件，还需要一个 App Group `group.<app ID>`，扩展通过它把文件交给应用。在 developer.apple.com 上注册这个 group，为两个 ID（应用的和扩展的）开启 App Groups 能力并选中它，然后重新生成两者的描述文件。通配符 ID 不能使用 App Groups。如果某个描述文件缺少这个 group，构建会停下来并告诉你。iOS 模拟器不需要这些设置。另外，自带分享面板（`platform/sharesheet`）的应用无论接收什么内容，也都需要这个 group 来存放数据。
 
-`asuka publish --platform ios` 会构建并上传到 App Store Connect（见[发布到应用商店](#发布到应用商店)）；也可以用 Apple 的 Transporter 上传。
+`asuka publish --target ios` 会构建并上传到 App Store Connect（见[发布到应用商店](#发布到应用商店)）；也可以用 Apple 的 Transporter 上传。
 
 **隐私清单。** App Store 要求每个应用都提供隐私清单，为它用到的、Apple 列出的需声明理由的每个 API 说明理由。Asuka 会根据二进制实际用到的 API 自动生成这份清单：Asuka 会读取时钟和文件时间。清单声明应用不做追踪；应用收集的数据则按 `ios.collected` 列出的写入，App Store Connect 会拿它和应用的隐私标签对照：
 
@@ -156,18 +156,18 @@ keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2
 在 `asuka.toml` 里指定它（`android.keystore`、`android.keyAlias`），并通过环境变量提供密码：
 
 ```sh
-ASUKA_KEYSTORE_PASSWORD=... asuka build --platform android
+ASUKA_KEYSTORE_PASSWORD=... asuka build --target android
 ```
 
-（如果密钥的密码与 keystore 的不同，还要设置 `ASUKA_KEY_PASSWORD`；在 CI 中，可以用 `ASUKA_KEYSTORE` 和 `ASUKA_KEY_ALIAS` 指定 keystore 和别名。）这会生成一个用于 Google Play 的 `.aab`，支持 64 位和 32 位 ARM 手机以及 x86_64（Android 模拟器、Chromebook），要求 Android 7 及以上。其中是为每个架构编译好的应用。Play 会根据它为每台手机生成只包含该机架构的 APK。使用了 `std/sqlite` 的应用，每个架构下的应用里都编译进了 SQLite。`asuka publish --platform android` 会构建并上传到 Google Play（见[发布到应用商店](#发布到应用商店)）。
+（如果密钥的密码与 keystore 的不同，还要设置 `ASUKA_KEY_PASSWORD`；在 CI 中，可以用 `ASUKA_KEYSTORE` 和 `ASUKA_KEY_ALIAS` 指定 keystore 和别名。）这会生成一个用于 Google Play 的 `.aab`，支持 64 位和 32 位 ARM 手机以及 x86_64（Android 模拟器、Chromebook），要求 Android 7 及以上。其中是为每个架构编译好的应用。Play 会根据它为每台手机生成只包含该机架构的 APK。使用了 `platform/sqlite` 的应用，每个架构下的应用里都编译进了 SQLite。`asuka publish --target android` 会构建并上传到 Google Play（见[发布到应用商店](#发布到应用商店)）。
 
 加上 `--apk` 则会生成一个已签名、包含所有架构的发布版 `.apk`，可以直接安装（`adb install dist/<Name>.apk`）：适合测试发布构建，或者不经应用商店分发应用。
 
-**电视**：在 `asuka.toml` 的 `[tv]` 中设置 `android = true` 后，Android 构建同时也是 Android TV 应用，手机和电视共用同一个 `.aab`。`asuka build --platform tvos` 会生成 Apple TV 应用：一个用 tvOS 描述文件签名的 `.ipa`，位于 `dist/tvos`；`asuka publish --platform tvos` 则负责上传它（见[发布到应用商店](#发布到应用商店)）。见[电视](tv.md)。
+**电视**：在 `asuka.toml` 的 `[tv]` 中设置 `android = true` 后，Android 构建同时也是 Android TV 应用，手机和电视共用同一个 `.aab`。`asuka build --target tvos` 会生成 Apple TV 应用：一个用 tvOS 描述文件签名的 `.ipa`，位于 `dist/tvos`；`asuka publish --target tvos` 则负责上传它（见[发布到应用商店](#发布到应用商店)）。见[电视](tv.md)。
 
-**Apple Watch**：`asuka build --platform watchos` 会生成一个独立手表应用：位于 `dist/watchos` 的 `.ipa`，用 watchOS 描述文件签名（携带它的小 iPhone 应用则用 iOS 描述文件签名），`asuka publish --platform watchos` 会把它上传（见[发布到应用商店](#发布到应用商店)）。如果在 `asuka.toml` 的 `[watch]` 中写了 `companion = true`，手表应用就改由 iPhone 应用携带：`asuka build --platform ios` 会把两者构建进同一个 `.ipa`。见 [Apple Watch 与 Wear OS](watch.md)。
+**Apple Watch**：`asuka build --target watchos` 会生成一个独立手表应用：位于 `dist/watchos` 的 `.ipa`，用 watchOS 描述文件签名（携带它的小 iPhone 应用则用 iOS 描述文件签名），`asuka publish --target watchos` 会把它上传（见[发布到应用商店](#发布到应用商店)）。如果在 `asuka.toml` 的 `[watch]` 中写了 `companion = true`，手表应用就改由 iPhone 应用携带：`asuka build --target ios` 会把两者构建进同一个 `.ipa`。见 [Apple Watch 与 Wear OS](watch.md)。
 
-**Wear OS**：`asuka build --platform wearos` 会生成一个独立的 Wear OS 应用：位于 `dist/wearos` 的 `.aab`，和 Android 一样用上传密钥签名（加 `--apk` 则生成 `.apk`），支持 Wear OS 3 及以上；`asuka publish --platform wearos` 会把它上传到 Google Play 的 Wear OS 轨道，放在同一应用 ID 的商品详情里（见 [Wear OS](watch.md#wear-os)）。
+**Wear OS**：`asuka build --target wearos` 会生成一个独立的 Wear OS 应用：位于 `dist/wearos` 的 `.aab`，和 Android 一样用上传密钥签名（加 `--apk` 则生成 `.apk`），支持 Wear OS 3 及以上；`asuka publish --target wearos` 会把它上传到 Google Play 的 Wear OS 轨道，放在同一应用 ID 的商品详情里（见 [Wear OS](watch.md#wear-os)）。
 
 ## 发布到应用商店
 
@@ -182,9 +182,9 @@ issuerId = "57246542-96fe-1a63-e053-0824d011072a"
 ```
 
 ```sh
-asuka publish --platform ios                                  # 上传到 TestFlight：分发给团队内部测试员
-asuka publish --platform ios --groups "Friends, QA" --notes "Try the new sync."
-asuka publish --platform ios --review --notes @release-notes/ios --release manual
+asuka publish --target ios                                    # 上传到 TestFlight：分发给团队内部测试员
+asuka publish --target ios --groups "Friends, QA" --notes "Try the new sync."
+asuka publish --target ios --review --notes @release-notes/ios --release manual
 ```
 
 它会上传 `.ipa`，等待 Apple 处理完成（通常要几分钟，有时要一个小时甚至更久），并打印 Apple 给出的警告或拒绝原因，然后：
@@ -194,16 +194,16 @@ asuka publish --platform ios --review --notes @release-notes/ios --release manua
 - `--review` 会在 App Store 版本（即 `asuka.toml` 中的 `version`）不存在时创建它，为它关联这个构建，然后提交审核。首次提交之前，需要先在 App Store Connect 中填好商品页信息、截图和隐私问卷，缺了什么会打印出来。`--release auto` 在审核通过后自动发布，`--release manual` 则等你手动发布。
 - `--no-wait` 在 Apple 收到上传后就结束，不再等待处理。
 
-`asuka publish --platform mac --appstore` 用同一个密钥为 Mac App Store 做同样的事：上传 `.pkg`（由 `--appstore` 构建），使用应用的 macOS 构建和版本、Mac 版 TestFlight，以及审核。
+`asuka publish --target mac --appstore` 用同一个密钥为 Mac App Store 做同样的事：上传 `.pkg`（由 `--appstore` 构建），使用应用的 macOS 构建和版本、Mac 版 TestFlight，以及审核。
 
-`asuka publish --platform tvos` 则为 Apple TV 应用做这件事，密钥和选项都相同：上传 tvOS 的 `.ipa`（用该应用 ID 的 tvOS App Store 描述文件签名，可以用 `--profile` 指定；iPhone 应用的描述文件不能给它签名），使用应用的 tvOS 构建和版本、TestFlight 群组，以及审核。在 App Store Connect 中，iPhone 应用和 Apple TV 应用是同一条记录，共用一个 bundle ID 和其中的 App 内购买项目：请先给这条记录加上 tvOS（在应用页面选择 Add Platform › tvOS），`asuka publish` 会在构建之前检查这一点。
+`asuka publish --target tvos` 则为 Apple TV 应用做这件事，密钥和选项都相同：上传 tvOS 的 `.ipa`（用该应用 ID 的 tvOS App Store 描述文件签名，可以用 `--profile` 指定；iPhone 应用的描述文件不能给它签名），使用应用的 tvOS 构建和版本、TestFlight 群组，以及审核。在 App Store Connect 中，iPhone 应用和 Apple TV 应用是同一条记录，共用一个 bundle ID 和其中的 App 内购买项目：请先给这条记录加上 tvOS（在应用页面选择 Add Platform › tvOS），`asuka publish` 会在构建之前检查这一点。
 
 **Google Play。** 在 Google Cloud 中创建一个服务账号，并为它生成 JSON 密钥（IAM › Service accounts › Keys）；所在项目需要开启 Google Play Android Developer API。然后在 Play Console 的 Users and permissions 中邀请这个服务账号的邮箱，并授予它发布该应用的权限。在 `asuka.toml`（`[android]` 中的 `serviceAccount = "play.json"`）或 `ASUKA_PLAY_SERVICE_ACCOUNT`（文件路径或 JSON 内容）中指定这个密钥。注意，应用的第一个 `.aab` 只能在 Play Console 中上传：先在那里创建应用并手动上传第一个构建，之后的构建再交给 `asuka publish`。
 
 ```sh
-asuka publish --platform android                              # 内部测试轨道
-asuka publish --platform android --track beta --notes @release-notes/android
-asuka publish --platform android --track production --rollout 0.1
+asuka publish --target android                                # 内部测试轨道
+asuka publish --target android --track beta --notes @release-notes/android
+asuka publish --target android --track production --rollout 0.1
 ```
 
 - `--track` 可以是 `internal`（默认）、`alpha`（封闭测试）、`beta`（开放测试）、`production`，或者某个封闭测试轨道的名称。
@@ -216,10 +216,10 @@ asuka publish --platform android --track production --rollout 0.1
 ## macOS
 
 ```sh
-asuka build --platform mac
+asuka build --target mac
 ```
 
-这条命令在 Mac 上生成 `dist/darwin-arm64/<Name>.app`：一个面向 Apple 芯片 Mac 的应用，要求 macOS 11 及以上；旁边还有 `<name>-<version>-darwin-arm64.zip`，即用于分发的应用（按 Apple 工具的方式压缩，保留签名和公证）。加上 `--arch amd64` 则在 `dist/darwin-amd64` 中生成面向 Intel Mac 的版本，这是单独的一次构建（不会合成一个同时支持两者、体积翻倍的通用应用）。每次构建的文件名都各不相同，因此可以并排放进同一个 Release。应用里有它的可执行文件、应用的设置（`Contents/Resources/asuka-app.json`）、Info.plist、图标、语言和资源，采用临时签名（ad hoc），可以在你自己的 Mac 上运行。和 iOS 一样，应用导入的包会从 `ios.usage` 中带上它们的用途说明（定位的用途说明在 Mac 上是 `NSLocationUsageDescription`，取自 `NSLocationWhenInUseUsageDescription`），以及强化运行时（hardened runtime）所需的对应 entitlement（`com.apple.security.device.camera`、`...audio-input`、`...personal-information.location` 等）。缺少这些 entitlement，用 Developer ID 签名的应用就无法访问相机、麦克风或用户数据。应用的原生包的 Swift 会针对这次构建的架构编译进可执行文件（见[原生代码](native.md)）。使用了 `std/sqlite` 的应用，SQLite 也会编译进可执行文件（见[库文件](data.md#库文件)）。
+这条命令在 Mac 上生成 `dist/darwin-arm64/<Name>.app`：一个面向 Apple 芯片 Mac 的应用，要求 macOS 11 及以上；旁边还有 `<name>-<version>-darwin-arm64.zip`，即用于分发的应用（按 Apple 工具的方式压缩，保留签名和公证）。加上 `--arch amd64` 则在 `dist/darwin-amd64` 中生成面向 Intel Mac 的版本，这是单独的一次构建（不会合成一个同时支持两者、体积翻倍的通用应用）。每次构建的文件名都各不相同，因此可以并排放进同一个 Release。应用里有它的可执行文件、应用的设置（`Contents/Resources/asuka-app.json`）、Info.plist、图标、语言和资源，采用临时签名（ad hoc），可以在你自己的 Mac 上运行。和 iOS 一样，应用导入的包会从 `ios.usage` 中带上它们的用途说明（定位的用途说明在 Mac 上是 `NSLocationUsageDescription`，取自 `NSLocationWhenInUseUsageDescription`），以及强化运行时（hardened runtime）所需的对应 entitlement（`com.apple.security.device.camera`、`...audio-input`、`...personal-information.location` 等）。缺少这些 entitlement，用 Developer ID 签名的应用就无法访问相机、麦克风或用户数据。应用的平台包的 Swift 会针对这次构建的架构编译进可执行文件（见[平台包](native.md)）。使用了 `platform/sqlite` 的应用，SQLite 也会编译进可执行文件（见[库文件](data.md#库文件)）。
 
 `.zip` 旁边还有 `<name>-<version>-darwin-arm64.dmg`，即应用的磁盘映像，这也是 Mac 应用最常见的下载形式：打开后是一个窗口，应用和“应用程序”文件夹并排摆着，把前者拖到后者上即可安装；映像的图标就是应用的图标。它经过压缩（LZFSE），和应用用同一个身份签名；加上 `--notarize` 时，它也会被公证并装订票据。直接在磁盘映像里运行的应用无法自我更新（`update.unsupported()` 返回 `.translocated`），拖到“应用程序”文件夹之后就可以了。`--package dmg` 只生成磁盘映像，`--package zip` 只生成 `.zip`；`asuka.toml` 的 `mac.packages` 对每次构建都起同样的作用：
 
@@ -232,7 +232,7 @@ packages = ["dmg"]   # 默认是 "zip" 和 "dmg"
 
 ```sh
 xcrun notarytool store-credentials asuka   # 只需一次：填入你的 Apple ID、团队和 App 专用密码
-asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize asuka
+asuka build --target mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize asuka
 ```
 
 `--notarize` 会把签好名的应用发给 Apple 的公证服务并等待结果（通常几分钟）。如果被拒，它会打印公证服务返回的日志；通过后，它会把公证票据装订（staple）到应用上，这样离线时也能打开；接着对用同一身份签名的磁盘映像做同样的处理。在 CI 中，`--notarize env` 会从环境变量中读取 `ASUKA_APPLE_ID`、`ASUKA_APPLE_PASSWORD`（App 专用密码）和 `ASUKA_TEAM_ID`，而不是使用钥匙串中保存的配置。
@@ -240,21 +240,21 @@ asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)"
 推送（`platform/push`）、通过 Apple 登录（`platform/appleauth`）、App Attest（`platform/integrity`）和 iCloud（`platform/icloud`）所需的 entitlement 只有描述文件才能授予。在 developer.apple.com 的 Profiles 中，为应用的 ID 创建一个 macOS Developer ID 描述文件（该 ID 需要开启上述能力），然后下载下来：
 
 ```sh
-asuka build --platform mac --profile Notes.provisionprofile --notarize asuka
+asuka build --target mac --profile Notes.provisionprofile --notarize asuka
 ```
 
 描述文件会以 `Contents/embedded.provisionprofile` 的形式放进应用。签名时，应用会从描述文件授予的 entitlement 中取出它的包需要的那些（`com.apple.developer.aps-environment`、`com.apple.developer.applesignin`、`com.apple.developer.devicecheck.appattest-environment`），再加上应用 ID、团队和强化运行时。描述文件缺了什么，构建会告诉你。不加 `--sign` 时，签名身份取钥匙串中该描述文件允许的证书（Developer ID Application）；如果 `--sign` 指定的身份不在描述文件中，会报错。`--profile` 可以是文件路径，也可以是已安装描述文件的名称或 UUID；`ASUKA_MAC_PROFILE` 和 `asuka.toml` 的 `mac.profile` 作用相同。三者都没有指定时，使用了这些包的应用会用已安装的（位于 Xcode 描述文件目录中的）与其 ID 最匹配的描述文件签名；一个都找不到，就不带描述文件签名，此时构建会告诉你哪些功能在 Mac 上无法使用，应用的其余部分照常工作。
 
-`--appstore` 则改为生成用于 Mac App Store 的 `dist/darwin-arm64/<name>-<version>-darwin-arm64.pkg`：应用运行在 App 沙盒中（允许访问网络和用户选择的文件），用 Mac App Store 描述文件对应的证书签名（Apple Distribution；描述文件依次取 `asuka.toml` 的 `mac.appStoreProfile`、`--profile`、最佳匹配），安装包则用团队的 Mac Installer Distribution 证书签名。`asuka publish --platform mac --appstore` 会构建它，并像 iOS 应用一样上传到 App Store Connect：支持 TestFlight 的 `--groups`、提交 Mac App Store 审核的 `--review`、`--notes`，以及用 `--file` 上传之前构建好的 `.pkg`（见[发布到应用商店](#发布到应用商店)）。如果应用的某个包需要更高版本的 macOS（比如 `platform/camera` 需要 macOS 13），应用会在 Info.plist 里写明。公证只适用于在商店之外分发的应用，所以同时使用 `--notarize` 和 `--appstore` 会报错。
+`--appstore` 则改为生成用于 Mac App Store 的 `dist/darwin-arm64/<name>-<version>-darwin-arm64.pkg`：应用运行在 App 沙盒中（允许访问网络和用户选择的文件），用 Mac App Store 描述文件对应的证书签名（Apple Distribution；描述文件依次取 `asuka.toml` 的 `mac.appStoreProfile`、`--profile`、最佳匹配），安装包则用团队的 Mac Installer Distribution 证书签名。`asuka publish --target mac --appstore` 会构建它，并像 iOS 应用一样上传到 App Store Connect：支持 TestFlight 的 `--groups`、提交 Mac App Store 审核的 `--review`、`--notes`，以及用 `--file` 上传之前构建好的 `.pkg`（见[发布到应用商店](#发布到应用商店)）。如果应用的某个包需要更高版本的 macOS（比如 `platform/camera` 需要 macOS 13），应用会在 Info.plist 里写明。公证只适用于在商店之外分发的应用，所以同时使用 `--notarize` 和 `--appstore` 会报错。
 
 ## Windows
 
 ```sh
-asuka build --platform windows               # x64，Windows on Arm 上以模拟方式运行
-asuka build --platform windows --arch arm64  # 在 Arm PC 上原生运行
+asuka build --target windows                 # x64，Windows on Arm 上以模拟方式运行
+asuka build --target windows --arch arm64    # 在 Arm PC 上原生运行
 ```
 
-这会生成一个文件夹 `dist/windows-amd64/<Name>`（Arm 版为 `windows-arm64`）：`<Name>.exe` 就是应用本身，在 Windows 上由 clang、在任意系统上由 Zig 为对应架构构建；旁边的 `asuka-app.json` 是应用的设置；然后是应用的资源。使用了 `std/sqlite` 的应用，SQLite 编译在 `.exe` 里。`.exe` 是一个 GUI 程序（不会弹出控制台窗口），链接进了各种资源：Windows 所需各尺寸的图标、版本信息（来自 `version` 和 `build`），以及一份面向 Windows 10 和 11 的清单（manifest），声明使用通用控件 6、支持每显示器 DPI 感知和 UTF-8，并让程序以打开它的用户身份运行（无论程序叫什么名字，都不会要求管理员权限）。如果应用目录里有自己的资源目标文件（COFF 格式的 `.syso`，如 `rsrc_windows_amd64.syso`），就改用其中的资源。
+这会生成一个文件夹 `dist/windows-amd64/<Name>`（Arm 版为 `windows-arm64`）：`<Name>.exe` 就是应用本身，在 Windows 上由 clang、在任意系统上由 Zig 为对应架构构建；旁边的 `asuka-app.json` 是应用的设置；然后是应用的资源。使用了 `platform/sqlite` 的应用，SQLite 编译在 `.exe` 里。`.exe` 是一个 GUI 程序（不会弹出控制台窗口），链接进了各种资源：Windows 所需各尺寸的图标、版本信息（来自 `version` 和 `build`），以及一份面向 Windows 10 和 11 的清单（manifest），声明使用通用控件 6、支持每显示器 DPI 感知和 UTF-8，并让程序以打开它的用户身份运行（无论程序叫什么名字，都不会要求管理员权限）。如果应用目录里有自己的资源目标文件（COFF 格式的 `.syso`，如 `rsrc_windows_amd64.syso`），就改用其中的资源。
 
 文件夹旁边是用于分发的安装包，种类和 electron-builder 生成的一样。它们都由 `asuka build` 构建，在任意系统上都可以，不需要 NSIS、WiX 或 Windows SDK：
 
@@ -282,14 +282,14 @@ homepage = "https://example.com"
 为了让 SmartScreen 知道应用出自谁手，要用导出为 `.pfx` 的代码签名证书给它签名。构建会为 `.exe`、安装程序及其卸载程序、MSI 以及 MSIX 签名。
 
 ```sh
-ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --platform windows
+ASUKA_WINDOWS_CERT=cert.pfx ASUKA_WINDOWS_CERT_PASSWORD=... asuka build --target windows
 ```
 
 构建会用 SHA-256 签名，并为签名加盖时间戳，这样证书过期后签名依然有效。时间戳取自第一个响应的 RFC 3161 服务器：先尝试 `ASUKA_WINDOWS_TIMESTAMP` 中列出的服务器（逗号分隔），没有设置的话依次尝试 DigiCert、Sectigo 和 GlobalSign。如果都没有响应，构建会失败并说明原因；设置 `ASUKA_WINDOWS_TIMESTAMP=none` 则不加时间戳（这样签名会随证书一起失效）。在 Windows 上用 `signtool` 签名（来自 Windows SDK；优先用 `PATH` 中的，否则用已安装的最新版本），在其他系统上用 `osslsigncode`（`brew install osslsigncode`、`apt install osslsigncode`）。不设置 `ASUKA_WINDOWS_CERT` 时，`.exe` 不会被签名。如果证书存放在硬件令牌或云服务（Azure Trusted Signing、密钥保管库）中，就要用它们自己的工具签名：把 `ASUKA_WINDOWS_SIGN_COMMAND` 设为那个工具的命令，在命令中放文件路径的位置写 `%1`，构建就会改为对每个要签名的文件运行这条命令：
 
 ```sh
 ASUKA_WINDOWS_SIGN_COMMAND='AzureSignTool sign -kvu https://vault.vault.azure.net -kvc cert -kvm -tr http://timestamp.digicert.com -td sha256 %1' \
-  asuka build --platform windows
+  asuka build --target windows
 ```
 
 会显示通知的应用（`platform/notify`）第一次运行时，会在用户的“开始”菜单里创建一个快捷方式，因为 Windows 要求应用有快捷方式才能发送 toast 通知。快捷方式的 AppUserModelID 取 `asuka.toml` 的 `id`（没有的话就根据应用名称生成一个）。
@@ -297,8 +297,8 @@ ASUKA_WINDOWS_SIGN_COMMAND='AzureSignTool sign -kvu https://vault.vault.azure.ne
 ## Linux
 
 ```sh
-asuka build --platform linux                # 当前机器的架构，否则为 amd64
-asuka build --platform linux --arch arm64   # amd64 或 arm64
+asuka build --target linux                  # 当前机器的架构，否则为 amd64
+asuka build --target linux --arch arm64     # amd64 或 arm64
 ```
 
 Linux 构建可以在任何系统上完成，构建时不需要安装 GTK（应用启动时才打开 GTK 4 和 libadwaita）：在 Linux 上用本机的 C 编译器构建，在其他系统上用 Zig 构建。它会在 `dist/linux-amd64`（`--arch arm64` 时为 `linux-arm64`）中生成：
@@ -383,11 +383,11 @@ url = "https://packages.example.com/notes"   # 软件源对外提供的地址
 s3 = { bucket = "packages", prefix = "notes", endpoint = "https://<account>.r2.cloudflarestorage.com" }
 ```
 
-有了密钥，`asuka build` 会给 `.rpm` 和 AppImage 签名。接着 `asuka publish --platform linux` 把 `.deb` 和 `.rpm` 写进 `linux.repository` 指定的软件源（它的 `s3` 存储桶，或者用 `dir` 指定的目录），也可以用 `--repo` 指定（一个目录，或 `s3://bucket/prefix`）。写入的内容都会签名，软件源里已有的版本会保留；如果配置了 `updates`，更新包照常发布到 `updates` 指定的位置：
+有了密钥，`asuka build` 会给 `.rpm` 和 AppImage 签名。接着 `asuka publish --target linux` 把 `.deb` 和 `.rpm` 写进 `linux.repository` 指定的软件源（它的 `s3` 存储桶，或者用 `dir` 指定的目录），也可以用 `--repo` 指定（一个目录，或 `s3://bucket/prefix`）。写入的内容都会签名，软件源里已有的版本会保留；如果配置了 `updates`，更新包照常发布到 `updates` 指定的位置：
 
 ```sh
-asuka publish --platform linux --repo ../packages
-asuka publish --platform linux --arch arm64 --repo s3://packages/notes
+asuka publish --target linux --repo ../packages
+asuka publish --target linux --arch arm64 --repo s3://packages/notes
 ```
 
 软件源里的内容全部由 `asuka publish` 自己用 Go 写出：
@@ -418,7 +418,7 @@ sudo dnf install notes
 ## Web
 
 ```sh
-asuka build --platform web
+asuka build --target web
 ```
 
 这会在 `dist/web` 中生成一个静态网站，包括：`index.html`、WebAssembly 形式的应用（由 Zig 构建）、Asuka 的脚本、应用的 service worker、应用的资源、带图标的 Web 应用清单（manifest）、gzip 压缩副本，以及供 Cloudflare 和 Netlify 使用的 `_headers` 文件。文件名中带有内容摘要，所以除了 `index.html`、清单和 `sw.js` 之外，其他文件都可以永久缓存；service worker 会保存这些文件，让应用离线也能启动（见[离线](web.md#离线)）。你可以用任何 Web 服务器或 CDN 托管这个文件夹，但 `.wasm` 必须以 `application/wasm` 类型提供，并且要通过 HTTPS 访问（service worker、Web Push 和安全存储都依赖 HTTPS）。网站里具体有什么、在浏览器中有哪些不同的行为，请参阅 [Web](web.md)。
@@ -476,7 +476,7 @@ app {
 }
 ```
 
-它会在启动 10 秒后检查一次，之后每天检查一次（由它的 `interval` 决定）。发现新版本时，窗口会显示版本说明，并提供 **Install Update**、**Remind Me Later** 和 **Skip This Version** 三个按钮（跳过之后，后台检查不会再提示这个版本，但仍会提示下一个版本），以及一个“Automatically download and install updates in the future”选项：勾选后，之后检查到的更新会直接安装、不再询问，并在下次启动时生效。安装过程中会显示下载进度，完成后显示 **Relaunch Now**。`update.checkForUpdates()` 执行一次由用户主动发起的检查（比如通过菜单项或按钮）：这时如果应用已是最新版本或者无法自我更新，窗口也会明确告诉用户。`automaticChecks()`、`setAutomaticChecks(on)`、`automaticDownloads()`、`setAutomaticDownloads(on)`、`lastCheck()` 和 `skippedVersion()` 对应用户的这些选择（通过 std/storage 保存在设备上），可以用来做设置页面；`UpdateWindow { automaticChecks: false }` 在用户打开之前不做后台检查。窗口里的文字由 Asuka 提供，会跟随应用的语言。
+它会在启动 10 秒后检查一次，之后每天检查一次（由它的 `interval` 决定）。发现新版本时，窗口会显示版本说明，并提供 **Install Update**、**Remind Me Later** 和 **Skip This Version** 三个按钮（跳过之后，后台检查不会再提示这个版本，但仍会提示下一个版本），以及一个“Automatically download and install updates in the future”选项：勾选后，之后检查到的更新会直接安装、不再询问，并在下次启动时生效。安装过程中会显示下载进度，完成后显示 **Relaunch Now**。`update.checkForUpdates()` 执行一次由用户主动发起的检查（比如通过菜单项或按钮）：这时如果应用已是最新版本或者无法自我更新，窗口也会明确告诉用户。`automaticChecks()`、`setAutomaticChecks(on)`、`automaticDownloads()`、`setAutomaticDownloads(on)`、`lastCheck()` 和 `skippedVersion()` 对应用户的这些选择（通过 platform/storage 保存在设备上），可以用来做设置页面；`UpdateWindow { automaticChecks: false }` 在用户打开之前不做后台检查。窗口里的文字由 Asuka 提供，会跟随应用的语言。
 
 如果应用想用自己的界面，可以使用 `check()`、`Release.install` 和 `relaunch()`，或者读取更新器的状态 `update.updater`。它是一个 store，其中的 `phase` 表示检查中、有可用更新、下载中（附带 `downloaded` 和 `total`）、准备就绪等阶段：
 
@@ -525,7 +525,7 @@ component UpdateBanner {
 
 ### 构建与发布
 
-配置了 `updates` 并提供了私钥之后，`asuka build --platform mac`、`windows` 或 `linux` 会在构建产物旁边的 `dist/updates` 中写出：
+配置了 `updates` 并提供了私钥之后，`asuka build --target mac`、`windows` 或 `linux` 会在构建产物旁边的 `dist/updates` 中写出：
 
 - `notes-1.2.0-<target>.tar.gz`：安装后形态的应用，已签名（对其 SHA-256 做 Ed25519 签名）。在 Mac 上是应用包（bundle），在 Windows 上是文件夹里的全部内容，在 Linux 上就是构建出的那个 `.tar.gz`。target 有 `darwin-arm64`、`darwin-amd64`、`windows-amd64`、`windows-arm64`、`linux-amd64` 和 `linux-arm64` 几种。
 - 从之前已发布的版本到当前版本的增量更新，命名为 `notes-1.1.0-to-1.2.0-<target>.delta`。构建时会按已发布清单中记录的位置下载旧版本（同时验证签名），然后写出差异：哪些文件可以直接从已安装的应用中移动或复制，改动过的文件的 bsdiff 补丁，以及其余文件的完整内容。应用只会下载针对自己当前版本的增量包；如果增量更新失败（比如应用在安装后被改动过），就改为下载完整的归档。第一个版本没有增量包。
@@ -537,10 +537,10 @@ component UpdateBanner {
 `asuka publish` 会构建并上传这些文件，连同这次构建用于分发的安装包（Mac 的 `.zip` 和 `.dmg`；Windows 的安装程序、`.zip`、`.msi` 和 `.msix`；Linux 的 `.deb`、`.rpm`、AppImage 和 Flatpak 包，它的 `.tar.gz` 本身就是更新包）。清单最后上传，确保应用读到清单时，清单里引用的文件都已经就位：
 
 ```sh
-asuka publish --platform mac --sign "Developer ID Application: …" --notarize asuka
-asuka publish --platform mac --arch amd64 --sign "Developer ID Application: …" --notarize asuka
-asuka publish --platform windows --arch arm64
-asuka publish --platform linux --draft
+asuka publish --target mac --sign "Developer ID Application: …" --notarize asuka
+asuka publish --target mac --arch amd64 --sign "Developer ID Application: …" --notarize asuka
+asuka publish --target windows --arch arm64
+asuka publish --target linux --draft
 ```
 
 - 配置了 `github` 时，上传到该版本标签（`v1.2.0`）对应的 Release，需要先登录 [GitHub CLI](https://cli.github.com)（`gh auth login`，或者设置 `GH_TOKEN`）。如果 Release 还不存在，会先创建为草稿，再发布；预发布版本会以 prerelease 的形式发布，使用自定义的 `tagPrefix` 时则不会被标记为最新（latest）。`--draft` 让 Release 保持草稿状态，等所有平台都上传完再发布（`gh release edit v1.2.0 --draft=false`），因为应用只会检查最新的已发布 Release。
@@ -587,13 +587,13 @@ feed = "https://api.example.com/updates?target={target}&version={version}&channe
 在两次商店发布之间，手机应用（以及 Apple TV 和 Apple Watch 应用）可以像 Expo 的更新那样，通过无线方式更新它的代码：更新的是应用的 Asuka 代码，由核心的虚拟机代替编译进构建里的代码来运行，并用与桌面更新相同的密钥签名。在 asuka.toml 中配置了 `[updates]` 的构建会接收这些更新：
 
 ```sh
-asuka build --platform ios --update      # 写入 dist/updates：签名后的更新及其清单
-asuka publish --platform ios --update    # 生成更新，并上传到 [updates] 指定的位置
+asuka build --target ios --update        # 写入 dist/updates：签名后的更新及其清单
+asuka publish --target ios --update      # 生成更新，并上传到 [updates] 指定的位置
 ```
 
-`--platform android` 生成 Android 的更新，Android TV 也会接收（它们是同一个构建）；`--platform tvos` 生成 Apple TV 的更新，放在 `dist/tvos/updates`；`--platform watchos` 生成 Apple Watch 的更新，放在 `dist/watchos/updates`；`--platform wearos` 生成 Wear OS 手表的更新，放在 `dist/wearos/updates`。每个平台的更新各自独立：一个更新只为一个平台的构建而做，清单也以该平台命名（`update-tvos-<指纹>.json`），所以 iPhone 永远不会接收 Apple TV 或手表的更新，它们也不会接收 iPhone 的。一处改动要发到哪些平台，就为每个平台各发布一次。
+`--target android` 生成 Android 的更新，Android TV 也会接收（它们是同一个构建）；`--target tvos` 生成 Apple TV 的更新，放在 `dist/tvos/updates`；`--target watchos` 生成 Apple Watch 的更新，放在 `dist/watchos/updates`；`--target wearos` 生成 Wear OS 手表的更新，放在 `dist/wearos/updates`。每个平台的更新各自独立：一个更新只为一个平台的构建而做，清单也以该平台命名（`update-tvos-<指纹>.json`），所以 iPhone 永远不会接收 Apple TV 或手表的更新，它们也不会接收 iPhone 的。一处改动要发到哪些平台，就为每个平台各发布一次。
 
-一个更新只适用于它所依据的那些原生部分相同的构建，也就是它们的*指纹*：由 CLI 的版本、平台、构建所包含的宿主部件（`Video` 的播放器、`WebView` 的 WebKit，即应用实际显示的那些）、应用导入的包和应用自身的原生代码、构建链接的内置函数、应用的资源以及 asuka.toml（版本号和构建号除外）计算得出。Apple TV 构建的指纹和 iPhone 构建的不同：它的宿主部件更少，而且只有声明支持 tvOS 的包才会被编译进去；手表构建也是如此，它的宿主是手表自己的。需要更多东西的更新（新的原生包或资源、新的权限、构建里没有显示过的元素）要留给下一次商店构建：它的清单写的是一个没有任何已安装构建拥有的指纹，因此不会发给任何设备。
+一个更新只适用于它所依据的那些原生部分相同的构建，也就是它们的*指纹*：由 CLI 的版本、平台、构建所包含的宿主部件（`Video` 的播放器、`WebView` 的 WebKit，即应用实际显示的那些）、应用导入的包和应用自身的平台代码、构建链接的内置函数、应用的资源以及 asuka.toml（版本号和构建号除外）计算得出。Apple TV 构建的指纹和 iPhone 构建的不同：它的宿主部件更少，而且只有声明支持 tvOS 的包才会被编译进去；手表构建也是如此，它的宿主是手表自己的。需要更多东西的更新（新的平台包或资源、新的权限、构建里没有显示过的元素）要留给下一次商店构建：它的清单写的是一个没有任何已安装构建拥有的指纹，因此不会发给任何设备。
 
 在应用里，`update.UpdateWindow()` 会在启动后不久检查一次，之后每天检查一次，下载找到的更新，下次启动时运行；手机上不会显示窗口。`update.check()`、`Release.install()` 和 `relaunch()`（立即运行）可以手动完成这些步骤，`update.version()` 返回当前运行的版本（`1.4.0+1764150000`：`+` 后面是更新的编号）。如果一个更新连续两次在启动后的最初几秒内结束（启动时崩溃就是这样），应用会回到构建自带的代码，并且不再接收这个更新。在 Apple TV 上，更新保存在应用的缓存目录里，tvOS 可能会在应用没有运行时清掉它：这时应用会运行构建自带的代码，直到再次下载到这个更新。
 
@@ -603,7 +603,7 @@ asuka publish --platform ios --update    # 生成更新，并上传到 [updates]
 
 Asuka 应用可以嵌入用 Xcode 或 Android Studio 开发的应用中：某个功能用 Asuka 写一次，就能在原生应用里展示出来。（在 Web 上，构建出的应用运行在你自己页面中的某个元素里，见 [Web](web.md)。）
 
-**iOS。** `asuka build --platform ios --xcframework` 会生成 `dist/AsukaApp.xcframework`，其中包含应用本身，同时支持真机和模拟器，并附带 Swift 模块接口和应用的资源。把它添加到你的 target 中（Embed & Sign），然后像展示任何视图控制器一样展示这个 Asuka 应用：
+**iOS。** `asuka build --target ios --xcframework` 会生成 `dist/AsukaApp.xcframework`，其中包含应用本身，同时支持真机和模拟器，并附带 Swift 模块接口和应用的资源。把它添加到你的 target 中（Embed & Sign），然后像展示任何视图控制器一样展示这个 Asuka 应用：
 
 ```swift
 import AsukaApp
@@ -612,9 +612,9 @@ present(AsukaViewController(), animated: true)
 // 也可以 push 它、把它作为一个标签页，或者作为窗口的根视图控制器
 ```
 
-使用了 `std/sqlite` 的应用，SQLite 就在这个 framework 里，符号只属于它自己：即使你的应用也有一份 SQLite，两者也互不干扰。
+使用了 `platform/sqlite` 的应用，SQLite 就在这个 framework 里，符号只属于它自己：即使你的应用也有一份 SQLite，两者也互不干扰。
 
-**Android。** `asuka build --platform android --aar` 会在 `dist/maven` 中生成一个 Maven 仓库，其中包括：每个 ABI 下的应用库、应用的资源，以及已声明好的 `AsukaActivity`，它的依赖（Material、AndroidX）都写在 POM 里；旁边还有应用用到的可选模块（`platform/push`、`platform/maps`）；如果应用使用了 `std/sqlite`，SQLite 就在应用的库里。添加这个仓库和命令打印出的依赖，然后启动这个 activity：
+**Android。** `asuka build --target android --aar` 会在 `dist/maven` 中生成一个 Maven 仓库，其中包括：每个 ABI 下的应用库、应用的资源，以及已声明好的 `AsukaActivity`，它的依赖（Material、AndroidX）都写在 POM 里；旁边还有应用用到的可选模块（`platform/push`、`platform/maps`）；如果应用使用了 `platform/sqlite`，SQLite 就在应用的库里。添加这个仓库和命令打印出的依赖，然后启动这个 activity：
 
 ```kotlin
 // settings.gradle.kts
@@ -631,7 +631,7 @@ startActivity(Intent(this, dev.asuka.AsukaActivity::class.java))
 
 原生崩溃的调用栈帧只是应用二进制中的地址；崩溃收集服务（或 App Store Connect、Google Play）要借助构建时的符号，才能把它们还原成函数名和行号。应用没有捕获的错误由 Asuka 报告，并附带错误消息，与有没有符号无关。
 
-**iOS。** `asuka build --platform ios` 构建应用时会带上调试信息，并像 Xcode 归档那样，为每个二进制（应用本身、带分享面板时的 framework、各个扩展）生成 dSYM，然后剥离二进制中的符号。dSYM 放在 `.ipa`（或模拟器的 `.app`）旁边的 `dist/<Name>.dSYMs` 中，符号也打包进了 `.ipa`（`Symbols/`），因此 App Store Connect 和 Xcode 的 Organizer 显示崩溃时会自动完成符号化。把 dSYM 上传到你使用的崩溃收集服务：
+**iOS。** `asuka build --target ios` 构建应用时会带上调试信息，并像 Xcode 归档那样，为每个二进制（应用本身、带分享面板时的 framework、各个扩展）生成 dSYM，然后剥离二进制中的符号。dSYM 放在 `.ipa`（或模拟器的 `.app`）旁边的 `dist/<Name>.dSYMs` 中，符号也打包进了 `.ipa`（`Symbols/`），因此 App Store Connect 和 Xcode 的 Organizer 显示崩溃时会自动完成符号化。把 dSYM 上传到你使用的崩溃收集服务：
 
 ```sh
 sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes.dSYMs
@@ -639,7 +639,7 @@ sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes.dSYMs
 upload-symbols -gsp GoogleService-Info.plist -p ios dist/Notes.dSYMs
 ```
 
-**Android。** `asuka build --platform android` 会为 Gradle 保留应用的符号表。Gradle 打包时会剥离这些库的符号，并把符号连同 R8 对 Kotlin 代码的重命名映射一起放进 `.aab`。Google Play 会借助它们符号化原生崩溃和 ANR，并对调用栈进行反混淆。如果要上传到崩溃收集服务，`.aab` 旁边也各有一份：`dist/<Name>-native-debug-symbols.zip` 和 `dist/<Name>-mapping.txt`。
+**Android。** `asuka build --target android` 会为 Gradle 保留应用的符号表。Gradle 打包时会剥离这些库的符号，并把符号连同 R8 对 Kotlin 代码的重命名映射一起放进 `.aab`。Google Play 会借助它们符号化原生崩溃和 ANR，并对调用栈进行反混淆。如果要上传到崩溃收集服务，`.aab` 旁边也各有一份：`dist/<Name>-native-debug-symbols.zip` 和 `dist/<Name>-mapping.txt`。
 
 ```sh
 sentry-cli debug-files upload --org ORG --project PROJECT dist/Notes-native-debug-symbols.zip
@@ -654,10 +654,10 @@ sentry-cli upload-proguard --org ORG --project PROJECT dist/Notes-mapping.txt
 
 发布构建是可复现的：同样的源码，用同一版本的 Asuka 和同样的编译器（Xcode、Android NDK、Zig、系统自带的 C 编译器）构建，在每个平台上得到的字节都完全相同，不管是哪台电脑构建、项目和 checkout 放在哪里、什么时候构建。因此，更新的增量包里只有真正改动的部分（AppImage 的、桌面应用的、手机上应用代码的更新），任何人也都能验证一个发布版本确实由它的源码构建而来：重新构建一次，比较结果即可。
 
-发布构建里记录的文件名是项目里的写法（`app.asuka`、`std/http/http.asuka`），而不是它们在构建机器上的路径，错误的调用栈里显示的也是这种写法。构建中需要写日期的地方（`.tar.gz`、`.deb`、`.rpm`、AppImage 和 `.zip` 里的文件，Linux 应用 metainfo 里的 release，Web 的 `version.json`，手机构建判断代码更新新旧时用的时间）都按照 [reproducible-builds.org](https://reproducible-builds.org/docs/source-date-epoch/) 的约定，取 `SOURCE_DATE_EPOCH`（自 1970 年起的秒数）。没有设置时，取应用所在 git 仓库最后一次提交的时间；不在仓库里时，取应用文件中最新的修改时间；无论如何都不会是构建运行的时间。如果是在没有仓库的源码上构建（比如某个标签的归档），请设置它：
+发布构建里记录的文件名是项目里的写法（`app.asuka`、`platform/http/http.asuka`），而不是它们在构建机器上的路径，错误的调用栈里显示的也是这种写法。构建中需要写日期的地方（`.tar.gz`、`.deb`、`.rpm`、AppImage 和 `.zip` 里的文件，Linux 应用 metainfo 里的 release，Web 的 `version.json`，手机构建判断代码更新新旧时用的时间）都按照 [reproducible-builds.org](https://reproducible-builds.org/docs/source-date-epoch/) 的约定，取 `SOURCE_DATE_EPOCH`（自 1970 年起的秒数）。没有设置时，取应用所在 git 仓库最后一次提交的时间；不在仓库里时，取应用文件中最新的修改时间；无论如何都不会是构建运行的时间。如果是在没有仓库的源码上构建（比如某个标签的归档），请设置它：
 
 ```sh
-SOURCE_DATE_EPOCH=1767225600 asuka build --platform linux
+SOURCE_DATE_EPOCH=1767225600 asuka build --target linux
 sha256sum dist/linux-amd64/*.deb    # 不管在哪里构建这个版本，结果都一样
 ```
 
@@ -672,7 +672,7 @@ sha256sum dist/linux-amd64/*.deb    # 不管在哪里构建这个版本，结果
 
 正式发布之前，请先在用户实际使用的环境里运行一遍发布构建：
 
-- 在手机上：iOS 用 `--distribution development` 构建；Android 用 Play 内部测试轨道上的构建（`asuka publish --platform android --track internal`），这样安装的就是 Play 根据 `.aab` 生成的 APK。TestFlight 和 Play 内部测试还能发现模拟器上发现不了的问题。
+- 在手机上：iOS 用 `--distribution development` 构建；Android 用 Play 内部测试轨道上的构建（`asuka publish --target android --track internal`），这样安装的就是 Play 根据 `.aab` 生成的 APK。TestFlight 和 Play 内部测试还能发现模拟器上发现不了的问题。
 - 在 Mac 上：在另一台 Mac 上下载签名并公证过的 `.dmg`，把应用拖到“应用程序”文件夹后运行（Gatekeeper 检查的正是下载来的文件）；`spctl --assess --type execute -vv Notes.app` 可以告诉你 Gatekeeper 会如何判定它。
 - 在 Windows 和 Linux 上：在一台从未装过这个应用的机器上运行文件夹、安装程序或 MSI，Linux 上则是 `.deb`、`.rpm`、AppImage、`.tar.gz` 或 Flatpak（Linux 需要 GTK 4.14 和 libadwaita 1.5 或更高版本）。
 - 在 Web 上：通过 HTTPS 提供构建好的网站，并在你支持的每个浏览器中测试。
@@ -737,7 +737,7 @@ jobs:
           ASUKA_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASUKA_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASUKA_ASC_KEY: ${{ secrets.ASC_KEY }}
-        run: asuka publish --platform ios --profile $RUNNER_TEMP/app.mobileprovision --no-wait
+        run: asuka publish --target ios --profile $RUNNER_TEMP/app.mobileprovision --no-wait
       - uses: actions/upload-artifact@v4
         with: { name: ios, path: dist/*.ipa }
       - name: attach to the tag's release
@@ -768,7 +768,7 @@ jobs:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: echo "$KEYSTORE" | base64 --decode > $RUNNER_TEMP/upload.jks
       - name: build, and upload to Play's internal test track
-        run: asuka publish --platform android --track internal
+        run: asuka publish --target android --track internal
         env:
           ASUKA_KEYSTORE: ${{ runner.temp }}/upload.jks
           ASUKA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -829,8 +829,8 @@ CLI 用它自带的那个版本的 Asuka 构建应用，所以安装的 CLI 版�
           ASUKA_APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASUKA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          asuka build --platform mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
-          asuka build --platform mac --arch amd64 --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+          asuka build --target mac --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+          asuka build --target mac --arch amd64 --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
       - name: attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -858,12 +858,12 @@ CLI 用它自带的那个版本的 Asuka 构建应用，所以安装的 CLI 版�
           ASUKA_WINDOWS_CERT: ${{ runner.temp }}/cert.pfx
           ASUKA_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          asuka build --platform windows
-          asuka build --platform windows --arch arm64
+          asuka build --target windows
+          asuka build --target windows --arch arm64
       - name: Linux, amd64 and arm64
         run: |
-          asuka build --platform linux
-          asuka build --platform linux --arch arm64
+          asuka build --target linux
+          asuka build --target linux --arch arm64
       - name: attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -883,7 +883,7 @@ CLI 用它自带的那个版本的 Asuka 构建应用，所以安装的 CLI 版�
           ASUKA_APPLE_ID: ${{ secrets.APPLE_ID }}
           ASUKA_APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASUKA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: asuka publish --platform mac --draft --version "${GITHUB_REF_NAME#v}" --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
+        run: asuka publish --target mac --draft --version "${GITHUB_REF_NAME#v}" --sign "Developer ID Application: Your Name (TEAMID)" --notarize env
 ```
 
 Windows 和 Linux 的任务中则改为：
@@ -891,7 +891,7 @@ Windows 和 Linux 的任务中则改为：
 ```yaml
         run: |
           for p in "windows" "windows --arch arm64" "linux" "linux --arch arm64"; do
-            asuka publish --platform $p --draft --version "${GITHUB_REF_NAME#v}"
+            asuka publish --target $p --draft --version "${GITHUB_REF_NAME#v}"
           done
 ```
 
@@ -906,7 +906,7 @@ Windows 和 Linux 的任务中则改为：
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           for a in amd64 arm64; do
-            asuka publish --platform linux --arch $a --draft --version "${GITHUB_REF_NAME#v}"
+            asuka publish --target linux --arch $a --draft --version "${GITHUB_REF_NAME#v}"
           done
 ```
 

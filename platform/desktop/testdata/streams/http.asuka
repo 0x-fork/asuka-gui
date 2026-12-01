@@ -1,12 +1,12 @@
-// std/http's streamed bodies against internal/testserver (BASE: its
+// platform/http's streamed bodies against internal/testserver (BASE: its
 // URL), on the desktops' C: pieces as they come, lines, server-sent
 // events, a POST, a URL longer than a path buffer (its fragment the
 // client's, not sent), a 404, a stalled body's timeout, and a read
 // cancelled.
 // Each step is a Text of its own ("#..."); DONE_FILE, if it isn't empty,
 // is written at the end (what a Windows test waits for).
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 let base = "BASE"
 let doneFile = "DONE_FILE"

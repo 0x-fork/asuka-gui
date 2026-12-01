@@ -72,7 +72,7 @@ pub struct Result {
 }
 
 /// The platform's analyzer. Its work is off the main thread.
-native interface Analyzer {
+platform interface Analyzer {
   async fn analyze(path: string, text: bool, faces: bool, codes: bool, languages: [string]) -> Result
 }
 

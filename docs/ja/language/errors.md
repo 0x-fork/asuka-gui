@@ -49,3 +49,59 @@ Boundary {
   on error(e) { Text("Something went wrong: {e.message}") }
 }
 ```
+
+## 関数が投げるエラー
+
+コンパイラーは、各関数が投げうるエラーを割り出します。自分で投げるもの、`try` で呼ぶ関数が投げるもの、そこから catch が受け取るものを除いたものです。一連の `catch` がそれらを全部受け取るなら、すべてを受け取ったことになります。外側の関数に `throws` は要らず、そうした catch 式は `catch e` のあるものと同じく、`try` を使えない場所にも書けます。
+
+```asuka check
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 503)
+}
+
+fn status(online: bool) -> string {   // throws は要らない：send が投げるエラーはすべて受け取る
+  do {
+    return "sent {try send(online: online)}"
+  } catch MailError.offline {
+    return "offline"
+  } catch MailError.server(code) {
+    return "the server said {code}"
+  }
+}
+
+fn describe(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {                    // _ は要らない：各アームが send の投げるものを受け取る
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+```
+
+一つでも取りこぼす catch は今までどおりです。関数は throws でなければならず、コンパイラーはすり抜けるものを示します（`ParseError gets past them`）。`Error("…")` で作ったエラー、クロージャーやインターフェースのメソッドが投げるエラー、プラットフォームパッケージ自身のコードが投げるエラーは、どんなエラーでもありえます。すべてを受け取る catch だけがそれを受け取ります。障害（オーバーフロー、範囲外の添字）もどの集合にも入りません。すべてを受け取らない catch の連なりを通り抜け、`_` のない `match` もそれを投げ直して、いちばん近い、すべてを受け取る catch か `Boundary` まで届けます。
+
+`throws(MailError, ParseError)` は集合を明示します。呼び出し側が当てにできるべき関数（パッケージの `pub` な関数）向けです。本体はそれらしか投げられず（ほかに見つけたものはコンパイラーが示します：[undeclared-error](../errors/undeclared-error.md)）、本体が今後何を投げるようになっても、呼び出し側に見えるのはそれらです。括弧を書かなければ、集合は本体が投げるものになります。どちらの場合も、`asuka doc` とエディターのホバーがそれを示します：`fn readDir(path: string) throws(FsError) -> [Entry]`。
+
+```asuka check
+enum MailError: Error {
+  offline
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+pub fn send(text: string) throws(MailError, ParseError) {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  throw MailError.offline
+}
+```

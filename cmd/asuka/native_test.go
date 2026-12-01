@@ -14,7 +14,7 @@ import (
 func testNativeApp(t *testing.T) *asukaApp {
 	t.Helper()
 	pantry, _ := filepath.Abs(filepath.Join("..", "..", "internal", "nativegen", "testdata", "pantry"))
-	return projectApp(t, filepath.Join("testdata", "nativeapp"), map[string]string{"@asuka/pantry": pantry})
+	return projectApp(t, filepath.Join("testdata", "nativeapp"), map[string]string{"pantry": pantry})
 }
 
 // An app's native packages are its dependencies with generated native
@@ -30,16 +30,16 @@ func TestNativePackages(t *testing.T) {
 			t.Errorf("%s: %+v %v", pl, ps, err)
 		}
 	}
-	// sqliteapp imports std/sqlite, a native package of the standard
+	// sqliteapp imports platform/sqlite, a native package of the standard
 	// library's (where its databases are kept).
-	if ps, err := nativeFor(sqliteTestApp(t), "android"); err != nil || len(ps) != 1 || ps[0].path != "std/sqlite" || ps[0].main {
+	if ps, err := nativeFor(sqliteTestApp(t), "android"); err != nil || len(ps) != 1 || ps[0].path != "platform/sqlite" || ps[0].main {
 		t.Errorf("sqliteapp: %+v %v", ps, err)
 	}
 	if err := app.cfg.androidNatives(app); err != nil {
 		t.Fatal(err)
 	}
 	got := strings.Join(app.cfg.gradleProps(), " ")
-	want := "-PasukaModules= -PasukaNativeModules=native-_asuka_pantry=" + filepath.Join(all[0].dir, "android")
+	want := "-PasukaModules= -PasukaNativeModules=native-pantry=" + filepath.Join(all[0].dir, "android")
 	if got != want {
 		t.Errorf("gradle:\n  %s\nwant\n  %s", got, want)
 	}
@@ -55,7 +55,7 @@ func TestNativePackages(t *testing.T) {
 	}
 	// The glue (the entry), its declarations (enums, errors: loaded first)
 	// and the package's own JavaScript.
-	if len(scripts) != 3 || !slices.Equal(entries, []string{"packages/_asuka_pantry/pantry.asuka.js"}) {
+	if len(scripts) != 3 || !slices.Equal(entries, []string{"packages/pantry/pantry.asuka.js"}) {
 		t.Errorf("scripts %+v", scripts)
 	}
 }

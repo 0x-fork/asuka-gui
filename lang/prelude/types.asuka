@@ -298,8 +298,8 @@ struct Frame {
   height: float = 0
 }
 
-/// The system an app runs on.
-enum Platform {
+/// The system an app is compiled for and runs on: @target, environment().target.
+enum Target {
   unknown
   iOS
   android
@@ -345,7 +345,7 @@ struct Environment {
   dark: bool = false
   reduceMotion: bool = false
   screenReader: bool = false
-  platform: Platform = .unknown
+  target: Target = .unknown
   widthClass: SizeClass = .unspecified
   heightClass: SizeClass = .unspecified
   locale: string = ""           // the user's regional formats (BCP 47)

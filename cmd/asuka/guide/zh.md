@@ -175,12 +175,12 @@ component Badge {
 #### 包
 
 ```asuka
-import std/time
+import platform/clock
 
-let today = time.now().format("EEE d MMM")
+let today = clock.now().format("EEE d MMM")
 ```
 
-`pub` 让声明对其他包可见。标准库（`std/…`）和平台 SDK（`platform/…`）都随命令行工具一起提供：直接 import 就能用。名为 `tray_linux.asuka` 的文件只在 Linux 上属于它所在的包，而 `@platform == .linux` 是一个常量，所以只给某个平台的代码不会出现在其他平台的构建里；`@debug` 在 `asuka dev` 下为 true，只用于开发的代码不会进入发布构建。见[文件、包与导入](https://asuka.egoist.dev/zh/docs/language/packages)、[标准库与平台 SDK](https://asuka.egoist.dev/zh/docs/stdlib)、[特定平台的代码](https://asuka.egoist.dev/zh/docs/language/control-flow#特定平台的代码)以及[开发构建的代码](https://asuka.egoist.dev/zh/docs/language/control-flow#开发构建的代码)。
+`pub` 让声明对其他包可见。标准库（`std/…`）和平台 SDK（`platform/…`）都随命令行工具一起提供：直接 import 就能用。名为 `tray_linux.asuka` 的文件只在 Linux 上属于它所在的包，而 `@target == .linux` 是一个常量，所以只给某个目标的代码不会出现在其他目标的构建里；`@debug` 在 `asuka dev` 下为 true，只用于开发的代码不会进入发布构建。见[文件、包与导入](https://asuka.egoist.dev/zh/docs/language/packages)、[标准库与平台 SDK](https://asuka.egoist.dev/zh/docs/stdlib)、[特定目标的代码](https://asuka.egoist.dev/zh/docs/language/control-flow#特定目标的代码)以及[开发构建的代码](https://asuka.egoist.dev/zh/docs/language/control-flow#开发构建的代码)。
 
 #### 测试
 
@@ -201,7 +201,7 @@ test "adding counts" {
 
 #### 接下来
 
-- [语言参考](https://asuka.egoist.dev/zh/docs/language)：每一部分的完整内容，从类型及其方法到样式、导航和原生代码。
+- [语言参考](https://asuka.egoist.dev/zh/docs/language)：每一部分的完整内容，从类型及其方法到样式、导航和平台代码。
 - [组件](https://asuka.egoist.dev/zh/docs/components)：构成应用的各种元素。
 - [核心概念](https://asuka.egoist.dev/zh/docs/concepts)：什么会更新、所有者、主线程。
 
@@ -210,16 +210,16 @@ test "adding counts" {
 源文件以 `.asuka` 结尾。一个目录里的源文件构成一个**包**：同一个包的文件不需要导入，就能看到彼此的声明。加上 `pub` 的声明才对其他包可见，而 `private` 让声明只属于它所在的文件（见[私有的声明](https://asuka.egoist.dev/zh/docs/language/declarations#私有的声明)）。
 
 ```asuka
-import std/http                 // 标准库
-import platform/camera          // 平台 SDK
-import @acme/charts               // 一个依赖（asuka add @acme/charts）
+import std/json                   // 标准库
+import platform/camera            // 平台 SDK
+import charts                     // 一个依赖（asuka add https://github.com/acme/charts）
 import ./components               // 与当前包并列的另一个包
 import ./model.{Message, Folder}  // 直接使用这些名字，不用加包名
 import ./theme as t               // 起一个更短的名字
 import ../model                   // 上一级目录里的包
 ```
 
-包里的名字要通过包名来使用：`http.get(url)`、`components.Card("Hi")`。包名取自路径的最后一段；最后一段不能用作名字的包（比如 `@acme/line-charts`），导入时要用 `as` 给它起一个名字。预置模块（prelude，即内置的类型、元素和函数）不需要导入。`std/...` 和 `platform/...` 这些包随命令行工具一起提供，都列在[标准库与平台 SDK](https://asuka.egoist.dev/zh/docs/stdlib)里；其他包不能以 `std/` 或 `platform/` 命名。
+包里的名字要通过包名来使用：`json.encode(v)`、`components.Card("Hi")`。包名取自路径的最后一段，依赖的包名则是它在 `asuka.toml` 里的名字；用 `as` 可以给包另起一个名字。预置模块（prelude，即内置的类型、元素和函数）不需要导入。`std/...` 和 `platform/...` 这些包随命令行工具一起提供，都列在[标准库与平台 SDK](https://asuka.egoist.dev/zh/docs/stdlib)里；其他包不能以 `std/` 或 `platform/` 命名。
 
 语句和声明在行尾结束；想在一行里写多条，用 `;` 隔开。如果一行以运算符、逗号或左括号结尾，就会接着下一行继续。反过来，如果下一行以 `.name` 或 `?.name` 开头，或者以一个不能作为表达式开头的二元运算符开头（除了 `-` 都是，因为 `-x` 可以开始一个表达式），这一行也会接着下一行继续。所以链式调用可以一步一行：
 
@@ -247,9 +247,9 @@ let tint: Color = if urgent {
 
 名字以字母或 `_` 开头，后面可以跟字母、数字和 `_`。这里的字母可以来自任何文字，也包括它的组合符号：`total`、`नमस्ते`、`ราคา`、`名前` 都是合法的名字（即 Unicode 标识符，UAX #31 的 XID_Start 和 XID_Continue，与 Swift、Rust、Python 相同）。看起来一样的名字就是同一个名字：比较时会先转换成 Unicode 的 NFC 形式，所以无论 `é` 是作为一个字符输入的，还是由 `e` 加上重音符号组成的，都是同一个名字。
 
-#### 特定平台的文件
+#### 特定目标的文件
 
-文件名以某个平台的后缀结尾的文件，只有在为该平台构建应用时才属于它所在的包。单个平台的后缀是 `_ios`、`_android`、`_macos`、`_windows`、`_linux` 和 `_web`；`_desktop`（macOS、Windows 和 Linux）和 `_mobile`（iOS 和 Android）则对应一组平台。不同平台的文件可以各自声明同样的名字，包里的其他文件像使用普通声明一样使用它们：
+文件名以某个目标的后缀结尾的文件，只有在为该目标构建应用时才属于它所在的包。单个目标的后缀是 `_ios`、`_android`、`_macos`、`_windows`、`_linux` 和 `_web`；`_desktop`（macOS、Windows 和 Linux）和 `_mobile`（iOS 和 Android）则对应一组目标。不同目标的文件可以各自声明同样的名字，包里的其他文件像使用普通声明一样使用它们：
 
 ```asuka
 // feedback_mobile.asuka：iOS 和 Android
@@ -266,16 +266,16 @@ pub fn confirm() { accessibility.announce("Done") }
 pub fn confirm() {}
 ```
 
-在每个平台上，一个名字只能声明一次：要么声明在所有平台都有的文件里，要么在每个需要它的平台各自的文件里声明。如果一个名字既在所有平台共有的文件里声明，又在某个平台的文件里声明，或者在同一个平台会同时包含的两个文件里都声明了（比如 `feedback_desktop.asuka` 和 `feedback_linux.asuka`），那么无论为哪个平台构建，都会报错。文件名只有后缀的文件（`linux.asuka`）是普通文件。
+在每个目标上，一个名字只能声明一次：要么声明在所有目标都有的文件里，要么在每个需要它的目标各自的文件里声明。如果一个名字既在所有目标共有的文件里声明，又在某个目标的文件里声明，或者在同一个目标会同时包含的两个文件里都声明了（比如 `feedback_desktop.asuka` 和 `feedback_linux.asuka`），那么无论为哪个目标构建，都会报错。文件名只有后缀的文件（`linux.asuka`）是普通文件。
 
-所有包都按文件名用同样的规则处理：应用自己的包、依赖、标准库都一样。构建出来的总是某一个平台的版本：`asuka dev` 和 `asuka build` 为它们运行应用的那个平台构建；`asuka test` 默认为 iOS 构建，`--platform` 可以指定别的平台；程序则为运行它的那台计算机构建（或者为 `--target` 指定的目标构建）。`asuka check` 会分别检查每个平台的文件；如果某个错误并非所有平台都有，它会注明出现在哪些平台上。比如一个名字只在部分平台的文件里声明，其他平台用到它的地方就会报错。编辑器打开某个平台的文件时，会连同该平台的其他文件一起分析；打开其他文件时按 iOS 的文件分析，并显示所有平台的错误。如果要在同一个文件里按平台写不同的代码，可以用 [`@platform`](https://asuka.egoist.dev/zh/docs/language/control-flow#特定平台的代码)。
+所有包都按文件名用同样的规则处理：应用自己的包、依赖、标准库都一样。构建出来的总是某一个目标的版本：`asuka dev` 和 `asuka build` 为它们运行应用的那个目标构建；`asuka test` 默认为 iOS 构建，`--target` 可以指定别的目标；程序则为运行它的那台计算机构建（或者为 `--target` 指定的目标构建）。`asuka check` 会分别检查每个目标的文件；如果某个错误并非所有目标都有，它会注明出现在哪些目标上。比如一个名字只在部分目标的文件里声明，其他目标用到它的地方就会报错。编辑器打开某个目标的文件时，会连同该目标的其他文件一起分析；打开其他文件时按 iOS 的文件分析，并显示所有目标的错误。如果要在同一个文件里按目标写不同的代码，可以用 [`@target`](https://asuka.egoist.dev/zh/docs/language/control-flow#特定目标的代码)。
 
 #### 应用、程序与库
 
 一个包要么是入口，要么是库。带 `app { }` 块的包是应用：这个块就是它显示的内容（见[导航](https://asuka.egoist.dev/zh/docs/language/navigation#导航)）。文件里声明了 `fn main()` 的包是**程序**，也就是命令行工具：`main` 不接受参数（参数通过 `os.args()` 读取），不返回值（`os.exit(code)` 以某个退出码结束程序），可以是 `async` 的，也可以抛出错误；`main` 结束，程序也就结束。两者都没有的包是库，供其他包导入。一个包不能同时是应用和程序，程序也不能声明组件：它不显示视图。只有构成应用或程序的那个包才有入口；它导入的包里的 `main` 只是一个普通函数。详见[程序](https://asuka.egoist.dev/zh/docs/programs)。
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   print("Hello, {os.args().first() ?? "world"}!")
@@ -316,7 +316,7 @@ let title = "{"Total":*^11}"         // ***Total***
 let table = row("asuka", 12500, 0.4) // asuka     12,500   40.0%
 ```
 
-宽度按字符（码位）计算，而不是按终端里显示的宽度。要按终端的列数算（中日韩文字和 emoji 占两列），用 `std/term` 的 `textWidth`、`padEnd` 和 `fit`，见[程序](https://asuka.egoist.dev/zh/docs/programs#对齐的表格)。
+宽度按字符（码位）计算，而不是按终端里显示的宽度。要按终端的列数算（中日韩文字和 emoji 占两列），用 `std/text` 的 `width`、`padEnd` 和 `fit`，见[程序](https://asuka.egoist.dev/zh/docs/programs#对齐的表格)。
 
 `print(a, b, c)` 把各个值按插值显示的样子写成标准输出（应用的日志）上的一行，值之间用空格隔开；`eprint` 则写到标准错误。和 Swift 的 `print` 一样，值后面可以加 `separator:`（值之间写什么）和 `terminator:`（最后写什么，默认是换行）：`print(x, y, separator: ", ")`、`print("Saving…", terminator: "")`。
 
@@ -631,6 +631,20 @@ fn fib(n: int) -> int {
 ```
 
 文件里的值在其他任何代码运行之前创建：一个包的值先于导入它的包的值，每个值都在它的初始化表达式读取的那些值之后创建（直接或间接读取自己是错误）。var 和局部变量一样原地修改：`cache[n] = v` 不会复制任何东西。它和状态一样属于主线程：`spawn` 的代码块和 [worker](https://asuka.egoist.dev/zh/docs/language/async#worker) 都不能使用它，也不能调用使用它的函数（编译器会指出是哪个）；先把它读出来，再把值传进去。`asuka dev` 重新加载应用时，文件里的 var 会和 let 一样按初始化表达式重新创建；状态则保留原来的值。
+
+文件里的 `let` 如果只由应用运行时不会改变的东西计算出来（不读状态、文件里的 var、文件、时钟、网络或设备设置），就会**在构建时生成**：`asuka check`、`build`、`dev`、`test`、`run` 和编辑器会把它算好，程序启动时它已经是现成的值，就像字面量一样。编译好的正则表达式、由列表构建的表、解析好的日期，都不会拖慢应用启动；会失败的值则让构建失败，错误就报在它写出的地方（[constant-throws](https://asuka.egoist.dev/zh/docs/errors/constant-throws)）：
+
+```asuka
+import std/regex
+
+let word = regex.must("[a-z]+")                         // 由构建编译一次
+let squares = (1..10).map(n => n * n)
+let byLength = ["one", "three", "five"].grouped(by: s => s.count())
+
+fn isWord(s: string) -> bool = word.matches(s)
+```
+
+只有当生成这个值不会改变应用能看到的任何东西、也不读取应用启动时可能不同的东西时，它才在构建时生成；其余的值和以前一样在程序启动时生成，不需要写任何东西。不是数据的值（闭包、数据库、平台对象）也在程序启动时生成。
 
 #### 结构体
 
@@ -1161,23 +1175,23 @@ fn tally(words: [string]) -> ([string: int], [int: [string]]) {
 }
 ```
 
-#### 特定平台的代码
+#### 特定目标的代码
 
-`@platform` 是应用构建时所针对的平台，类型是 `Platform`：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。它是一个常量，编译应用时就已确定：它不会被追踪，凡是能写值的地方都能用，包括文件顶层和组件主体。由它决定的分支中，某个平台不会走的那一支不会进入该平台的构建：代码、字符串和视图都不会。
+`@target` 是应用构建的目标（target），类型是 `Target`：`.iOS`、`.android`、`.macOS`、`.windows`、`.linux` 或 `.web`。它是一个常量，编译应用时就已确定：它不会被追踪，凡是能写值的地方都能用，包括文件顶层和组件主体。由它决定的分支中，某个目标不会走的那一支不会进入为该目标的构建：代码、字符串和视图都不会。
 
 ```asuka
 import platform/device
 
-let saveKey = if @platform == .macOS { "⌘S" } else { "Ctrl+S" }
+let saveKey = if @target == .macOS { "⌘S" } else { "Ctrl+S" }
 
 component Toolbar {
   prop link: string
 
   Row {
-    if @platform == .iOS || @platform == .android {
+    if @target == .iOS || @target == .android {
       Button("Share") { on press { device.share(link) } }
     }
-    match @platform {
+    match @target {
       .macOS | .windows | .linux => Text("Save with {saveKey}")
       _ => Text("Saved as you go")
     }
@@ -1185,13 +1199,13 @@ component Toolbar {
 }
 ```
 
-这适用于 `if` 及其 `else if`、`match @platform`（它不必覆盖 `.unknown`，因为 `@platform` 不会是这个值）、对 `@platform` 的比较做的 `&&`、`||` 和 `!`，以及视图中的 `if`：另一个分支的视图根本不会被创建。不过无论为哪个平台构建，每个分支都会被检查：平台的 API 在每个平台上都是同样的声明，所以 Linux 分支里的错误，在为 iOS 构建时同样会报出来。如果是某个平台专有的声明，单独放在一个文件里通常更清楚，见[特定平台的文件](https://asuka.egoist.dev/zh/docs/language/packages#特定平台的文件)。
+这适用于 `if` 及其 `else if`、`match @target`（它不必覆盖 `.unknown`，因为 `@target` 不会是这个值）、对 `@target` 的比较做的 `&&`、`||` 和 `!`，以及视图中的 `if`：另一个分支的视图根本不会被创建。不过无论为哪个目标构建，每个分支都会被检查：一个包的 API 对每个目标都是同样的声明，所以 Linux 分支里的错误，在为 iOS 构建时同样会报出来。如果是某个目标专有的声明，单独放在一个文件里通常更清楚，见[特定目标的文件](https://asuka.egoist.dev/zh/docs/language/packages#特定目标的文件)。
 
-`environment().platform` 是视图运行所在的平台，由系统给出（测试里由 `mount(…, platform:)` 给出）。它是被追踪的，供视图使用。要决定为某个平台构建哪些代码，用 `@platform`。Apple TV 应用由 iOS 应用构建而成（在那里 `@platform` 是 `.iOS`）：是不是电视要看 `environment().tv`（[电视](https://asuka.egoist.dev/zh/docs/tv)）。Apple Watch 应用也一样，是不是手表要看 `environment().watch`（[Apple Watch](https://asuka.egoist.dev/zh/docs/watch)）。
+`environment().target` 是视图运行所在的目标，由系统给出（测试里由 `mount(…, target:)` 给出）。它是被追踪的，供视图使用。要决定为某个目标构建哪些代码，用 `@target`。Apple TV 应用由 iOS 应用构建而成（在那里 `@target` 是 `.iOS`）：是不是电视要看 `environment().tv`（[电视](https://asuka.egoist.dev/zh/docs/tv)）。Apple Watch 应用也一样，是不是手表要看 `environment().watch`（[Apple Watch](https://asuka.egoist.dev/zh/docs/watch)）。
 
 #### 开发构建的代码
 
-`@debug` 表示应用是不是开发构建，类型是 `bool`：在 `asuka dev`、`asuka run` 和 `asuka test` 下为 true，在 `asuka build` 和 `asuka publish` 产出的构建里为 false。它同样是常量，折叠方式和 `@platform` 一样：发布构建不会走的分支，比如调试菜单、测试服务器的地址、只在开发时需要的日志，都不会进入发布构建。
+`@debug` 表示应用是不是开发构建，类型是 `bool`：在 `asuka dev`、`asuka run` 和 `asuka test` 下为 true，在 `asuka build` 和 `asuka publish` 产出的构建里为 false。它同样是常量，折叠方式和 `@target` 一样：发布构建不会走的分支，比如调试菜单、测试服务器的地址、只在开发时需要的日志，都不会进入发布构建。
 
 ```asuka
 let server = if @debug { "https://staging.example.com" } else { "https://example.com" }
@@ -1201,14 +1215,14 @@ component About {
 
   Column {
     Text("Version {version}")
-    if @debug && @platform == .iOS {
+    if @debug && @target == .iOS {
       Text("Development build, talking to {server}")
     }
   }
 }
 ```
 
-`!@debug` 同样会被折叠，它和 `@platform` 的比较用 `&&`、`||` 组合起来也一样。如果走到的分支会直接返回，它后面的代码也会被去掉：写了 `if !@debug { return cached }` 之后，这个块剩下的部分不会出现在发布构建里。`@platform` 的分支也是如此。每次构建都会检查两个分支，所以你在开发分支里工作时，发布分支不会在你看不到的地方悄悄坏掉。
+`!@debug` 同样会被折叠，它和 `@target` 的比较用 `&&`、`||` 组合起来也一样。如果走到的分支会直接返回，它后面的代码也会被去掉：写了 `if !@debug { return cached }` 之后，这个块剩下的部分不会出现在发布构建里。`@target` 的分支也是如此。每次构建都会检查两个分支，所以你在开发分支里工作时，发布分支不会在你看不到的地方悄悄坏掉。
 
 测试和 `asuka dev` 一样是开发构建：`asuka test --release` 会让 `@debug` 为 false 来运行测试，和应用发布时一致；对程序来说，`asuka run --release` 也是如此。基准测试（`asuka test --bench`）测的是发布构建运行的代码，`@debug` 为 false。
 
@@ -1311,11 +1325,11 @@ component Card(title: string) {
 Card("Plan") { padding: 8; width: 240 }   // padding 为 8，radius 为 12
 ```
 
-主体是一个基于 `@platform`（或 `@debug`）、带 `else` 的 `if`，并且每个分支都是一个元素的组件也一样：每次构建只编译其中一个分支，调用方的样式就落在它上面。
+主体是一个基于 `@target`（或 `@debug`）、带 `else` 的 `if`，并且每个分支都是一个元素的组件也一样：每次构建只编译其中一个分支，调用方的样式就落在它上面。
 
 ```asuka
 component Player(source: string) {
-  if @platform == .windows || @platform == .linux {
+  if @target == .windows || @target == .linux {
     CanvasPlayer(source)
   } else {
     NativePlayer(source)
@@ -1663,7 +1677,7 @@ async fn loadThread(id: string) throws -> Thread {
     return pages.map(p => p.text())
   }
   ```
-- `spawn { … }` 在另一个线程上运行一段代码，用于会拖住主线程的工作（解析、图片处理）。这段代码只能使用值，不能使用状态、文件里的 var、store、视图、原生对象或 C 指针，也不能使用保存着它们的文件级 `let`（比如一个数据库）：如果用了，编译器会报错。在 Web 上，它运行在页面的一个 Web Worker 里；Worker 只会自己生成文件里的值，不会生成其他东西。如果工作需要在多次调用之间保留某样东西（一个索引、一个它打开的数据库），就用 [worker](#worker)。
+- `spawn { … }` 在另一个线程上运行一段代码，用于会拖住主线程的工作（解析、图片处理）。这段代码只能使用值，不能使用状态、文件里的 var、store、视图、平台对象或 C 指针，也不能使用保存着它们的文件级 `let`（比如一个数据库）：如果用了，编译器会报错。在 Web 上，它运行在页面的一个 Web Worker 里；Worker 只会自己生成文件里的值，不会生成其他东西。如果工作需要在多次调用之间保留某样东西（一个索引、一个它打开的数据库），就用 [worker](#worker)。
 - `for await message in socket.messages { … }` 读取一个流，也就是 `Stream<T>`：随时间陆续到来的值。`Stream(send => { … })` 创建一个流：流第一次被读取时，这个代码块作为 task 开始运行，每次 `send(x)` 就是一个值；代码块返回时流结束，代码块抛出错误时流也以这个错误失败。离开循环（`break`、出错、owner 被销毁）会取消这个代码块。一个流只能有一个读取者。
 
   ```asuka
@@ -1707,7 +1721,7 @@ store Notes {
 
 - worker 的 `var`、`let` 和参数（`worker Index(language: string)`）都是它自己的：只有它的 fn 会在它的线程上读取和修改它们。worker 没有 `state`（视图不会读它），也没有 props、事件和视图。
 - 从外部调用时，它的 `pub fn` 是异步的：`await index.find(q)`。参数以值的形式传过去，调用按发出的顺序一个接一个地运行，结果（或者 `throws` 函数抛出的错误）也以值的形式传回来。在 worker 内部，它们就是普通函数，不会 `await`；其他 fn 只供 worker 自己使用。
-- 能传过去的东西和 `spawn` 一样：只能是值，不能是状态、store、视图、闭包或原生对象；worker 的 fn 也不能读取主线程的状态。worker 可以自己创建并保存 C 句柄（一个 [extern type](https://asuka.egoist.dev/zh/docs/c#c-持有的类型)，比如它打开的数据库）：这个句柄永远不会离开 worker，也在那里释放。
+- 能传过去的东西和 `spawn` 一样：只能是值，不能是状态、store、视图、闭包或平台对象；worker 的 fn 也不能读取主线程的状态。worker 可以自己创建并保存 C 句柄（一个 [extern type](https://asuka.egoist.dev/zh/docs/c#c-持有的类型)，比如它打开的数据库）：这个句柄永远不会离开 worker，也在那里释放。
 - worker 属于创建它的组件或 store。组件或 store 消失时，worker 就会停止：正在运行的调用会执行完，还在排队的调用会被取消；调用方的 task 看到的是自己被取消，而不是一个错误。没有 owner 的 worker 会在不再被引用、并且交给它的调用都执行完之后停止。
 - 在 Web 上，每个 worker 都是一个独立的 Web Worker。
 
@@ -1981,6 +1995,62 @@ Boundary {
 }
 ```
 
+#### 函数会抛出哪些错误
+
+编译器会推断每个函数可能抛出哪些错误：它自己抛出的，加上它用 `try` 调用的函数抛出的，再减去它的 catch 接住的。如果一串 `catch` 把这些错误全部接住，它就接住了一切：外面的函数不需要 `throws`，这样的 catch 表达式也能用在 `try` 用不了的地方，就像带 `catch e` 的那样：
+
+```asuka
+enum MailError: Error {
+  offline
+  server(code: int)
+}
+
+fn send(online: bool) throws -> int {
+  if !online { throw MailError.offline }
+  throw MailError.server(code: 503)
+}
+
+fn status(online: bool) -> string {   // 不需要 throws：send 抛出的每种错误都被接住了
+  do {
+    return "sent {try send(online: online)}"
+  } catch MailError.offline {
+    return "offline"
+  } catch MailError.server(code) {
+    return "the server said {code}"
+  }
+}
+
+fn describe(online: bool) -> string {
+  do {
+    return "{try send(online: online)}"
+  } catch e {
+    return match e {                    // 不需要 _：各个分支接住了 send 抛出的错误
+      MailError.offline => "offline"
+      MailError.server(code) => "{code}"
+    }
+  }
+}
+```
+
+漏掉一种错误的 catch 和以前一样：函数必须标记 throws，编译器会指出漏过去的是什么（`ParseError gets past them`）。用 `Error("…")` 创建的错误、闭包或接口方法抛出的错误、平台包自己的代码抛出的错误，都可能是任何错误：只有接住一切的 catch 才能接住它们。故障（溢出、下标越界）也不属于任何集合：它会穿过没有接住一切的 catch 链，没有 `_` 的 `match` 也会把它继续抛出，直到最近的接住一切的 catch 或 `Boundary`。
+
+`throws(MailError, ParseError)` 写明错误集合，适合调用方需要依赖它的函数（包里 `pub` 的函数）：函数体只能抛出这些错误（编译器会指出它发现的其他错误：[undeclared-error](https://asuka.egoist.dev/zh/docs/errors/undeclared-error)），调用方看到的也始终是这些，不管函数体以后会抛出什么。不写括号时，集合就是函数体抛出的那些。无论哪种写法，`asuka doc` 和编辑器的悬停提示都会显示它：`fn readDir(path: string) throws(FsError) -> [Entry]`。
+
+```asuka
+enum MailError: Error {
+  offline
+}
+
+struct ParseError: Error {
+  line: int
+}
+
+pub fn send(text: string) throws(MailError, ParseError) {
+  if text.isEmpty() { throw ParseError(line: 1) }
+  throw MailError.offline
+}
+```
+
 ### 样式
 
 每个元素都接收样式 prop：先是布局（`direction`、`justify`、`align`、`gap`、`padding`、`margin`、`width`、`height`、`grow`、`shrink`、`absolute`、`top`、`grid` ……），然后是外观（`background`、`radius`、`border`、`opacity`、`shadow`、`gradient`、`font`、`color`、`lines`、`letterSpacing`、`lineHeight` ……）。详见[布局与样式](https://asuka.egoist.dev/zh/docs/layout)。
@@ -2219,7 +2289,7 @@ component ShareLink(link: string) {
 }
 ```
 
-应用在各个平台上包含哪些代码，由 `@platform` 决定，它是编译时就已确定的常量（见[特定平台的代码](https://asuka.egoist.dev/zh/docs/language/control-flow#特定平台的代码)）；`environment().platform` 则是视图实际运行的平台，和环境里的其他值一样会被追踪。
+应用为各个目标包含哪些代码，由 `@target` 决定，它是编译时就已确定的常量（见[特定目标的代码](https://asuka.egoist.dev/zh/docs/language/control-flow#特定目标的代码)）；`environment().target` 则是视图实际运行的目标，和环境里的其他值一样会被追踪。
 
 `useKeys` 和这些 `on…` 注册写在组件的主体里（或 app 代码块里）。app 代码块还可以把它们当作事件来处理：`on openURL(url) { … }`、`on files(paths) { … }`、`on share(items) { … }`、`on quit(e) { … }`、`on secondInstance(args, dir) { … }`、`on foreground { … }`、`on background { … }`。它的第一个 `Window` 是主窗口；如果 app 代码块在它的 `Window` 之外什么都不显示（只有托盘图标、菜单栏），它就没有主窗口（见[导航](https://asuka.egoist.dev/zh/docs/navigation#窗口)）。
 
@@ -2291,24 +2361,26 @@ screen Message(id: int) at ":id" {
 
 ### 多语言文本
 
-`tr.inboxTitle(unread: n)` 说出应用目录文件（`locales/en.json`、`de.json`……）里的一条文案，并在应用编译时检查：缺少键或参数，或者参数类型不对，都会报错。在绑定里说出的文案会跟随应用的语言，所以切换语言（`i18n.setLocale("de")`，来自 std/i18n）时，显示的内容也会随之改变；从右往左书写的语言还会让整个应用从右侧开始排版。详见[多语言](https://asuka.egoist.dev/zh/docs/i18n)。
+`tr.inboxTitle(unread: n)` 说出应用目录文件（`locales/en.json`、`de.json`……）里的一条文案，并在应用编译时检查：缺少键或参数，或者参数类型不对，都会报错。在绑定里说出的文案会跟随应用的语言，所以切换语言（`locale.set("de")`，来自 platform/locale）时，显示的内容也会随之改变；从右往左书写的语言还会让整个应用从右侧开始排版。详见[多语言](https://asuka.egoist.dev/zh/docs/i18n)。
 
-### 原生代码
+### 平台代码
 
-只有平台才能做的事，放在原生包里：用 Asuka 声明，再用各平台自己的语言实现：
+只有目标平台自己的代码才能做的事，放在平台包里：用 Asuka 声明，再用各目标平台自己的语言实现：
 
 ```asuka
-pub native interface Haptics {
+pub platform interface Haptics {
   fn impact(style: Feedback)
 }
 
-pub native component MapView(region: Region) {
+pub platform component MapView(region: Region) {
   prop pins: [Pin] = []
   event regionChanged(region: Region)
 }
 ```
 
-创建模块和调用它都可能失败（当前平台可能没有它的代码），所以两者都要加 `try`：`let h = try Haptics()`、`try h.impact(.light)`。`asuka native generate` 会生成各平台需要实现的 Swift、Kotlin、JavaScript 和 C 代码。详见[原生代码](https://asuka.egoist.dev/zh/docs/native)。
+创建模块和调用它都可能失败（某个目标平台可能没有它的代码），所以两者都要加 `try`：`let h = try Haptics()`、`try h.impact(.light)`。`asuka platform generate` 会生成连接各目标平台所实现的 Swift、Kotlin、JavaScript 和 C 代码的胶水代码。详见[平台包](https://asuka.egoist.dev/zh/docs/native)。
+
+`platform` 只有在 `fn`、`async`、`interface`、`component` 或 `(` 之前才是关键字；在别处它是普通的名字，`import platform/camera` 也和其他 import 一样。
 
 C 则可以直接调用。`extern` 声明用 C 的类型写明一个 C 函数接收什么、返回什么，Asuka 把每个声明都当作自己的函数来看待（`Int32` 就是 `int`，`CString` 就是 `string`）：
 
@@ -2326,6 +2398,8 @@ extern struct Point {
 
 `extern type` 是 C 给出的一个指针，最后一个引用消失时由它的 release 函数释放；`extern struct` 按值传递；传给 C 的函数就是回调。`asuka.toml` 的 `[c]` 写明应用要编译和链接哪些 C 代码。详见[在 Asuka 中调用 C](https://asuka.egoist.dev/zh/docs/c)。
 
+声明了其中任何一种（`platform interface` 或 `platform component`、`extern` 声明、`[c]`），或者导入了这样的包的包，就是平台包；其余的包都是纯包（[包](https://asuka.egoist.dev/zh/docs/packages#纯包与平台包)）。
+
 ### 测试
 
 ```asuka
@@ -2341,7 +2415,7 @@ test "archiving removes the row" {
 
 `asuka test` 不需要设备就能运行包里的测试：它会像各平台那样对视图进行布局，按每个字符固定宽度来测量文字，而且只有在没有其他东西可以运行时，时间才会前进（测试里的 `sleep(5s)` 不花任何时间）。`mount` 返回应用，供你驱动和检查：`tap`、`longPress`、`type(_, into:)`、`submit`、`toggle`、`slide`、`select`、`swipe(_, action:)`、`refresh`、`scrollTo`、`back`、`dismiss`、`pickDate`、`pickRange`、`remove`、`chooseSuggestion`、`pickColor`、`expect`、`expectNo`、`texts()`、`disabled(text)`、`until`、`waitFor`、`idle`；`in(.navigationBar)`、`in(.sidebar)` 和 `nextTo(label)` 缩小文字所指的范围；有路由器时，还有 `mount(…, at: "/inbox/1")`、`href`、`history()`、`goBack()`、`goForward()`。详见[测试](https://asuka.egoist.dev/zh/docs/testing)。
 
-测试可以写在任何文件里，也可以写在包的**测试文件**里：文件名以 `_test.asuka` 结尾（`parser_test.asuka`；只给一个平台的写成 `tray_linux_test.asuka`）。测试文件里的声明和导入（测试数据、辅助函数）只在运行这个包自己的测试时才属于这个包（`asuka test`、`asuka check`、编辑器）：构建出来的应用里没有它们，也没有任何 `test`、`bench` 或 `preview` 块（见[预览](https://asuka.egoist.dev/zh/docs/language/components#预览)）；导入这个包的其他包也永远看不到它们。所以测试文件可以放心导入只有测试才用得到的包，这些包不会被带进应用。
+测试可以写在任何文件里，也可以写在包的**测试文件**里：文件名以 `_test.asuka` 结尾（`parser_test.asuka`；只给一个目标的写成 `tray_linux_test.asuka`）。测试文件里的声明和导入（测试数据、辅助函数）只在运行这个包自己的测试时才属于这个包（`asuka test`、`asuka check`、编辑器）：构建出来的应用里没有它们，也没有任何 `test`、`bench` 或 `preview` 块（见[预览](https://asuka.egoist.dev/zh/docs/language/components#预览)）；导入这个包的其他包也永远看不到它们。所以测试文件可以放心导入只有测试才用得到的包，这些包不会被带进应用。
 
 带参数的测试是属性测试，`asuka test` 会为参数生成值来运行它；失败的输入会被缩减成仍然失败的最简单的那组。`bench "name" { … }` 是基准测试，由 `asuka test --bench` 计时；其中的 `measure { … }` 是要计时的部分，写在准备工作之后；`keep(x)` 防止计算结果被编译器优化掉。`expectSnapshot(value)` 和 `expectInlineSnapshot(value, "…")` 把一个值打印出来的样子和它的快照比较，快照由 `asuka test` 写入。
 
@@ -2376,6 +2450,7 @@ bench "fib 20" {
 - cannot-infer-type: 编译器无法从代码中推断出值的类型. 在值所在的地方写出类型：`let ids: [int] = []`、`Type.case`、`f<T>(…)`。
 - cleanup-reads-what-it-follows: effect 的 cleanup 读取了 effect 所跟随的东西. 把这次运行的值存进一个 `let`，在 cleanup 里读它：先 `let r = room`，再 `cleanup { leave(r) }`。
 - closure-keeps-itself: 闭包通过保存它的变量调用自己. 改为在代码块里声明函数 `fn name(…) { … }`：它可以调用自己。
+- constant-throws: 在构建时生成的值抛出了错误. 改正这个值（模式、格式、文本里的数字），或者在生成值的地方处理失败：用 `try?` 加上后备值（`??`）。
 - constraint-not-met: 类型缺少泛型或方法对它的要求. 换成满足要求的类型（比如用 id 代替整个值），或者给类型补上缺少的部分。
 - deprecated-syntax: 已被替换的旧写法，`asuka fmt` 会自动改写. 运行 `asuka fmt -w`，或者写成 `style: name`。
 - duplicate-declaration: 同一个地方声明了两次的名称. 给其中一个改名，或者删掉不需要的那个。
@@ -2384,7 +2459,7 @@ bench "fib 20" {
 - effect-writes-what-it-follows: effect 写入了它读取的状态. 在声明处把值限制在范围内（`state n: int = min(n ?? 0, 3)`），改为跟随别的东西（`effect(other) { … }`、`state x(other) = …`），或者在修改它所读内容的处理函数里写入。
 - embed-file: `embed` 的文件不在包里. 修正路径，或者把文件加到包里。
 - extension-conflict: 扩展添加了类型已有的名称，或者另一个扩展也添加了同样的名称. 给方法换个名字，或者只保留其中一个扩展。
-- fn-body: 函数缺少函数体，或者有了不该有的函数体. 写出函数体（`{ … }` 或 `= 表达式`），或者从 native、extern 声明里去掉它。
+- fn-body: 函数缺少函数体，或者有了不该有的函数体. 写出函数体（`{ … }` 或 `= 表达式`），或者从 platform、extern 声明里去掉它。
 - follows-nothing: `state x()` 没有可跟随的东西. 写出要跟随的东西（`state x(a) = …`），或者写成 `state x = peek(…)`。
 - format-spec: 插值的格式和它的值对不上. 按值的类型写格式，参照消息的说明：`{n:>6}`、`{x:.2f}`、`{n:#x}`、`{name:<12}`。
 - group-not-calls: `load (…)` 里的元素不都是调用. 只把调用放进组里（`load (api.user(id), api.posts(id))`），把值传给这些调用，或者放在 load 旁边。
@@ -2400,10 +2475,10 @@ bench "fib 20" {
 - invalid-constant: 编译时生成的值不是字面量，或者无法解析. 直接传入字面量，并修正消息指出的无法解析的部分。
 - invalid-declaration: 声明的写法不被它所在的位置接受. 按这个位置的写法来写：类型的常量用 `let name = value`，需要类型参数的就写成 `static fn`。
 - invalid-define: 构建没有给出对应类型的值的 `@define`. 在 asuka.toml 的 `[defines]` 里（或者用 `--define`）给这个键一个值，或者写上默认值：`@define("API_URL", "https://example.com")`。
-- invalid-entry: 程序的 `fn main` 声明方式与它的运行方式不符. 声明 `fn main() { … }`，并通过 std/os 读取参数。
+- invalid-entry: 程序的 `fn main` 声明方式与它的运行方式不符. 声明 `fn main() { … }`，并通过 platform/os 读取参数。
 - invalid-extension: `extend` 了不能扩展的东西，或者写法不对. 扩展一个有名字的类型，或者改为声明一个函数。
 - invalid-extern: C 无法支撑的 extern 声明. 把释放函数声明为 `extern fn close(x: T)`，其余部分照 C 的样子声明。
-- invalid-flag-spec: `flag.parse` 无法把命令行读进的类型. 给每个开关一个默认值（`verbose: bool = false`），选项使用消息里列出的类型。
+- invalid-flag-spec: `flag.parse`（以及 `os.flags`）无法把命令行读进的类型. 给每个开关一个默认值（`verbose: bool = false`），选项使用消息里列出的类型。
 - invalid-for: `for` 遍历了它不能遍历的东西. 按消息所说遍历对应的东西：`0..<n`、`m.keys()`、`for await x in stream`。
 - invalid-literal: 写法不正确的数字、颜色、时长或转义. 按消息所说，用它的某种写法来写这个字面量。
 - invalid-modifier: 在不适用的地方写了 `pub`、`mut`、`async`、`throws` 或类型参数. 去掉消息里指出的那个修饰符。
@@ -2476,6 +2551,7 @@ bench "fib 20" {
 - tr-in-package: 在不是应用的包里使用了 `tr`. 把文本作为参数接收，由应用传入 `tr.key()`。
 - type-arguments: 类型参数的个数不对. 按声明给出相同个数的类型：`Set<int>`、`Page<Item>`。
 - type-mismatch: 值的类型和期望的类型不同. 给出期望类型的值，或者显式转换：`float(n)`、`int(x)`、`"{n}"`。
+- undeclared-error: 函数抛出了它的 throws(…) 没有列出的错误. 把它写进 `throws(…)`，在函数里接住它，或者去掉括号（只写 `throws`），让错误集合就是函数体抛出的那些。
 - undefined-name: 在使用的地方没有任何声明的名称. 修正拼写（消息会给出相近的名称），导入声明它的包，或者声明它。
 - unexpected-block: 在不接受代码块的调用后面写了代码块. 把值写在括号里，去掉代码块。
 - unhandled-error: 错误可能从没有人接收它的地方离开. 把函数标记为 `throws`，或者捕获错误：`try … catch { fallback }`、`do { } catch { }`、`try?`。
@@ -2490,5 +2566,5 @@ bench "fib 20" {
 - wide-fanout: 一次写入让 1,000 多个绑定和 let 重新运行，而且不止一次. 让每行按路径读取它显示的内容（`todos[i].done`、`for t in todos key t.id`），或者使用 set 的 `contains`，这样一次写入只会让读取它的东西重新运行。
 - worker-captures-state: worker 读取了主线程的状态. 在主线程上读取状态（或 var），把它的值传给 `pub fn`。
 - worker-misuse: 从外部读取了 worker 自己的值，或者在不能创建、调用 worker 的地方这么做了. 用 `pub fn` 返回这个值，并用 `await` 调用它。
-- write-in-binding: 在界面跟随的地方写入了状态. 在处理函数（`on press { … }`）、fn、task 或 effect 里写入状态。
+- write-in-binding: 在界面跟随的地方写入了状态. 在处理函数（`on press { … }`）、fn、task 或 effect 里写入状态，会写入状态的函数也从那里调用。
 - write-in-memo: 在计算 `let` 时写入了状态. 在处理函数、fn、task 或 effect 里写入状态；`let` 只读取。

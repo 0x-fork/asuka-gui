@@ -7,7 +7,7 @@
 //	compress.decodeBytes(data, format, limit) -> bytes?
 //	compress.deflateFile(from, to, format, level) -> bool
 //	compress.inflateFile(from, to, format, limit) -> bool
-//	compress.failureKind() -> int / failureReason() / failurePath() -> string
+//	compress.compressFailureKind() -> int / compressFailureReason() / compressFailurePath() -> string
 //
 // format is std/compress's Format (0 gzip, 1 zlib, 2 deflate); limit is
 // the most bytes a decoding may make (bytes: at most 4 GB). The file
@@ -1000,8 +1000,8 @@ const ak_lib_entry ak_std_compress[] = {
 	{"compress.decodeBytes", decode_bytes},
 	{"compress.deflateFile", deflate_file},
 	{"compress.inflateFile", inflate_file},
-	{"compress.failureKind", ak_cz_failure_kind},
-	{"compress.failureReason", ak_cz_failure_reason},
-	{"compress.failurePath", ak_cz_failure_path},
+	{"compress.compressFailureKind", ak_cz_failure_kind},
+	{"compress.compressFailureReason", ak_cz_failure_reason},
+	{"compress.compressFailurePath", ak_cz_failure_path},
 	{NULL, NULL},
 };

@@ -45,11 +45,11 @@ import (
 // web host (platform/web: the DOM, in JavaScript), which the page loads
 // together.
 //
-// asuka dev --platform web serves the app on this machine and opens it in
+// asuka dev --target web serves the app on this machine and opens it in
 // the browser: the page runs the player (the core without an app) and
 // loads the app's bytecode from asuka dev, and again on each save,
 // keeping its state and views (asuka_dev_reload). The app's output and
-// the page's errors are printed here. asuka build --platform web makes a
+// the page's errors are printed here. asuka build --target web makes a
 // static site: the core with the app compiled in, its files named by
 // their content's digest (cache them for good; index.html no-cache),
 // gzipped copies, a web app manifest and its icons, and the app's service
@@ -72,13 +72,13 @@ func webSource() (fs.FS, string) {
 	return sub, ""
 }
 
-// webSQLitePath is where a web build carries std/sqlite's module (its
+// webSQLitePath is where a web build carries platform/sqlite's module (its
 // SQLite worker's, appbuild.SQLiteWasm) in the host's directory, as the
 // page's sqlite option names it.
 const webSQLitePath = "lib/asqlite.wasm"
 
 // webSQLite is the web's SQLite module when c (the app's) imports
-// std/sqlite, or "" (debug: asuka dev's).
+// platform/sqlite, or "" (debug: asuka dev's).
 func webSQLite(c *bytecode.C, debug bool) (string, error) {
 	if !appbuild.UsesSQLite(c) {
 		return "", nil
@@ -1109,7 +1109,7 @@ func buildWeb(app *asukaApp, o *buildOptions) error {
 		}
 		return nil
 	})
-	// SQLite's module, when the app imports std/sqlite, and the native
+	// SQLite's module, when the app imports platform/sqlite, and the native
 	// packages' scripts.
 	sqlite, err := webSQLite(m.C, false)
 	if err != nil {
@@ -1412,7 +1412,7 @@ func webIcons(src, dir string) error {
 
 // findNatives finds what the app's page loads besides the core again
 // (its imports may have changed): SQLite's module, when it imports
-// std/sqlite, and its native packages' scripts.
+// platform/sqlite, and its native packages' scripts.
 func (s *devServer) findNatives() error {
 	sqlite, err := webSQLite(s.app.c, true)
 	if err != nil {

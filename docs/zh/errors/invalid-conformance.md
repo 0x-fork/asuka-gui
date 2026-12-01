@@ -6,7 +6,7 @@
 
 ## 原因
 
-类型在 `:` 后面写的是 interface：`Error`、`Equatable`、`Comparable`、`Hashable`，或者程序自己声明的 interface。native interface 由平台实现，类型不能声明遵循它。
+类型在 `:` 后面写的是 interface：`Error`、`Equatable`、`Comparable`、`Hashable`，或者程序自己声明的 interface。platform interface 由平台实现，类型不能声明遵循它。
 
 ## 如何修正
 

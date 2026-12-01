@@ -46,6 +46,12 @@ func (p *Program) ReloadKey(call *syntax.CallExpr) *Function {
 
 // noteLoad records the function a load calls, for reload-not-loaded.
 func (c *Checker) noteLoad(call *syntax.CallExpr) {
+	// A load's call runs as its task does, not as the binding: what it
+	// writes isn't a binding's write (purity.go).
+	if c.loadCalls == nil {
+		c.loadCalls = map[*syntax.CallExpr]bool{}
+	}
+	c.loadCalls[call] = true
 	if f := reloadable(c.info.Calls[call]); f != nil {
 		if c.loaded == nil {
 			c.loaded = map[*Function]bool{}

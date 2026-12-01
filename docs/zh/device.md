@@ -49,7 +49,7 @@ Asuka 提供了一系列包，让应用用上视图之外的设备能力：相�
 
 `platform/device`、`platform/audio`、`platform/splash`、`platform/imageedit`、`platform/widget`、`platform/js`、`platform/secure`、`platform/preview` 和 `platform/print` 不需要任何权限。
 
-要在发布构建中使用某个 entitlement，必须先在应用的 App ID 上开启对应的 capability（在 developer.apple.com 的 Identifiers 页面），这样描述文件（provisioning profile）里才会包含它。如果描述文件缺了某一项，`asuka build --platform ios` 会停下来并告诉你缺的是什么；模拟器构建则所有 entitlement 都有。
+要在发布构建中使用某个 entitlement，必须先在应用的 App ID 上开启对应的 capability（在 developer.apple.com 的 Identifiers 页面），这样描述文件（provisioning profile）里才会包含它。如果描述文件缺了某一项，`asuka build --target ios` 会停下来并告诉你缺的是什么；模拟器构建则所有 entitlement 都有。
 
 Asuka 写入的用途说明是通用的（"To take a photo."）。iOS 和 macOS 向用户请求权限时会显示这段文字，所以最好在 `asuka.toml` 的 `ios.usage` 里写上你自己的说明：
 
@@ -99,7 +99,7 @@ Mac 应用（无论是 `asuka dev` 还是 `asuka build` 生成的）的 Info.pli
 
 ## 在 Windows 上
 
-Windows 应用不需要声明任何东西：`asuka build --platform windows` 不会写入任何 capability，Windows 也不要求桌面应用申请权限。不过，“设置”里的隐私开关（隐私和安全性）对相机、麦克风和定位依然有效：如果某个开关是关着的，相机和录制会抛出各自的 `notAllowed` 错误，定位则抛出 `LocationError.denied`。
+Windows 应用不需要声明任何东西：`asuka build --target windows` 不会写入任何 capability，Windows 也不要求桌面应用申请权限。不过，“设置”里的隐私开关（隐私和安全性）对相机、麦克风和定位依然有效：如果某个开关是关着的，相机和录制会抛出各自的 `notAllowed` 错误，定位则抛出 `LocationError.denied`。
 
 这些包在 Windows 上通过系统自己的服务实现（Media Foundation、WIC、WinRT、Windows Hello、SAPI、凭据管理器），只有下面这些 Windows 与之不同的地方例外；Windows 完全不具备的能力，包的表现就和在缺少该功能的设备上一样：
 
@@ -145,7 +145,7 @@ Windows 应用不需要声明任何东西：`asuka build --platform windows` 不
 
 ## 在 Linux 上
 
-Linux 应用同样不需要声明任何东西。凡是 Asuka 通过 XDG 桌面门户（portal）来做的事情（文件、相机、定位、通知、邮件、打印、打开文件和链接、阻止系统休眠），都由门户按它自己的方式询问用户，而且在 Flatpak 沙盒内外都能正常工作。`asuka build --platform linux` 生成的 Flatpak 清单只允许应用访问显示、GPU、网络和门户；播放或录制声音的应用（用了 `Video`、`platform/audio`、`platform/record`、`platform/transcribe`）还可以访问声音服务器。包要打开、而 GNOME 运行时里没有的库（`platform/pdf` 的 Poppler、`platform/transcribe` 的 PocketSphinx），清单会一并构建。Asuka 不经门户、直接访问的那些服务（Speech Dispatcher、提供通讯录和日历的 Evolution Data Server、提供连接类型的 NetworkManager、iio-sensor-proxy、Video4Linux 摄像头），需要你在清单里加上开放它们的 `finish-args`；否则包的表现就和在没有这项服务的系统上一样。定时通知需要沙盒外的 systemd：在 Flatpak 中，它只会在应用运行时显示（见[各平台的情况](#各平台的情况)）。
+Linux 应用同样不需要声明任何东西。凡是 Asuka 通过 XDG 桌面门户（portal）来做的事情（文件、相机、定位、通知、邮件、打印、打开文件和链接、阻止系统休眠），都由门户按它自己的方式询问用户，而且在 Flatpak 沙盒内外都能正常工作。`asuka build --target linux` 生成的 Flatpak 清单只允许应用访问显示、GPU、网络和门户；播放或录制声音的应用（用了 `Video`、`platform/audio`、`platform/record`、`platform/transcribe`）还可以访问声音服务器。包要打开、而 GNOME 运行时里没有的库（`platform/pdf` 的 Poppler、`platform/transcribe` 的 PocketSphinx），清单会一并构建。Asuka 不经门户、直接访问的那些服务（Speech Dispatcher、提供通讯录和日历的 Evolution Data Server、提供连接类型的 NetworkManager、iio-sensor-proxy、Video4Linux 摄像头），需要你在清单里加上开放它们的 `finish-args`；否则包的表现就和在没有这项服务的系统上一样。定时通知需要沙盒外的 systemd：在 Flatpak 中，它只会在应用运行时显示（见[各平台的情况](#各平台的情况)）。
 
 在 Linux 上，Asuka 访问桌面服务时，有门户就走门户，此外还用到 GLib、GTK，以及桌面系统通常自带的一些库。每个库都在第一次用到时才加载：如果系统里没有，就会返回一个说明缺了什么的错误。
 
@@ -185,7 +185,7 @@ Linux 应用同样不需要声明任何东西。凡是 Asuka 通过 XDG 桌面�
 
 ## 在浏览器中
 
-网页不需要声明任何东西：某个包第一次需要用到相机、麦克风、定位或通知时，浏览器会询问用户。这些 API 大多要求页面处于安全上下文，也就是通过 `https` 或从 `localhost` 提供（`asuka dev --platform web` 的地址满足要求，`--lan` 的地址则不满足）。这些包调用的都是 Web API；详细说明见 [Web](web.md) 一页，那里也介绍了用于通知和 Web Push 的 service worker。
+网页不需要声明任何东西：某个包第一次需要用到相机、麦克风、定位或通知时，浏览器会询问用户。这些 API 大多要求页面处于安全上下文，也就是通过 `https` 或从 `localhost` 提供（`asuka dev --target web` 的地址满足要求，`--lan` 的地址则不满足）。这些包调用的都是 Web API；详细说明见 [Web](web.md) 一页，那里也介绍了用于通知和 Web Push 的 service worker。
 
 | 包 | 在浏览器中 |
 | --- | --- |
@@ -390,7 +390,7 @@ component Reader {
 }
 ```
 
-这些帧是图片，不是相机的像素缓冲区：它们适合每秒处理几张的工作（读一页文字、一个标签、一张脸），而不是以相机自身帧率逐帧处理的工作，后者应该写在原生包的代码里。
+这些帧是图片，不是相机的像素缓冲区：它们适合每秒处理几张的工作（读一页文字、一个标签、一张脸），而不是以相机自身帧率逐帧处理的工作，后者应该写在平台包的代码里。
 
 ## 录制视频：platform/record
 
@@ -1571,7 +1571,7 @@ component Shared {
 
 在 `asuka dev` 的热重载模式下，开发 App 会接收任何内容的分享，不管应用的 `shareTarget` 怎么设置。
 
-链接指向的是什么（网页、图片还是视频），需要应用自己用 `std/http` 去弄清楚，相当于用 Asuka 实现 expo-sharing 的 “resolved” 负载。
+链接指向的是什么（网页、图片还是视频），需要应用自己用 `platform/http` 去弄清楚，相当于用 Asuka 实现 expo-sharing 的 “resolved” 负载。
 
 ### 应用自己的分享面板：platform/sharesheet
 
@@ -1636,7 +1636,7 @@ app {
 
 面板是一个独立的根视图，运行在独立的进程中，这和 iOS 运行分享扩展的方式一致：在 **iOS** 上，它就是应用的分享扩展，由 iOS 以弹出面板的形式显示，运行的是它与应用共用的框架中的应用代码；在 **Android** 上，它是运行在 `:share` 进程中的一个 Activity，以 Material 底部面板的形式显示在另一个应用上方（向下拖动、点按面板外部或返回都会取消分享）。面板关闭时，进程也随之结束。文件的 `path` 只在面板关闭之前有效：应用要保留的内容，请先复制出来。
 
-应用保存的数据在面板里也一样能访问：它的文件（`std/fs` 的应用目录，以及其中的 SQLite 数据库）、`std/storage` 的值、`platform/secure`。Android 上两个进程共享应用的文件。iOS 上，应用第一次带着面板运行时，它的文件和值会一次性移到 App Group（`group.<app ID>`）中，钥匙串访问组也会与扩展共享；真机构建所用的描述文件需要开启 App Groups 功能（见[发布](shipping.md#ios)）。应用运行期间，不会收到面板写入数据的通知：等它回到前台时再重新读取。
+应用保存的数据在面板里也一样能访问：它的文件（`platform/fs` 的应用目录，以及其中的 SQLite 数据库）、`platform/storage` 的值、`platform/secure`。Android 上两个进程共享应用的文件。iOS 上，应用第一次带着面板运行时，它的文件和值会一次性移到 App Group（`group.<app ID>`）中，钥匙串访问组也会与扩展共享；真机构建所用的描述文件需要开启 App Groups 功能（见[发布](shipping.md#ios)）。应用运行期间，不会收到面板写入数据的通知：等它回到前台时再重新读取。
 
 应用用到了 `sharesheet.active` 时，Asuka 会构建这个面板，取代那个只负责打开应用的扩展。这时在 iOS 上，应用的代码会打包成一个框架，应用和它的扩展都加载这个框架，就像 Xcode 让扩展共享代码那样：应用不会因为有了面板而变大。在桌面平台和浏览器中，应用不会出现在其他应用的分享菜单里：`active()` 在这些平台上为 false。
 
@@ -1798,7 +1798,7 @@ app { Root() }
 
 `f` 返回要显示的推送；返回 `none` 或抛出错误时，推送会按收到时的样子显示。推送一条一条地改写，顺序与到达的顺序一致。`image` 会被下载并附在通知上；`from` 把它变成一条会话消息，和 `notify.Notification` 的 `from` 一样。调用 `push.stopRewriting()` 之后，推送又会按原样显示。
 
-**iOS** 在 Notification Service Extension 中改写推送，`asuka build` 会为用到 `push.rewrite` 的应用生成这个扩展：`aps` 中带有 `"mutable-content": 1`（以及 `alert`，改写失败时显示的就是它）的每条推送，iOS 都会启动它。它会像在后台启动那样，不带屏幕地运行应用；等应用调用了 `push.rewrite`，改写才会执行。所以要让根视图在启动时做的事情尽量轻量，或者让扩展里的根视图只负责调用它（在扩展中 `push.inExtension()` 为 true：`if push.inExtension() { Rewrites() } else { Root() }`）。iOS 给它大约 30 秒和 24 MB 内存，超时后推送会按原样显示。应用保存的数据在扩展里也一样：它的文件和 `std/storage` 的值都在两者共享的 App Group 中，钥匙串项（`platform/secure`）在应用的访问组中。发布构建需要一个对应扩展 bundle ID 的描述文件，这个 ID 是应用的 ID 加上 `.notification`（可以用 `asuka.toml` 的 `ios.notificationProfile` 指定；默认选用已安装的最匹配的那个），并且要开启 App Groups 功能、包含应用的 App Group。在 iOS 上，改写无法隐藏一条推送。模拟器只会为来自 APNs 的推送运行这个扩展，`xcrun simctl push` 发出的推送不会经过它。
+**iOS** 在 Notification Service Extension 中改写推送，`asuka build` 会为用到 `push.rewrite` 的应用生成这个扩展：`aps` 中带有 `"mutable-content": 1`（以及 `alert`，改写失败时显示的就是它）的每条推送，iOS 都会启动它。它会像在后台启动那样，不带屏幕地运行应用；等应用调用了 `push.rewrite`，改写才会执行。所以要让根视图在启动时做的事情尽量轻量，或者让扩展里的根视图只负责调用它（在扩展中 `push.inExtension()` 为 true：`if push.inExtension() { Rewrites() } else { Root() }`）。iOS 给它大约 30 秒和 24 MB 内存，超时后推送会按原样显示。应用保存的数据在扩展里也一样：它的文件和 `platform/storage` 的值都在两者共享的 App Group 中，钥匙串项（`platform/secure`）在应用的访问组中。发布构建需要一个对应扩展 bundle ID 的描述文件，这个 ID 是应用的 ID 加上 `.notification`（可以用 `asuka.toml` 的 `ios.notificationProfile` 指定；默认选用已安装的最匹配的那个），并且要开启 App Groups 功能、包含应用的 App Group。在 iOS 上，改写无法隐藏一条推送。模拟器只会为来自 APNs 的推送运行这个扩展，`xcrun simctl push` 发出的推送不会经过它。
 
 **Android** 在应用的进程中改写 FCM 的数据消息：如果应用没有运行，会先不带屏幕地启动它，在大约十秒之内完成改写，然后显示通知。改写之后既没有标题也没有正文的数据消息不会显示。应用在后台时收到的通知消息由 Firebase 直接显示，不会经过改写：请改发数据消息。
 
@@ -2072,7 +2072,7 @@ Linux 没有用来验证设备主人的系统提示：`check` 会报告什么都
 通行密钥（passkey）让用户不用密码就能登录：它是设备为应用的服务器生成的一对密钥，用面容 ID、指纹或设备的锁屏解锁，并由用户的密码管理器（iCloud 钥匙串、Google 密码管理工具，或用户自选的其他管理器）同步。它就是 WebAuthn，和网页上一样：服务器生成选项，并校验返回的结果。所以，一个已经为网站提供通行密钥的服务器，用同一套代码就能为应用提供通行密钥。
 
 ```asuka check
-import std/http
+import platform/http
 import platform/passkey
 
 let server = "https://example.com"
@@ -2155,7 +2155,7 @@ component Memo {
 ```asuka check
 import platform/webrtc
 import std/json
-import std/websocket
+import platform/websocket
 
 screen Call(room: string) {
   let peer = webrtc.Peer(webrtc.Config(iceServers: [
@@ -2758,7 +2758,7 @@ component Level {
 
 - `sensors.accelerometer(every:)`、`gyroscope(every:)` 和 `magnetometer(every:)` 大约每隔给定的间隔给出一个 `Vector`（`x`、`y`、`z`、`time`）：加速度的单位是 g，旋转的单位是弧度每秒，磁场的单位是微特斯拉（已校准）。
 - `sensors.motion(every:)` 给出融合后的设备运动数据：`gravity` 和用户施加的 `acceleration`（单位为 g）、`rotation`，以及 `attitude`。`attitude` 包括一个把设备坐标轴转换到东-北-天（East-North-Up）坐标系的 `matrix`、`heading`（相对磁北的角度；没有磁力计时为 -1），以及 `pitch` 和 `roll`。
-- `sensors.pressure(every:)` 对应气压计（单位为百帕，同时给出海拔变化），`sensors.light(every:)` 给出环境光照度，单位为勒克斯（Android、Linux），`sensors.stepUpdates()` 给出开始监听以来的步数。`sensors.steps(from:, to:)`（时间采用 `time.now()` 给出的形式）读取 iOS 的历史记录（最近一周）；在其他平台上会抛出 `SensorError.notAvailable`。
+- `sensors.pressure(every:)` 对应气压计（单位为百帕，同时给出海拔变化），`sensors.light(every:)` 给出环境光照度，单位为勒克斯（Android、Linux），`sensors.stepUpdates()` 给出开始监听以来的步数。`sensors.steps(from:, to:)`（时间采用 `clock.now()` 给出的形式）读取 iOS 的历史记录（最近一周）；在其他平台上会抛出 `SensorError.notAvailable`。
 - `sensors.available(sensor)` 告诉你设备有没有某个传感器（`Sensor.all` 列出了所有传感器）；iOS 模拟器和 Android 模拟器上的传感器都很少。Mac 和 PC 没有这些传感器；Linux 在二合一设备和平板上有光线传感器，以及由加速度计得出的屏幕方向（iio-sensor-proxy）；浏览器有 Generic Sensor API 或设备运动事件，但没有气压计和计步器。读取设备上没有的传感器时，流会抛出 `notAvailable`。
 - `sensors.simulate(json)` 给没有运动传感器的 iOS 模拟器送入一个读数，用 Core Motion 的术语描述（`kind` 为 0 表示加速度计，为 3 表示设备运动；还有 `acceleration`、`gravity`、`user`、`rotation`、`field`）。
 
@@ -2781,7 +2781,7 @@ test "lying face up" {
 
 ```asuka check
 import platform/health
-import std/time
+import platform/clock
 
 component Steps {
   state steps = 0.0
@@ -2800,7 +2800,7 @@ component Steps {
     }
     do {
       if try await health.request(read: [.steps]) {
-        steps = try await health.total(.steps, from: time.now().startOfDay(), to: time.now())
+        steps = try await health.total(.steps, from: clock.now().startOfDay(), to: clock.now())
       }
     } catch e {
       note = e.message
@@ -3118,9 +3118,10 @@ fn showToday(meeting: time.Time) {
 `Entry` 的 `layout` 让小组件按应用自己的布局来画，取代模板。它是一棵由小组件能显示的部件组成的树，由平台来排版和绘制（iOS 扩展里是 SwiftUI 的视图，Android 上是 App Widget 的视图）：小组件是主屏幕根据应用最后设置的内容画出来的，而不是由运行中的应用画的。`sizes` 可以为某个尺寸单独指定一个布局。
 
 ```asuka check
-import std/fs
+import platform/fs
 import std/time
 import platform/widget
+import platform/clock
 
 fn energy(now: time.Time) -> widget.Layout = widget.row([
   widget.image("cover").frame(width: 56, height: 56).background(.clear, radius: 12),
@@ -3134,7 +3135,7 @@ fn energy(now: time.Time) -> widget.Layout = widget.row([
 
 async fn showEnergy() throws {
   widget.setImage("cover", try await fs.readAsset("cover.png"))
-  let now = time.now()
+  let now = clock.now()
   widget.set("energy", widget.Entry(url: "myapp://energy", layout: energy(now), sizes: [
     .small: widget.column([
       widget.text("Energy", font: .caption.bold()),
@@ -3154,7 +3155,7 @@ async fn showEnergy() throws {
 
 ```asuka check
 import platform/widget
-import std/store
+import platform/store
 
 fn showLights() {
   let on: bool = store.read("lights", false)
@@ -3463,7 +3464,7 @@ app { Root() }
 
 报告的 `text` 是平台给出的原始内容（Asuka 的崩溃输出、调用栈、tombstone、ANR 的 trace）；`threads` 是把这些调用栈解析成的帧，崩溃的线程排在最前面。Asuka 的帧包含 `function`、`file` 和 `line`。原生帧包含所在的二进制文件 `binary`、该二进制的 UUID（Mach-O）或 build ID（ELF），即 `binaryId`，以及地址 `address` 和它在二进制中的偏移 `offset`，崩溃收集服务正是用这些信息，配合构建时产出的符号来做符号化（见[打包与发布](shipping.md#崩溃报告的符号)）。
 
-**发送到 Sentry 或 Crashlytics。** 对于 Sentry，把每份报告转成一个事件，发到它的 envelope 端点（`https://<host>/api/<project>/envelope/`，使用你 DSN 中的 key）：`exception.values[0]` 的 `type` 为 `kind`，`value` 为 `message`，`stacktrace.frames` 为崩溃线程的帧，从最外层开始排列（这是 Sentry 的顺序，与 `Thread` 中的顺序相反），每一帧带上 `function`、`filename` 和 `lineno`，原生帧则带上 `instruction_addr` 和 `package`；再在 `debug_meta.images` 中列出这些帧所在的每个二进制文件：`{"type": "macho", "debug_id": binaryId, "image_addr": address - offset}`（Android 上为 `"elf"`），这样你用 `sentry-cli` 上传的 dSYM 或符号文件才能派上用场。`context` 放进 `contexts`、`tags` 和 `breadcrumbs`。Crashlytics 没有可以直接发送的公开端点：你可以把报告发到自己的服务器，或者在你自己的原生包里（[原生代码](native.md)）通过 Crashlytics 的 SDK 把它们记录为非致命错误。不管用哪种方式，App Store 审核都会问到崩溃数据：如果你发送了，就要如实声明（在 `asuka.toml` 的 `ios.collected` 中加上 `{type = "CrashData", purposes = ["AppFunctionality"]}`）。
+**发送到 Sentry 或 Crashlytics。** 对于 Sentry，把每份报告转成一个事件，发到它的 envelope 端点（`https://<host>/api/<project>/envelope/`，使用你 DSN 中的 key）：`exception.values[0]` 的 `type` 为 `kind`，`value` 为 `message`，`stacktrace.frames` 为崩溃线程的帧，从最外层开始排列（这是 Sentry 的顺序，与 `Thread` 中的顺序相反），每一帧带上 `function`、`filename` 和 `lineno`，原生帧则带上 `instruction_addr` 和 `package`；再在 `debug_meta.images` 中列出这些帧所在的每个二进制文件：`{"type": "macho", "debug_id": binaryId, "image_addr": address - offset}`（Android 上为 `"elf"`），这样你用 `sentry-cli` 上传的 dSYM 或符号文件才能派上用场。`context` 放进 `contexts`、`tags` 和 `breadcrumbs`。Crashlytics 没有可以直接发送的公开端点：你可以把报告发到自己的服务器，或者在你自己的平台包里（[平台包](native.md)）通过 Crashlytics 的 SDK 把它们记录为非致命错误。不管用哪种方式，App Store 审核都会问到崩溃数据：如果你发送了，就要如实声明（在 `asuka.toml` 的 `ios.collected` 中加上 `{type = "CrashData", purposes = ["AppFunctionality"]}`）。
 
 **各平台的细节。** iOS 只会把 MetricKit 链接进读取报告的应用，并且把诊断交给应用本身，而不是它的分享扩展。从 iOS 17 开始，MetricKit 会给出崩溃的进程 ID，借此可以把崩溃关联到那一次运行的上下文；在此之前，则关联到崩溃之前的最后一次运行。MetricKit 在模拟器上不会送达诊断。Android 不需要额外配置；Android 11 之前没有原生崩溃和 ANR 的记录。macOS：MetricKit 从 macOS 12 开始可用；导致应用退出的未捕获 Objective-C 异常会以 MetricKit 崩溃报告的形式出现（主线程上的这类异常会被 AppKit 捕获并记入日志）。Windows 错误报告（Windows Error Reporting）照常保留它自己的记录。在浏览器中，记录保存在应用的文件中（IndexedDB），下次启动时读取。未捕获的 JavaScript 错误（无论来自 Asuka 还是应用的 `web/*.js`）会立即生成一份 `"exception"` 报告，它是非致命的（页面会继续运行），并附带本次运行的上下文；每次运行最多 20 份，同一个错误只报告一次。每个页面都会在同源的 `localStorage` 里标记自己这次运行还活着，这样应用其他开着的页面就不会去动它的记录。在 `asuka test` 下不会保存记录：`reports()` 不给出任何报告就结束，其余调用什么也不做。
 

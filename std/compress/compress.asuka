@@ -1,23 +1,18 @@
-// Package std/compress compresses bytes and files with DEFLATE (RFC
-// 1951), the same on every platform: in gzip's format (.gz files, HTTP's
+// Package std/compress compresses bytes with DEFLATE (RFC 1951), the
+// same on every target: in gzip's format (.gz files, HTTP's
 // Content-Encoding: gzip), zlib's (PNG's, HTTP's deflate), or raw.
 //
 //   let packed = compress.encode(json.encode(notes).bytes())
 //   let notes: [Note] = try json.decode((try compress.decode(packed)).string())
 //
-// Files are compressed and decompressed a piece at a time, so a file of
-// any size takes little memory; the calls block while they work, so call
-// them in spawn { }, which runs them on another thread:
-//
-//   try await spawn { try compress.encodeFile(from: log, to: log + ".gz") }
+// Files, compressed a piece at a time so one of any size takes little
+// memory, are platform/fs's: compressFile and decompressFile.
 //
 // What a decoding makes is bounded: past limit bytes (1 GB unless the
 // call says), it throws tooLarge, so data made to expand without end (a
 // "zip bomb") can't fill the memory or the disk.
 //
 // It has the checksums these formats use, too: crc32 (and crc32c).
-
-import std/fs
 
 /// How the compressed bytes are framed around DEFLATE's.
 pub enum Format {
@@ -71,28 +66,6 @@ pub fn decode(data: bytes, format: Format = .gzip, limit: int = defaultLimit) th
   throw failure(limit)
 }
 
-/// Compresses the file at from into the file at to (made, or emptied
-/// first), a piece at a time. A file the system can't read or write
-/// throws its fs.FsError; to may not be from.
-///
-///   try await spawn { try compress.encodeFile(from: "app.log", to: "app.log.gz") }
-pub fn encodeFile(from: string, to: string, format: Format = .gzip, level: int = 6) throws {
-  if !deflateFile(from, to, code(format), level) {
-    throw failure(0)
-  }
-}
-
-/// Decompresses the file at from into the file at to (made, or emptied
-/// first), a piece at a time. It throws as decode does, or the file's
-/// fs.FsError; what it made of to before it failed is removed.
-///
-///   try await spawn { try compress.decodeFile(from: "dump.sql.gz", to: "dump.sql", limit: 8 << 30) }
-pub fn decodeFile(from: string, to: string, format: Format = .gzip, limit: int = defaultLimit) throws {
-  if !inflateFile(from, to, code(format), limit) {
-    throw failure(limit)
-  }
-}
-
 fn code(f: Format) -> int = match f {
   .gzip => 0
   .zlib => 1
@@ -100,19 +73,9 @@ fn code(f: Format) -> int = match f {
 }
 
 // failure is the error of the last call that failed on this thread.
-fn failure(limit: int) -> Error {
-  let p = failurePath()
-  return match failureKind() {
-    2 => fs.FsError.notFound(p)
-    3 => fs.FsError.exists(p)
-    4 => fs.FsError.denied(p)
-    5 => fs.FsError.notDirectory(p)
-    6 => fs.FsError.isDirectory(p)
-    7 => fs.FsError.notEmpty(p)
-    10 => CompressError.corrupt(failureReason())
-    11 => CompressError.tooLarge(limit)
-    _ => fs.FsError.failed(path: p, reason: failureReason())
-  }
+fn failure(limit: int) -> Error = match compressFailureKind() {
+  11 => CompressError.tooLarge(limit)
+  _ => CompressError.corrupt(compressFailureReason())
 }
 
 /// The CRC-32 of data (IEEE 802.3's, as zlib, gzip, zip and PNG have
@@ -123,16 +86,13 @@ fn failure(limit: int) -> Error {
 /// pieces.
 ///
 ///   let crc = compress.crc32(data)   // 0xcbf43926 for "123456789"
-pub native(compress_checksum) fn crc32(data: bytes, previous: int = 0) -> int
+pub pure platform(compress_checksum) fn crc32(data: bytes, previous: int = 0) -> int
 
 /// The CRC-32C of data (Castagnoli's polynomial: iSCSI's, ext4's,
 /// Google Cloud Storage's), as crc32 is otherwise.
-pub native(compress_checksum) fn crc32c(data: bytes, previous: int = 0) -> int
+pub pure platform(compress_checksum) fn crc32c(data: bytes, previous: int = 0) -> int
 
-native fn encodeBytes(data: bytes, format: int, level: int) -> bytes
-native fn decodeBytes(data: bytes, format: int, limit: int) -> bytes?
-native fn deflateFile(from: string, to: string, format: int, level: int) -> bool
-native fn inflateFile(from: string, to: string, format: int, limit: int) -> bool
-native fn failureKind() -> int
-native fn failureReason() -> string
-native fn failurePath() -> string
+pure platform fn encodeBytes(data: bytes, format: int, level: int) -> bytes
+pure platform fn decodeBytes(data: bytes, format: int, limit: int) -> bytes?
+pure platform fn compressFailureKind() -> int
+pure platform fn compressFailureReason() -> string

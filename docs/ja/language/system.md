@@ -44,7 +44,7 @@ component ShareLink(link: string) {
 }
 ```
 
-アプリが各プラットフォームでどのコードを持つかは、コンパイル時に決まる定数 `@platform` で決めます（[特定のプラットフォーム向けのコード](control-flow.md#特定のプラットフォーム向けのコード)）。`environment().platform` はビューが実際に動いているプラットフォームで、環境のほかの値と同じように追跡されます。
+アプリが各ターゲットでどのコードを持つかは、コンパイル時に決まる定数 `@target` で決めます（[特定のターゲット向けのコード](control-flow.md#特定のターゲット向けのコード)）。`environment().target` はビューが実際に動いているターゲットで、環境のほかの値と同じように追跡されます。
 
 `useKeys` とこれらの `on…` による登録は、コンポーネントの本体（またはアプリのブロック）に書きます。アプリのブロックでは、これらをイベントとしても扱えます：`on openURL(url) { … }`、`on files(paths) { … }`、`on share(items) { … }`、`on quit(e) { … }`、`on secondInstance(args, dir) { … }`、`on foreground { … }`、`on background { … }`。ブロックの最初の `Window` がメインウィンドウです。`Window` の外に何も表示しない（トレイアイコン、メニューバーだけの）app ブロックには、メインウィンドウがありません（[ナビゲーション](../navigation.md#ウィンドウ)）。
 

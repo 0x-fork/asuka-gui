@@ -10,7 +10,7 @@
 
 ## 直し方
 
-`fn main() { … }` と宣言し、引数は std/os で読みます。
+`fn main() { … }` と宣言し、引数は platform/os で読みます。
 
 ## 誤った例
 
@@ -23,7 +23,7 @@ fn main(args: [string]) {
 ## 正しい例
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   print(os.args())

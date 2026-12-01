@@ -2,13 +2,13 @@
 // (fs.appDir()), which the share sheet's process shares: what it saves,
 // the app lists.
 
-import std/fs
+import platform/fs
 import std/html
-import std/http
+import platform/http
 import std/regex
-import std/sqlite
-import std/time
+import platform/sqlite
 import std/url
+import platform/clock
 
 struct Bookmark {
   id: int
@@ -85,7 +85,7 @@ let linkRE = regex.must(r"https?://\S+")
 fn keepFile(path: string) throws -> string {
   let dir = fs.join([fs.appDir(), "covers"])
   try fs.mkdirAll(dir)
-  let dst = fs.join([dir, "{time.now().format("yyyyMMdd-HHmmss.SSS")}{fs.ext(path)}"])
+  let dst = fs.join([dir, "{clock.now().format("yyyyMMdd-HHmmss.SSS")}{fs.ext(path)}"])
   try fs.copy(path, dst)
   return dst
 }

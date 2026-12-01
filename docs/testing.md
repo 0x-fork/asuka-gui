@@ -59,10 +59,10 @@ navigation, lists binding their rows, sheets and
 alerts.
 
 The app runs as on an iPhone (iOS, 390 × 844 points). `asuka test
---platform android` (or `mac`, `windows`, `linux`, `web`) says it's
+--target android` (or `mac`, `windows`, `linux`, `web`) says it's
 another platform, for what the app does by platform: the tests are
 compiled for it too, with its packages' files for that platform and
-`@platform` its own. The tests are a development build, as `asuka dev`'s
+`@target` its own. The tests are a development build, as `asuka dev`'s
 is: [`@debug`](language/control-flow.md#code-for-development-builds) is
 true, and `asuka test --release` makes it false, as in what you ship.
 
@@ -73,7 +73,11 @@ their sizes to the point don't.
 
 Time moves only when nothing else can run: a `sleep(5s)` in a test, or
 a task's timer, takes no time, and a test that waits for something that
-never comes fails at once ("the test never finished").
+never comes fails at once ("the test never finished"). The clock is the
+test's: platform/clock's `clock.now()` starts at 2026-01-01T00:00:00Z
+and moves only as the test's time does, and the device's zone
+(`clock.zone()`) is UTC, so a test sees the same dates on every run and
+every computer.
 
 What the core reports as the app runs (a load that waited for another
 for nothing, a long hold with no sign of it: [Errors and their
@@ -87,6 +91,28 @@ tests](#property-tests) with inputs it generates, [fuzzes](#fuzzing)
 them, compares values with [snapshots](#snapshots), times
 [benchmarks](#benchmarks) and measures [coverage](#coverage), for an
 app, a package or a program alike.
+
+### Results kept
+
+`asuka test` keeps the results of the tests that passed, and runs a
+test again only when what it runs changed: its code, what that code
+calls and makes, the values the app starts with, the snapshots it
+compares with, the platform and the property tests' seed. Another test,
+a comment or a change the compiler finds makes no difference to the
+program leaves it be, and it's reported `ok   name (cached)`, with what
+it printed and the diagnostics it saw when it ran:
+
+```sh
+asuka test            # ok   counts (cached) ... 12 tests passed (11 cached)
+asuka test --no-cache # every test runs
+```
+
+What a test reads that isn't its code counts too, as Go's test cache
+counts it: a file or a directory it read (platform/fs, platform/sqlite's database,
+an archive), or an environment variable, that changed since runs it
+again. A test that reaches the network or runs another program isn't
+kept: what it got can't be read again to compare. `--bench`, `--fuzz`,
+`--cover` and `--update` always run.
 
 ## What the screen shows
 
@@ -420,9 +446,9 @@ Gutters) and CI services (Codecov, Coveralls) read; `--cover-html`
 writes a page of the source, what ran in green and what didn't in red.
 Without `--cover`, nothing is counted.
 
-## Platform services and native packages
+## Platform services and platform packages
 
-A [native package](native.md)'s interface is the platform's, which
+A [platform package](native.md)'s interface is the platform's, which
 `asuka test` hasn't: its calls throw, as on a platform without the
 service. Give your components what they use through a store or a
 `provide`, and the test its own:
@@ -445,7 +471,7 @@ several: `mount(Inbox(), provide: [Mailbox.fake([sample]), Session()])`.
 when the user acts. How each platform draws it is the platform's. To
 see your app on the platforms:
 
-- `asuka dev --platform ios|android|web` runs it on the simulator, an
+- `asuka dev --target ios|android|web` runs it on the simulator, an
   emulator or a phone, or in a browser, and reloads it as you save.
 - `asuka test --gui` runs the app's flows there, a user's steps
   through it: see [GUI tests](#gui-tests-flows).
@@ -481,9 +507,9 @@ fresh start with every `state` at its initial value, and says how each
 went:
 
 ```
-asuka test --gui --platform ios       # the simulator (--device picks one)
-asuka test --gui --platform android   # an emulator or a phone
-asuka test --gui --platform web       # headless Chrome
+asuka test --gui --target ios         # the simulator (--device picks one)
+asuka test --gui --target android     # an emulator or a phone
+asuka test --gui --target web         # headless Chrome
 asuka test --gui                      # this computer
 asuka test --gui --junit flows.xml    # and each flow's result as JUnit XML, for CI
 ```
@@ -544,7 +570,7 @@ the same everywhere, and what it shows is the platform's widgets.
 
 | Step | What it does |
 |---|---|
-| `relaunch` | Ends the app's process and starts it again: its state starts over, and what it stored (files, databases, `std/storage`) is still there. |
+| `relaunch` | Ends the app's process and starts it again: its state starts over, and what it stored (files, databases, `platform/storage`) is still there. |
 | `background` | The app goes to the background, as when the user leaves it: the app's lifecycle handlers hear it. |
 | `foreground` | It comes back. |
 | `openlink <url>` | The app is opened with a link, as a link elsewhere opens it (`on openURL`, the router). On an Android emulator, a link with the scheme in `asuka.toml` goes through the system. |

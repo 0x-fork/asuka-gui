@@ -17,7 +17,7 @@
 `app.asuka`
 
 ```asuka
-import @acme/ui
+import ui
 
 component Home {
   ui.Header()
@@ -30,7 +30,7 @@ component Home {
 name = "home"
 
 [dependencies]
-"@acme/ui" = "file:./ui"
+ui = "./ui"
 ```
 
 `locales/en.json`
@@ -42,7 +42,7 @@ name = "home"
 `ui/asuka.toml`
 
 ```toml
-name = "@acme/ui"
+name = "ui"
 version = "1.0.0"
 ```
 
@@ -59,7 +59,7 @@ pub component Header {
 `app.asuka`
 
 ```asuka
-import @acme/ui
+import ui
 
 component Home {
   ui.Header(tr.title())
@@ -72,7 +72,7 @@ component Home {
 name = "home"
 
 [dependencies]
-"@acme/ui" = "file:./ui"
+ui = "./ui"
 ```
 
 `locales/en.json`
@@ -84,7 +84,7 @@ name = "home"
 `ui/asuka.toml`
 
 ```toml
-name = "@acme/ui"
+name = "ui"
 version = "1.0.0"
 ```
 

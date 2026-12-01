@@ -7,8 +7,8 @@
 // guidance, a speed camera's alert on the way. The app routes (here,
 // routes made up of a few points); the platform shows.
 //
-//   asuka dev --platform ios examples/navigation-car      # Xcode's CarPlay Simulator, for an iPhone
-//   asuka dev --platform android examples/navigation-car  # Android Auto's Desktop Head Unit
+//   asuka dev --target ios examples/navigation-car      # Xcode's CarPlay Simulator, for an iPhone
+//   asuka dev --target android examples/navigation-car  # Android Auto's Desktop Head Unit
 
 import platform/car
 import std/math

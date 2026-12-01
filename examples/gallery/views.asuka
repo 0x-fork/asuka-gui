@@ -1,7 +1,7 @@
 import std/math
 import std/chart
 import std/time
-import std/lottie
+import platform/lottie
 
 component Symbols {
   state liked = false
@@ -183,7 +183,7 @@ component Images {
   }
 }
 
-/// Plays a Lottie animation with the platform's player (std/lottie):
+/// Plays a Lottie animation with the platform's player (platform/lottie):
 /// play and pause it, loop it, change its speed, scrub it, play one of its
 /// markers, rewind it with animate, and color it for dark mode.
 component LottieSection {

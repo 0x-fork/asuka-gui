@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// TestWebOffline drives a web build (asuka build --platform web) in
+// TestWebOffline drives a web build (asuka build --target web) in
 // headless Chrome as a server would serve it, its routes' paths the page:
 // the page's load installs the app's service worker, which keeps the
 // site's files; with the network gone (DevTools' offline, and the server
@@ -47,10 +47,10 @@ func TestWebOffline(t *testing.T) {
 
 app { Offline() }
 `, version)), 0o644)
-		b := exec.Command(cli, "build", "--platform", "web", dir)
+		b := exec.Command(cli, "build", "--target", "web", dir)
 		b.Dir = root(t)
 		if out, err := b.CombinedOutput(); err != nil {
-			t.Fatalf("asuka build --platform web: %v\n%s", err, out)
+			t.Fatalf("asuka build --target web: %v\n%s", err, out)
 		}
 		return filepath.Join(dir, "dist", "web")
 	}

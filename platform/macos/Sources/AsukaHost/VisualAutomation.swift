@@ -108,7 +108,7 @@ final class AsukaTestDraggingInfo: NSObject, NSDraggingInfo {
 }
 
 @MainActor extension AsukaRuntime {
-    /// The automation's own native view kinds: a native component named
+    /// The automation's own native view kinds: a platform component named
     /// MacTestSlider (in any package) is the test's slider.
     func nativeTestFactory(_ type: String) -> ((AsukaNativeContext) -> AsukaNativeView)? {
         guard AsukaAutomation.shared.active, type == "MacTestSlider" || type.hasSuffix("#MacTestSlider") else { return nil }

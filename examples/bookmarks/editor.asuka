@@ -1,5 +1,5 @@
-import std/sqlite
-import std/time
+import platform/sqlite
+import platform/clock
 
 /// A bookmark being made: from what another app shared (the share
 /// sheet), or a link pasted in the app.
@@ -64,7 +64,7 @@ pub store Draft {
     let t = title.trim()
     try await db.exec(
       "insert into bookmarks (url, title, description, note, cover, collection, tags, created) values (?, ?, ?, ?, ?, ?, ?, ?)",
-      (link.trim(), if t.isEmpty() { host(link) } else { t }, description.trim(), note.trim(), cover, collection, tags.joined(","), time.now().unix()),
+      (link.trim(), if t.isEmpty() { host(link) } else { t }, description.trim(), note.trim(), cover, collection, tags.joined(","), clock.now().unix()),
     )
   }
 }

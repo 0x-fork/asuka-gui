@@ -2,7 +2,7 @@
 // changes them; REST for a pull request's files. Over a transport (the
 // network, or a test's answers), with the user's token.
 
-import std/http
+import platform/http
 import std/json
 
 let api = "https://api.github.com"

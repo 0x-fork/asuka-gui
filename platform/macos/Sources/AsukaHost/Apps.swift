@@ -169,7 +169,7 @@ import CryptoKit
         }
     }
 
-    /// The app's caches (std/fs's): ASUKA_CACHE, else Caches/<its ID>.
+    /// The app's caches (platform/fs's): ASUKA_CACHE, else Caches/<its ID>.
     static func cacheDir() -> String {
         if let d = ProcessInfo.processInfo.environment["ASUKA_CACHE"], !d.isEmpty { return d }
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.path ?? NSTemporaryDirectory()

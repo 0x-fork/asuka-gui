@@ -1,6 +1,6 @@
 // swift-tools-version:5.9
 // The platform/bluetooth package's Swift, for iOS and macOS: the Asuka CLI builds it
-// with the apps that import the package (asuka native).
+// with the apps that import the package (asuka platform generate).
 import PackageDescription
 
 let package = Package(

@@ -67,7 +67,7 @@ pub struct Availability {
 }
 
 /// The platform's recognizer. Its work is off the main thread.
-native interface Recognizer {
+platform interface Recognizer {
   async fn check(language: string) -> Availability
   async fn file(path: string, language: string) -> Result
   /// Listens to the microphone, calling heard with what it's heard as it

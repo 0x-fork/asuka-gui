@@ -37,7 +37,7 @@ import std/json
 /// (line:column), at which key and why. T comes from what's expected of
 /// the call (let cfg: Config = try toml.decode(text)) or is given:
 /// toml.decode<Config>(text).
-pub native fn decode<T>(text: string) throws -> T
+pub pure platform fn decode<T>(text: string) throws -> T
 
 /// value as a TOML document: a struct's fields in their declaration
 /// order (a map's entries in its own), plain keys first, then each table
@@ -46,7 +46,7 @@ pub native fn decode<T>(text: string) throws -> T
 /// with its point (1.0), a string as a basic string. It throws for what
 /// a document can't be or hold: a value that isn't a table at the top
 /// (a struct, a [string: T], a json.Value object), none in an array.
-pub native fn encode<T>(value: T) throws -> string
+pub pure platform fn encode<T>(value: T) throws -> string
 
 /// text's TOML, whatever its shape, as a json.Value: a table is an
 /// .object (in the document's order), an integer .int, a float .float,

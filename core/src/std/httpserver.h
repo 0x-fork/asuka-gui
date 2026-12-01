@@ -1,4 +1,4 @@
-// httpserver.h: std/http's server (httpserver.c): its HTTP/1.1 parser
+// httpserver.h: platform/http's server (httpserver.c): its HTTP/1.1 parser
 // (RFC 9112), which the core's tests reach, and the builtins' table.
 // The parser reads what's in a buffer and never allocates: a head's
 // fields point into it.

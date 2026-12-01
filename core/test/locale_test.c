@@ -372,7 +372,7 @@ TEST(relative_cases) {
 		}
 		ak_str *loc = ak_str_c(f[0]);
 		ak_ui_set_locale(loc);
-		ak_str *got = ak_i18n_format_relative(strtoll(f[1], NULL, 10), strtoll(f[2], NULL, 10), atoi(f[3]), atoi(f[4]) != 0);
+		ak_str *got = ak_i18n_format_relative(strtoll(f[1], NULL, 10), strtoll(f[2], NULL, 10), 0, atoi(f[3]), atoi(f[4]) != 0);
 		if (strcmp(got->data, f[5]) != 0 && failures++ < 25) T_FAIL("%s %s from %s (style %s, numeric %s): %s, want %s", f[0], f[1], f[2], f[3], f[4], got->data, f[5]);
 		ak_release(got);
 		ak_release(loc);
@@ -441,26 +441,26 @@ TEST(relative_units) {
 	ak_zone_set_utc(true);
 	int64_t now = 1773576000000000000;  // 2026-03-15 12:00 UTC
 	int64_t h = 3600000000000, n;
-	CHECK_EQ_INT(ak_i18n_relative_unit(now, now, &n), 0);
+	CHECK_EQ_INT(ak_i18n_relative_unit(now, now, 0, &n), 0);
 	CHECK_EQ_INT(n, 0);
-	CHECK_EQ_INT(ak_i18n_relative_unit(now - 13 * h, now, &n), 2);  // yesterday 23:00: hours
+	CHECK_EQ_INT(ak_i18n_relative_unit(now - 13 * h, now, 0, &n), 2);  // yesterday 23:00: hours
 	CHECK_EQ_INT(n, -13);
-	CHECK_EQ_INT(ak_i18n_relative_unit(now + 47 * h, now, &n), 3);
+	CHECK_EQ_INT(ak_i18n_relative_unit(now + 47 * h, now, 0, &n), 3);
 	CHECK_EQ_INT(n, 1);
-	CHECK_EQ_INT(ak_i18n_relative_unit(now - 20 * 24 * h, now, &n), 4);
+	CHECK_EQ_INT(ak_i18n_relative_unit(now - 20 * 24 * h, now, 0, &n), 4);
 	CHECK_EQ_INT(n, -2);
-	CHECK_EQ_INT(ak_i18n_relative_unit(now - 400 * 24 * h, now, &n), 6);
+	CHECK_EQ_INT(ak_i18n_relative_unit(now - 400 * 24 * h, now, 0, &n), 6);
 	CHECK_EQ_INT(n, -1);
 	// No catalog: English.
 	ak_locale_reset();
 	ak_i18n_reset();
-	ak_str *s = ak_i18n_format_relative(now - 3 * h, now, 0, false);
+	ak_str *s = ak_i18n_format_relative(now - 3 * h, now, 0, 0, false);
 	CHECK_EQ_STR(s->data, "3 hours ago");
 	ak_release(s);
-	s = ak_i18n_format_relative(now - 24 * h, now, 0, false);
+	s = ak_i18n_format_relative(now - 24 * h, now, 0, 0, false);
 	CHECK_EQ_STR(s->data, "yesterday");
 	ak_release(s);
-	s = ak_i18n_format_relative(now + 60000000000, now, 0, true);
+	s = ak_i18n_format_relative(now + 60000000000, now, 0, 0, true);
 	CHECK_EQ_STR(s->data, "in 1 minute");
 	ak_release(s);
 }
@@ -476,20 +476,20 @@ TEST(formatting) {
 	check_str(ak_i18n_format_int(-1234567, 0), "-1.234.567");
 	check_str(ak_i18n_format_int(1234567, 4), "1234567");
 	int64_t t = 1767618429000000000;  // 2026-01-05 13:07:09 UTC
-	check_str(ak_i18n_format_date(t, 2, 0), "05.01.2026");
-	check_str(ak_i18n_format_date(t, 4, 1), "Montag, 5. Januar 2026 um 13:07");
-	check_str(ak_i18n_format_date(t, 0, 2), "13:07:09");
+	check_str(ak_i18n_format_date(t, 0, 2, 0), "05.01.2026");
+	check_str(ak_i18n_format_date(t, 0, 4, 1), "Montag, 5. Januar 2026 um 13:07");
+	check_str(ak_i18n_format_date(t, 0, 0, 2), "13:07:09");
 	// Another reader's hour cycle: their regional formats'.
 	ak_fake *f = ak_uitest_host(a);
 	ak_environment env = f->env;
 	env.hour_cycle = 12;
 	ak_fake_set_environment(f, &env);
-	check_str(ak_i18n_format_date(t, 0, 1), "01:07 PM");  // as Go writes de-u-hc-h12
+	check_str(ak_i18n_format_date(t, 0, 0, 1), "01:07 PM");  // as Go writes de-u-hc-h12
 	ak_str *hi = ak_str_c("hi"), *ar = ak_str_c("ar"), *xx = ak_str_c("zz-Qaaa");
 	ak_ui_set_locale(hi);
 	check_str(ak_i18n_format_number(1234567, 0, 0, 3), "12,34,567");
 	ak_ui_set_locale(ar);
-	check_str(ak_i18n_format_date(t, 1, 0), "5\u200f/1\u200f/2026");
+	check_str(ak_i18n_format_date(t, 0, 1, 0), "5\u200f/1\u200f/2026");
 	// Languages by their own names.
 	ak_str *de = ak_str_c("de"), *zh = ak_str_c("zh-Hant");
 	check_str(ak_i18n_autonym(de), "Deutsch");
@@ -503,7 +503,7 @@ TEST(formatting) {
 	ak_locale_reset();
 	ak_i18n_reset();
 	check_str(ak_i18n_format_number(1234.5, 0, 0, 3), "1,234.5");
-	check_str(ak_i18n_format_date(t, 2, 0), "2026-01-05 13:07");
+	check_str(ak_i18n_format_date(t, 0, 2, 0), "2026-01-05 13:07");
 	// Any double, however large or small, in its shortest digits and the
 	// zeros after or ahead of them (Go's FormatFloat(v, 'f', -1, 64)).
 	char want[400];

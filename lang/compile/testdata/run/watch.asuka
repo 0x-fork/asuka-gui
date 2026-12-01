@@ -1,6 +1,6 @@
-// std/watch without platform code (phones, the web, asuka test): path
+// platform/watch without platform code (phones, the web, asuka test): path
 // throws an unsupported error; events are plain values.
-import std/watch
+import platform/watch
 
 fn describe(e: watch.Event) -> string = match e.op {
   .rename => "Renamed {e.oldPath} to {e.path}"
@@ -24,6 +24,6 @@ test "watch" {
 }
 
 // Output:
-// unsupported: std/watch has nothing to watch with on this platform
+// unsupported: platform/watch has nothing to watch with on this platform
 // Renamed a to b
 // ok watch

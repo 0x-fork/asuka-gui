@@ -207,9 +207,17 @@ TEST(ed25519_builtins) {
 	// A key or a signature of the wrong size doesn't verify.
 	CHECK(!fn("crypto.ed25519Verify")((ak_val[]){{.p = m}, {.p = m}, {.p = sig}}, 3).i);
 	CHECK(!fn("crypto.ed25519Verify")((ak_val[]){{.p = pub}, {.p = m}, {.p = m}}, 3).i);
-	// A new key signs what its public key verifies.
-	ak_bytes *fresh = fn("crypto.ed25519NewKey")(NULL, 0).p;
+	// The key of a seed signs what its public key verifies; a seed of
+	// another size throws.
+	ak_bytes *seed32 = ak_bytes_new("a seed of thirty-two bytes, 32 b", 32);
+	ak_bytes *fresh = fn("crypto.ed25519Key")((ak_val[]){{.p = seed32}}, 1).p;
 	REQUIRE(fresh && fresh->len == 64);
+	CHECK(memcmp(fresh->data, seed32->data, 32) == 0);
+	ak_bytes *short_seed = ak_bytes_new("short", 5);
+	fn("crypto.ed25519Key")((ak_val[]){{.p = short_seed}}, 1);
+	CHECK(ak_error_pending());
+	if (ak_error_pending()) ak_release(ak_error_take());
+	ak_release(seed32), ak_release(short_seed);
 	ak_bytes *fs = fn("crypto.ed25519Sign")((ak_val[]){{.p = fresh}, {.p = m}}, 2).p;
 	ak_bytes *fp = ak_bytes_new(fresh->data + 32, 32);
 	CHECK(fn("crypto.ed25519Verify")((ak_val[]){{.p = fp}, {.p = m}, {.p = fs}}, 3).i);

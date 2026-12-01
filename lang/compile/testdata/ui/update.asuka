@@ -7,7 +7,7 @@
 // the host's install, a signature that isn't the app's, and the feeds.
 
 import platform/update
-import std/fs
+import platform/fs
 import std/json
 import std/crypto
 import std/encoding

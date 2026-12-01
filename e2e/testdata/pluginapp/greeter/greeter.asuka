@@ -1,4 +1,4 @@
-// Greeter is a native package (asuka native): a module that says hello,
+// Greeter is a platform package (asuka platform generate): a module that says hello,
 // and a view that says what it shows, each platform's own code
 // implementing them (Swift on iOS and macOS, with a Swift package of its
 // own, GreeterKit; Kotlin on Android, with a Maven dependency; JavaScript
@@ -6,13 +6,13 @@
 // (e2e/testdata/pluginapp) uses it on every platform.
 
 /// Greets.
-pub native interface Greeter {
+pub platform interface Greeter {
   /// The platform's greeting to name.
   fn hello(name: string) -> string
 }
 
 /// A label showing a name; it says what it shows.
-pub native component Badge {
+pub platform component Badge {
   prop name: string = ""
   event shown(text: string)
 }

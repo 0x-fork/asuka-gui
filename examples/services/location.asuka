@@ -6,8 +6,8 @@
 
 import platform/location
 import platform/notify
-import std/storage
-import std/time
+import platform/storage
+import platform/clock
 
 /// What the background updates and regions brought, newest first, kept on
 /// the device.
@@ -15,7 +15,7 @@ let locationLog: storage.Value<[string]> = storage.Value("location.log", [])
 
 fn logLocation(line: string) {
   print("services: location: {line}")
-  locationLog.value = (["{time.now().format("HH:mm:ss")} {line}"] + locationLog.value).prefix(50)
+  locationLog.value = (["{clock.now().format("HH:mm:ss")} {line}"] + locationLog.value).prefix(50)
 }
 
 /// Follows the background updates and the regions' crossings: from the

@@ -217,7 +217,7 @@ func TestInstaller(t *testing.T) {
 		if v == "1.0.1" {
 			src = translated
 		}
-		c := exec.Command("go", "run", "./cmd/asuka", "build", "--platform", "windows", "--arch", w.arch, "--version", v, "--package", "installer", "-o", out, src)
+		c := exec.Command("go", "run", "./cmd/asuka", "build", "--target", "windows", "--arch", w.arch, "--version", v, "--package", "installer", "-o", out, src)
 		c.Dir, c.Env = root, append(os.Environ(), "ASUKA_WINDOWS_CERT=")
 		if b, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("asuka build %s: %v\n%s", v, err, b)

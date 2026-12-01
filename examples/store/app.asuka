@@ -6,7 +6,7 @@
 // can't: on the iOS simulator, run it built, selling from its StoreKit
 // configuration file (Products.storekit, asuka.toml's ios.storekit):
 //
-//   asuka dev --platform ios --no-hot examples/store
+//   asuka dev --target ios --no-hot examples/store
 //
 // On Android, upload a build to Play's internal track with the same
 // products, and install it as a license tester.

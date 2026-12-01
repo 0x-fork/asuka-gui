@@ -277,7 +277,7 @@ func (fs *flagSet) printFlags(w io.Writer) {
 }
 
 // unquote takes the name of f's value out of the backquotes in its
-// usage, as Go's flag package does: "the `platform` to run on" names it
+// usage, as Go's flag package does: "the `target` to run on" names it
 // platform. A flag without one names it after its long name.
 func unquote(f *cliFlag) (arg, usage string) {
 	usage = f.usage

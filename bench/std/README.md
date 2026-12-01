@@ -35,7 +35,7 @@ k times less one doing it once, over k − 1, its setup cancelled out (k
 is `-reps`, more where the setup is long beside the work).
 
 The HTTP servers are timed apart: `asuka-http/` (its own program, so
-the benchmarks above don't link std/http), and Go's and Bun's `serve
+the benchmarks above don't link platform/http), and Go's and Bun's `serve
 <port>`, answer `GET /hello` (text) and `GET /json`; `go/load` drives
 one with keep-alive connections:
 
@@ -291,7 +291,7 @@ generator on the same machine:
 
 | server | /hello req/s | p50 | p99 | /json req/s | p50 | p99 |
 |---|---:|---:|---:|---:|---:|---:|
-| Asuka (std/http) | 105,291 | 456 µs | 937 µs | 107,126 | 460 µs | 750 µs |
+| Asuka (platform/http) | 105,291 | 456 µs | 937 µs | 107,126 | 460 µs | 750 µs |
 | Go (net/http) | 93,730 | 526 µs | 941 µs | 89,415 | 542 µs | 1.12 ms |
 | Bun (Bun.serve) | 110,819 | 396 µs | 877 µs | 114,095 | 383 µs | 847 µs |
 
@@ -570,11 +570,11 @@ Asuka arithmetic, a struct and a call a step), lines and stdout
 (1.03×, each 1.01× and 1.04× its instructions: a Stream handing each
 line on, and the writes' system calls).
 
-## stdout through std/os's Writer (2026-11-20)
+## stdout through platform/os's Writer (2026-11-20)
 
 stdout's Asuka program pushed each line into an array and wrote
 `block.joined("")` every 1,024 lines: a string on the heap a line, and
-the join's copy. It now writes through `os.writer(.stdout)`, std/os's
+the join's copy. It now writes through `os.writer(.stdout)`, platform/os's
 buffered writer, the counterpart of the Go program's `bufio.Writer`
 (Go's and Bun's programs are as they were):
 

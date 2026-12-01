@@ -115,6 +115,9 @@ func (b *fb) stmt(it syntax.Item) {
 			b.jmp(end)
 			b.f.Place(next)
 		}
+		if mi := b.l.info.Matches[s]; mi != nil && mi.Rethrow {
+			b.rethrow(subj) // a caught error no arm takes (a fault)
+		}
 		b.f.Place(end)
 	case *syntax.DoStmt:
 		b.doStmt(s)
@@ -336,7 +339,7 @@ func (b *fb) patternAlways(p syntax.Pattern) bool {
 }
 
 // matchArms are the arms of a match that may run as this instantiation
-// is compiled: @platform's (platformArms), without those whose type test
+// is compiled: @target's (platformArms), without those whose type test
 // never passes, up to the first whose always does (without a guard).
 func (b *fb) matchArms(subject syntax.Expr, arms []*syntax.MatchArm) []*syntax.MatchArm {
 	arms = b.l.platformArms(subject, arms)
@@ -382,7 +385,7 @@ func (b *fb) ifStmt(s *syntax.IfStmt) {
 		return
 	}
 	if f := b.l.foldCond(s.Cond); f.known {
-		// Only the branch @platform takes.
+		// Only the branch @target takes.
 		b.effects(f)
 		if f.val {
 			b.openScope()

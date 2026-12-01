@@ -2,7 +2,7 @@
 // exit: 130
 // Ctrl-C ends a program whose main is async as main's cancellation: its
 // defers run, then every other task's, and the code is 130.
-import std/os
+import platform/os
 
 async fn background() {
   defer { print("background stopped") }

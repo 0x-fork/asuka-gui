@@ -11,8 +11,8 @@ browser's own (`<button>`, `<input>`, `<select>`, `<progress>`,
 readers come with them.
 
 ```sh
-asuka dev --platform web examples/counter       # serves it and opens it in your browser; reloads as you save
-asuka build --platform web examples/counter     # a static site, in examples/counter/dist/web
+asuka dev --target web examples/counter         # serves it and opens it in your browser; reloads as you save
+asuka build --target web examples/counter       # a static site, in examples/counter/dist/web
 ```
 
 Both need [Zig](https://ziglang.org/download) installed, to build for
@@ -21,9 +21,9 @@ WebAssembly.
 What follows says what the web does, and, where a browser can't do what
 a phone does, what happens instead.
 
-## asuka dev --platform web
+## asuka dev --target web
 
-`asuka dev --platform web` builds the player once, serves the page at
+`asuka dev --target web` builds the player once, serves the page at
 `http://localhost:8790/` (or a free port) and opens it. Each save
 compiles the app again, in milliseconds, and the page loads the new
 version in place, keeping the app's state, as the other platforms'
@@ -32,7 +32,7 @@ ms, 3 states kept`). The app's output and the page's errors print in the
 terminal; a save that doesn't compile, or an error the app didn't
 catch, shows over the page ([Errors over the
 app](development.md#errors-over-the-app)). A change to `asuka.toml`, the assets or a
-native package's JavaScript reloads the page (the app starts again).
+platform package's JavaScript reloads the page (the app starts again).
 
 The flags, beside `asuka dev`'s own (`--lang`, `--dir`, `-v`):
 
@@ -42,9 +42,9 @@ The flags, beside `asuka dev`'s own (`--lang`, `--dir`, `-v`):
 - `--no-open`: don't open the browser.
 - `--once`: serve, without watching.
 
-## asuka build --platform web
+## asuka build --target web
 
-`asuka build --platform web` builds the app as WebAssembly and makes a
+`asuka build --target web` builds the app as WebAssembly and makes a
 static site in `dist/web`:
 
 - `index.html` and `manifest.webmanifest` (a web app manifest, so a
@@ -52,7 +52,7 @@ static site in `dist/web`:
   `icon`, with a favicon and iOS's home screen icon);
 - the app, `asuka.<digest>.wasm`, optimized and stripped;
 - Asuka's own files in `asuka/<digest>/` (with SQLite's WebAssembly
-  module, for an app that imports `std/sqlite`), and its native
+  module, for an app that imports `platform/sqlite`), and its platform
   packages' scripts;
 - the app's service worker, `sw.js`, beside `index.html` (its scope is
   the site's folder): it keeps the site's files, so the app starts
@@ -98,12 +98,12 @@ a CDN) starts it at the first load.
 
 A build works offline, as an installed app does. The first time its
 page loads, its service worker keeps the site's files in the browser's
-storage: the page, the WebAssembly, Asuka's scripts and the native
+storage: the page, the WebAssembly, Asuka's scripts and the platform
 packages', the manifest, the icons and the app's `assets/`. From then
 on the page and its files load from there before the network, at any
 of the app's addresses (a [router](#addresses-and-history)'s too), so
 the app starts with no network, and sooner with one. What the app asks
-the network for as it runs isn't kept: `std/http`'s requests, an
+the network for as it runs isn't kept: `platform/http`'s requests, an
 `Image` from a URL and `version.json` go to the network as they would
 without a worker.
 
@@ -138,7 +138,7 @@ The worker then keeps nothing, and deletes what an earlier build kept:
 the browser loads the site's files from the server each time, as its
 HTTP cache allows. Every browser that opens the app once downloads all
 of `assets/`, so keep large files (videos, archives) out of it, or
-offline off. `asuka dev --platform web` keeps nothing either: each save
+offline off. `asuka dev --target web` keeps nothing either: each save
 loads in place.
 
 ## Addresses and history
@@ -178,7 +178,7 @@ screen.
 
 A reload or a pasted link asks the server for the address itself
 (`/app/chat/7`), which has no file: the server must answer with the
-app's `index.html`. `asuka dev --platform web` does. For the static
+app's `index.html`. `asuka dev --target web` does. For the static
 site:
 
 | | |
@@ -196,7 +196,7 @@ site:
 
 The environment a web app sees (`environment()`) is the browser's:
 
-- `platform` is `.web`.
+- `target` is `.web`.
 - The size is the page's (or the element's the app is in), and changes
   as the window does; the size classes are Material's, from the width.
 - The safe area is the page's (`env(safe-area-inset-*)`: a phone's notch
@@ -263,7 +263,7 @@ The environment a web app sees (`environment()`) is the browser's:
 
 ## The app's files
 
-The app's directory (`fs.appDir()`), with what `std/fs` writes there
+The app's directory (`fs.appDir()`), with what `platform/fs` writes there
 and the crash record, is kept: its files are loaded from the browser's
 storage (IndexedDB) before the app starts and written back a moment
 after they change, and as the page is hidden or closed. Tabs of the app share them: a tab's writes reach the others,
@@ -281,7 +281,7 @@ top-level `let`s made without a UI: a value they make, as a database
 opened at the top level, is that worker's own. A worker has a copy of
 the app's files: what the page changed goes with the next block it
 runs, and what the block changed comes back with its result, as one
-more writer (the last to write a file keeps it). `std/sqlite`'s
+more writer (the last to write a file keeps it). `platform/sqlite`'s
 databases are the page's: a block can't use them.
 
 The browser keeps an origin's storage until the user clears it, or, when
@@ -291,10 +291,10 @@ to the home screen).
 
 ## SQLite
 
-`std/sqlite` works as on the other platforms, live queries included.
+`platform/sqlite` works as on the other platforms, live queries included.
 It's the same SQLite and the same library of Asuka's, built to
-WebAssembly (`asqlite.wasm`, which `asuka dev --platform web` and `asuka
-build --platform web` build for the apps that import `std/sqlite`). It
+WebAssembly (`asqlite.wasm`, which `asuka dev --target web` and `asuka
+build --target web` build for the apps that import `platform/sqlite`). It
 runs in a worker of the page's, which keeps the databases of the app's
 data directory in the browser's origin private file system: a database
 isn't loaded into memory whole, and a commit is on disk when it returns.
@@ -318,7 +318,7 @@ What differs:
   another tab's writes (as another process's, natively: `db.changed()`
   runs them again).
 - A database is a file of the worker's, not of the page's file system:
-  `std/fs` doesn't see it. A database anywhere but the data directory
+  `platform/fs` doesn't see it. A database anywhere but the data directory
   (`/tmp`) lasts as long as the page.
 - Without the origin private file system (a page that isn't served over
   `https` or from `localhost`, as `asuka dev --lan`'s; some browsers'
@@ -334,10 +334,9 @@ of SQLite's module, to `start`: `"asuka/<digest>/lib/asqlite.wasm"`, the
 build's file. The worker's script is Asuka's (`sqlite-worker.js`, beside
 `asuka.js`).
 
-## Native modules
+## The platform SDK in a browser
 
-What the standard library's and the platform SDK's packages do in a
-browser:
+What the platform SDK's packages do in a browser:
 
 - `platform/secure`: the values are encrypted (AES-GCM) with a key the
   browser keeps and won't let out (a non-extractable WebCrypto key), in
@@ -705,18 +704,18 @@ app({ text: "Hello from the page" }); // on message
 `platform/js` runs its script in a hidden sandboxed frame of an origin of its
 own, so it can't reach the app's page or storage.
 
-## Native code
+## Platform packages
 
-A [native package](native.md) declares its modules and views in Asuka
-(`native interface`, `native component`); on the web, each is
-implemented in its `web/` directory's JavaScript. `asuka native
+A [platform package](native.md) declares its modules and views in Asuka
+(`platform interface`, `platform component`); on the web, each is
+implemented in its `web/` directory's JavaScript. `asuka platform
 generate` writes `<package>.asuka.js` (and `<package>.decl.asuka.js`,
 its enums and errors), which imports the package's own `<package>.js`:
 an ES module exporting a `make<Name>` function per module and view. For
 `examples/media/segmented`'s view,
 
 ```asuka
-pub native component Segmented(items: [string]) {
+pub platform component Segmented(items: [string]) {
   prop selected: int = 0
   event changed(index: int)
 }
@@ -747,7 +746,7 @@ reloads the page when one changes.
 
 ## Embedding
 
-The page `asuka build --platform web` makes runs the app full page. To run it in an
+The page `asuka build --target web` makes runs the app full page. To run it in an
 element of a page of your own, load Asuka's loader and start the app
 in it; it then follows the element's size:
 

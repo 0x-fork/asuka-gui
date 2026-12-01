@@ -79,9 +79,9 @@ fn paceIcon(p: Pace) -> svg.Icon = match p {
 /// will go before the reset in the forecast's color; the rest the track;
 /// a stop dot at its end. The parts are apart by a gap.
 component Meter(w: Window) {
-  let pace = w.forecast(clock).pace
+  let pace = w.forecast(tick).pace
   let used = min(w.used, 100)
-  let next = if pace == .unknown { used } else { min(w.forecast(clock).atReset, 100) }
+  let next = if pace == .unknown { used } else { min(w.forecast(tick).atReset, 100) }
   let filled = if showUsed.value { used } else { 100 - next }
   let burn = next - used
   let track = if showUsed.value { 100 - next } else { used }
@@ -190,10 +190,10 @@ fn dot(at: (float, float), r: float) -> Path {
 component UsageChart(w: Window) {
   state size = Frame()
 
-  let pace = w.forecast(clock).pace
+  let pace = w.forecast(tick).pace
   let label = (t: time.Time) => if w.period() < 24h { t.format("HH:mm") } else { t.format("MMM d") }
-  let start = (w.resets ?? clock) - w.period()
-  let now = points(w, clock, max(size.width, 1), max(size.height, 1)).last()!
+  let start = (w.resets ?? tick) - w.period()
+  let now = points(w, tick, max(size.width, 1), max(size.height, 1)).last()!
 
   Column {
     gap: 8
@@ -212,7 +212,7 @@ component UsageChart(w: Window) {
         stroke: .separator
       }
       Shape((width, height) => {
-        let pts = points(w, clock, width, height)
+        let pts = points(w, tick, width, height)
         let (lastX, _) = pts.last()!
         let (firstX, _) = pts[0]
         return polyline(pts).line(lastX, height - pad).line(firstX, height - pad).close()
@@ -220,7 +220,7 @@ component UsageChart(w: Window) {
         style: fill
         fill: Color.accent.opacity(0.15)
       }
-      Shape((width, height) => polyline(points(w, clock, width, height))) {
+      Shape((width, height) => polyline(points(w, tick, width, height))) {
         style: fill
         stroke: .accent
         lineWidth: 3
@@ -230,8 +230,8 @@ component UsageChart(w: Window) {
       // The forecast, in its pace's color.
       if pace != .unknown {
         Shape((width, height) => {
-          let (x0, y0) = points(w, clock, width, height).last()!
-          let (x1, y1) = forecastEnd(w, clock, width, height)
+          let (x0, y0) = points(w, tick, width, height).last()!
+          let (x1, y1) = forecastEnd(w, tick, width, height)
           return Path().move(x0, y0).line(x1, y1)
         }) {
           style: fill
@@ -240,12 +240,12 @@ component UsageChart(w: Window) {
           lineCap: .round
           dash: [7, 7]
         }
-        Shape((width, height) => dot(forecastEnd(w, clock, width, height), 5)) {
+        Shape((width, height) => dot(forecastEnd(w, tick, width, height), 5)) {
           style: fill
           fill: paceColor(pace)
         }
       }
-      Shape((width, height) => dot(points(w, clock, width, height).last()!, 8)) {
+      Shape((width, height) => dot(points(w, tick, width, height).last()!, 8)) {
         style: fill
         fill: .accent
         stroke: .secondaryGroupedBackground
@@ -268,7 +268,7 @@ component UsageChart(w: Window) {
         font: .footnote
         color: .secondaryLabel
       }
-      Text(label(w.resets ?? clock)) {
+      Text(label(w.resets ?? tick)) {
         font: .footnote
         color: .secondaryLabel
       }

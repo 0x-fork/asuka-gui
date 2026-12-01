@@ -206,14 +206,14 @@ func (l *aloader) load(files []*syntax.SourceFile) error {
 
 func (l *aloader) iface(d *syntax.InterfaceDecl, index uint32) (*Interface, error) {
 	if len(d.TypeParams) > 0 {
-		return nil, l.errorf(d, "a native interface isn't generic")
+		return nil, l.errorf(d, "a platform interface isn't generic")
 	}
 	it := &Interface{Name: d.Name.Name, Index: index, MainThread: tagged(d, "mainThread"), Doc: docOf(d)}
 	n := uint32(0)
 	for _, m := range d.Members {
 		fd, ok := m.(*syntax.FuncDecl)
 		if !ok {
-			return nil, l.errorf(m, "a native interface has methods only")
+			return nil, l.errorf(m, "a platform interface has methods only")
 		}
 		n++
 		meth := &Method{Name: exported(fd.Name.Name), Index: n, Context: fd.Async.IsValid(), Error: true,
@@ -258,7 +258,7 @@ func (l *aloader) view(d *syntax.ComponentDecl) (*View, error) {
 			switch it := it.(type) {
 			case *syntax.PropDecl:
 				if it.Type == nil {
-					return nil, l.errorf(it, "a native component's prop says its type")
+					return nil, l.errorf(it, "a platform component's prop says its type")
 				}
 				t, err := l.typ(it.Type, false)
 				if err != nil {
@@ -278,7 +278,7 @@ func (l *aloader) view(d *syntax.ComponentDecl) (*View, error) {
 				}
 				v.Events = append(v.Events, &Field{Name: exported(it.Name.Name), Type: &Type{Kind: Func, Func: ft}, Doc: docOf(it)})
 			default:
-				return nil, l.errorf(it, "a native component declares props and events only")
+				return nil, l.errorf(it, "a platform component declares props and events only")
 			}
 		}
 	}

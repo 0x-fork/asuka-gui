@@ -19,7 +19,7 @@ const edsApp = `
 import platform/calendar
 import platform/contacts
 import platform/host
-import std/fs
+import platform/fs
 import std/time
 
 fn titles(es: [calendar.Event]) -> string = es.map(e => e.title).joined(",")

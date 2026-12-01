@@ -161,12 +161,12 @@ component Badge {
 ## パッケージ
 
 ```asuka check
-import std/time
+import platform/clock
 
-let today = time.now().format("EEE d MMM")
+let today = clock.now().format("EEE d MMM")
 ```
 
-`pub` を付けた宣言はほかのパッケージから見えます。標準ライブラリ（`std/…`）とプラットフォーム SDK（`platform/…`）は CLI に同梱されているので、import するだけで使えます。`tray_linux.asuka` という名前のファイルは Linux でだけパッケージに含まれ、`@platform == .linux` は定数なので、あるプラットフォーム向けのコードはほかのプラットフォームのビルドに入りません。`@debug` は `asuka dev` では true で、開発専用のコードはリリースビルドに入りません。[ファイル、パッケージ、インポート](language/packages.md)、[標準ライブラリとプラットフォーム SDK](stdlib.md)、[特定のプラットフォーム向けのコード](language/control-flow.md#特定のプラットフォーム向けのコード)、[開発ビルド向けのコード](language/control-flow.md#開発ビルド向けのコード)を参照してください。
+`pub` を付けた宣言はほかのパッケージから見えます。標準ライブラリ（`std/…`）とプラットフォーム SDK（`platform/…`）は CLI に同梱されているので、import するだけで使えます。`tray_linux.asuka` という名前のファイルは Linux でだけパッケージに含まれ、`@target == .linux` は定数なので、あるターゲット向けのコードはほかのターゲットのビルドに入りません。`@debug` は `asuka dev` では true で、開発専用のコードはリリースビルドに入りません。[ファイル、パッケージ、インポート](language/packages.md)、[標準ライブラリとプラットフォーム SDK](stdlib.md)、[特定のターゲット向けのコード](language/control-flow.md#特定のターゲット向けのコード)、[開発ビルド向けのコード](language/control-flow.md#開発ビルド向けのコード)を参照してください。
 
 ## テスト
 
@@ -187,6 +187,6 @@ test "adding counts" {
 
 ## 次に読むもの
 
-- [言語リファレンス](language/README.md)：型とそのメソッドから、スタイル、ナビゲーション、ネイティブコードまで、それぞれの全体。
+- [言語リファレンス](language/README.md)：型とそのメソッドから、スタイル、ナビゲーション、プラットフォームのコードまで、それぞれの全体。
 - [コンポーネント](components.md)：アプリを形作る要素。
 - [基本概念](concepts.md)：何が更新されるか、オーナー、メインスレッド。

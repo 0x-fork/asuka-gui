@@ -1,4 +1,4 @@
-// std/http's web uploads (std/http/web/http.js): parts sent as one Blob
+// platform/http's web uploads (platform/http/web/http.js): parts sent as one Blob
 // (the app's files by path), through XMLHttpRequest for its progress
 // where there's one, else fetch; a Sender's pieces streamed as fetch's
 // ReadableStream body (duplex: "half"), each taken before the next is
@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { makeTransport, makeSending } from "../../../std/http/web/http.js";
+import { makeTransport, makeSending } from "../../../sdk/http/web/http.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

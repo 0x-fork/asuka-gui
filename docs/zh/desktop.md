@@ -1,12 +1,12 @@
 # 桌面端
 
-除了窗口（iPad 上也能打开）和菜单栏（见[导航](navigation.md#窗口)），桌面端还有许多手机上没有的东西：托盘图标和程序坞（Dock）菜单、浮出面板、在后台常驻的应用、全局快捷键、面板与启动器、查找已安装的应用、鼠标穿透窗口、文件对话框与文件管理器、应用打开的文件、单实例、退出、最近使用的文档、基于文档的应用、登录时启动、自动更新、撤销与重做、指针的形状、“正在播放”与媒体键、显示器、电源、应用图标上的进度，以及系统外观。表格与大纲这类桌面端的列表，见[组件](components.md#表格与大纲)。如果想跟踪文件和文件夹的变化（比如应用正在展示的文件夹，或其他应用保存的文档），请参阅[监视文件](data.md#监视文件stdwatch)，这项功能在手机和 Web 上也有。
+除了窗口（iPad 上也能打开）和菜单栏（见[导航](navigation.md#窗口)），桌面端还有许多手机上没有的东西：托盘图标和程序坞（Dock）菜单、浮出面板、在后台常驻的应用、全局快捷键、面板与启动器、查找已安装的应用、鼠标穿透窗口、文件对话框与文件管理器、应用打开的文件、单实例、退出、最近使用的文档、基于文档的应用、登录时启动、自动更新、撤销与重做、指针的形状、“正在播放”与媒体键、显示器、电源、应用图标上的进度，以及系统外观。表格与大纲这类桌面端的列表，见[组件](components.md#表格与大纲)。如果想跟踪文件和文件夹的变化（比如应用正在展示的文件夹，或其他应用保存的文档），请参阅[监视文件](data.md#监视文件platformwatch)，这项功能在手机和 Web 上也有。
 
 上面每一项都是平台 SDK（或标准库）里的一个包，或是 prelude 里的一个元素或函数，在 Mac、Windows 和 Linux 上都能用。手机或浏览器上没有某项功能时，会明确告诉你不支持（抛出 `unsupported`、`notAvailable` 错误，或者 `supported()` 为 false），或者什么也不显示，这样应用就可以只在支持的平台上提供它。
 
 ## 桌面应用是怎么构成的
 
-在 Mac 上，应用是 `Name.app` 里的一个可执行文件，和 iOS 应用一样，原生包的 Swift 也构建在里面。它只针对一种架构：Apple 芯片，或者用 `--arch amd64` 构建的 Intel（不会把两者合成一个通用二进制，那样体积会翻倍）。在 Windows 和 Linux 上，一个应用就是一个可执行文件；在 Windows 上，应用的图标、清单和版本信息也直接打包进去。在任何系统上都能构建 Windows 和 Linux 应用（借助 Zig），也不需要安装 GTK。每个桌面应用都带有来自 `asuka.toml` 的应用设置（`asuka-app.json`：名称、ID、版本、强调色、URL scheme、文件类型、更新）：
+在 Mac 上，应用是 `Name.app` 里的一个可执行文件，和 iOS 应用一样，平台包的 Swift 也构建在里面。它只针对一种架构：Apple 芯片，或者用 `--arch amd64` 构建的 Intel（不会把两者合成一个通用二进制，那样体积会翻倍）。在 Windows 和 Linux 上，一个应用就是一个可执行文件；在 Windows 上，应用的图标、清单和版本信息也直接打包进去。在任何系统上都能构建 Windows 和 Linux 应用（借助 Zig），也不需要安装 GTK。每个桌面应用都带有来自 `asuka.toml` 的应用设置（`asuka-app.json`：名称、ID、版本、强调色、URL scheme、文件类型、更新）：
 
 | | 应用 | 设置 |
 |---|---|---|
@@ -270,7 +270,7 @@ component Meters {
 
 ```asuka
 import platform/dialog
-import std/fs
+import platform/fs
 import platform/shell
 
 async fn export(notes: string) throws {
@@ -374,7 +374,7 @@ app {
 }
 ```
 
-`asuka update keygen` 生成密钥对；`asuka.toml` 中的 `updates` 指定发布的位置（GitHub Releases、S3 存储桶、任意 HTTPS 目录，或者你自己的服务器）；`asuka publish --platform mac`（或 `windows`、`linux`）负责构建、签名和上传（见[发布](shipping.md#自动更新)）。下载更新和把它放到位由应用自己完成：Mac 应用的新 bundle 会等应用退出后再替换；Windows 和 Linux 则在应用运行时就替换它的文件（AppImage 替换的是 AppImage 文件本身）。通过系统软件包（`.deb`、`.rpm`）、Flatpak、Snap、MSIX 或应用商店安装的应用由它们负责更新，`await update.unsupported()` 会反映这一点；手机上返回 `.notAvailable`。在 Web 上，如果页面比网站上的版本旧，会提示用户重新加载。
+`asuka update keygen` 生成密钥对；`asuka.toml` 中的 `updates` 指定发布的位置（GitHub Releases、S3 存储桶、任意 HTTPS 目录，或者你自己的服务器）；`asuka publish --target mac`（或 `windows`、`linux`）负责构建、签名和上传（见[发布](shipping.md#自动更新)）。下载更新和把它放到位由应用自己完成：Mac 应用的新 bundle 会等应用退出后再替换；Windows 和 Linux 则在应用运行时就替换它的文件（AppImage 替换的是 AppImage 文件本身）。通过系统软件包（`.deb`、`.rpm`）、Flatpak、Snap、MSIX 或应用商店安装的应用由它们负责更新，`await update.unsupported()` 会反映这一点；手机上返回 `.notAvailable`。在 Web 上，如果页面比网站上的版本旧，会提示用户重新加载。
 
 ## 最近使用的文档
 

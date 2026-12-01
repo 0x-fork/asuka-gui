@@ -33,7 +33,7 @@ action:)`, `refresh`, `scrollTo`, `back`, `dismiss`, `pickDate`, `pickRange`, `r
 
 Tests go in any file, and in a package's **test files**, whose names
 end in `_test.asuka` (`parser_test.asuka`; `tray_linux_test.asuka` for
-one platform). A test file's declarations and imports, its fixtures and
+one target). A test file's declarations and imports, its fixtures and
 helpers, are part of the package only when its own tests run (`asuka
 test`, `asuka check`, an editor): a build has none of them, nor any
 `test`, `bench` or `preview` block ([Previews](components.md#previews)),

@@ -1,4 +1,4 @@
-// std/http's uploads against internal/testserver (BASE: its URL), on
+// platform/http's uploads against internal/testserver (BASE: its URL), on
 // the desktops' C: a file of 256 MiB read from disk as it's sent (its
 // bytes and SHA-256 as the server counted them: BIG_SHA; on Linux, the
 // most memory the process takes meanwhile), progress, a multipart form, a
@@ -8,8 +8,8 @@
 // is written at the end (what a Windows test waits for).
 import std/crypto
 import std/encoding
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 let base = "BASE"
 let bigSHA = "BIG_SHA"

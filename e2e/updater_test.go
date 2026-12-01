@@ -75,7 +75,7 @@ func (f *updateFeed) build(t *testing.T, platform, version string) string {
 // changed).
 func (f *updateFeed) buildApp(t *testing.T, platform, version, dir string) string {
 	out := filepath.Join(t.TempDir(), "dist")
-	c := exec.Command("go", "run", "./cmd/asuka", "build", "--platform", platform, "--version", version, "-o", out, dir)
+	c := exec.Command("go", "run", "./cmd/asuka", "build", "--target", platform, "--version", version, "-o", out, dir)
 	c.Dir, c.Env = root(t), f.env
 	b, err := c.CombinedOutput()
 	if err != nil {

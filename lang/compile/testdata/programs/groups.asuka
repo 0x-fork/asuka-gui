@@ -1,0 +1,71 @@
+// exit: 1
+// A map's mapValues and filter, and an array's grouped(by:): the entries
+// in their order, keys of every kind (a bool's too: its keys were read as
+// values, and panicked), errors out of the closure caught, then one
+// uncaught.
+
+struct P {
+  name: string
+  age: int
+}
+
+fn parse(s: string) throws -> int = s.toInt() ?? throw Error("not a number: {s}")
+
+fn main() throws {
+  let ages = ["al": 30, "bo": 17, "cy": 45]
+  print(ages.mapValues(a => a + 1))
+  print(ages.mapValues(a => "{a} years"))
+  print(ages.filter((name, a) => a >= 18))
+  print(ages.filter((name, a) => name.hasPrefix("b")))
+  var counts: [int: int] = [:]
+  counts[3] = 9
+  counts[1] = 2
+  counts.remove(3)
+  counts[7] = 4
+  print(counts.mapValues(c => c * 10))
+  print(counts.filter((k, c) => k > 1))
+  let empty: [string: int] = [:]
+  print(empty.mapValues(x => x))
+  print(empty.filter((k, v) => true))
+  let people = [P(name: "al", age: 30), P(name: "bo", age: 17), P(name: "cy", age: 45), P(name: "di", age: 17)]
+  print(people.grouped(by: p => p.age))
+  print(people.grouped(by: p => p.age >= 18).mapValues(ps => ps.map(p => p.name)))
+  print(["one", "two", "three", "four"].grouped(by: w => w.count()))
+  let bits: [u8] = [1, 2, 3, 4]
+  print(bits.grouped(by: b => b % 2 == 0))
+  let k = 10
+  print([1, 2, 3].grouped(by: x => x * k).filter((key, xs) => key > 10))
+  do {
+    print(try ["1", "x"].grouped(by: s => try parse(s)))
+  } catch e {
+    print("caught: {e.message}")
+  }
+  do {
+    print(try ["a": "1", "b": "y"].mapValues(s => try parse(s)))
+  } catch e {
+    print("caught: {e.message}")
+  }
+  print(try ["a": "1", "b": "2"].filter((key, s) => try parse(s) > 1))
+  print(try ["a": "z"].filter((key, s) => try parse(s) > 1))
+}
+
+// Stdout:
+// ["al": 31, "bo": 18, "cy": 46]
+// ["al": "30 years", "bo": "17 years", "cy": "45 years"]
+// ["al": 30, "cy": 45]
+// ["bo": 17]
+// [1: 20, 7: 40]
+// [7: 4]
+// [:]
+// [:]
+// [30: [P(name: "al", age: 30)], 17: [P(name: "bo", age: 17), P(name: "di", age: 17)], 45: [P(name: "cy", age: 45)]]
+// [true: ["al", "cy"], false: ["bo", "di"]]
+// [3: ["one", "two"], 5: ["three"], 4: ["four"]]
+// [false: [1, 3], true: [2, 4]]
+// [20: [2], 30: [3]]
+// caught: not a number: x
+// caught: not a number: y
+// ["b": "2"]
+// Stderr:
+// error: not a number: z
+// …

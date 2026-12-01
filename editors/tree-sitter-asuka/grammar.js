@@ -21,14 +21,14 @@ const HARD_KEYWORDS = [
 // names everywhere else.
 const SOFT_KEYWORDS = [
   'app', 'bind', 'component', 'effect', 'enum', 'event', 'extern', 'interface',
-  'key', 'native', 'on', 'prop', 'provide', 'screen', 'state', 'store', 'struct',
+  'key', 'platform', 'on', 'prop', 'provide', 'screen', 'state', 'store', 'struct',
   'style', 'task', 'test', 'throws', 'type', 'use',
 ];
 
 // Words that are keywords only in one production; names elsewhere.
 const CONTEXTUAL = [
   'shader', 'at', 'static', 'variant', 'cleanup', 'with', 'release', 'private',
-  'bench', 'measure', 'preview',
+  'bench', 'measure', 'preview', 'pure',
 ];
 
 const PREC = {
@@ -342,7 +342,6 @@ module.exports = grammar({
 
     import_path: _ => token(seq(
       optional(choice('./', repeat1('../'))),
-      optional('@'),
       /[_\p{XID_Start}][\p{XID_Continue}]*([\-.][\p{XID_Continue}]+)*/,
       repeat(seq('/', /[_\p{XID_Start}0-9][\p{XID_Continue}]*([\-.][\p{XID_Continue}]+)*/)),
     )),
@@ -376,7 +375,7 @@ module.exports = grammar({
 
     component_declaration: $ => seq(
       optional($.visibility),
-      optional('native'),
+      optional('platform'),
       'component',
       field('name', $._ident),
       optional(field('type_parameters', $.type_parameters)),
@@ -472,7 +471,7 @@ module.exports = grammar({
 
     interface_declaration: $ => seq(
       optional($.visibility),
-      optional('native'),
+      optional('platform'),
       'interface',
       field('name', $._ident),
       optional(field('type_parameters', $.type_parameters)),
@@ -511,7 +510,7 @@ module.exports = grammar({
       optional(choice(
         'static',
         'extern',
-        seq('native', optional(seq('(', field('prefix', $.identifier), ')'))),
+        seq(optional('pure'), 'platform', optional(seq('(', field('prefix', $.identifier), ')'))),
       )),
       optional('async'),
       optional('mut'),
@@ -519,7 +518,7 @@ module.exports = grammar({
       field('name', $._name),
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.parameters),
-      optional('throws'),
+      optional(seq('throws', optional(seq('(', commaSep1($._type), ')')))),
       optional(seq('->', field('result', $._type))),
       optional(choice(
         field('body', $.block),
@@ -789,7 +788,7 @@ module.exports = grammar({
 
     boolean_literal: _ => choice('true', 'false'),
 
-    // @platform, @debug
+    // @target, @debug
     compile_time_constant: $ => seq('@', alias(token.immediate(IDENT), $.identifier)),
 
     // .gray, .ready(v): an implicit member.

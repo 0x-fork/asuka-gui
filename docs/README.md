@@ -148,15 +148,17 @@ the Android SDK and NDK) and a C compiler (the system's, or Zig).
 - [Programs](programs.md): command-line tools in Asuka (`fn main`):
   their arguments, flags and stdin, other programs run, an executable
   for each desktop, and the commands an app ships.
-- [Packages](packages.md): sharing code between apps: `asuka add`, the
-  npm registry, `asuka.lock`, publishing
+- [Packages](packages.md): sharing code between apps: pure packages and
+  platform packages, `asuka add` from a repository at a version,
+  publishing with a tag
 - [The standard library and the platform SDK](stdlib.md): the `std/...`
-  and `platform/...` packages, and what each one does on each platform.
+  packages, pure, and the `platform/...` packages that reach the device,
+  the system and the network, and what each one does on each platform.
 - [C from Asuka](c.md): calling C (the app's own, a library's, the
   system's) with `extern` declarations, `asuka.toml`'s `[c]`, a vendor's
   prebuilt libraries, and callbacks.
-- [Native code](native.md): native packages, typed modules and views
-  declared in Asuka and implemented in each platform's own project:
+- [Platform packages](native.md): typed modules and views
+  declared in Asuka and implemented in each target's own project:
   Swift on iOS and macOS, Kotlin on Android, JavaScript on the web, C
   on Windows and Linux.
 - [Development](development.md): `asuka dev` in depth on each platform,
@@ -170,7 +172,7 @@ the Android SDK and NDK) and a C compiler (the system's, or Zig).
   desktop apps' signed updates, and what
   `asuka.toml` says of the app.
 - [The web](web.md): the same app in a browser, as WebAssembly and the
-  page's DOM; `asuka dev --platform web`, a static site to deploy,
+  page's DOM; `asuka dev --target web`, a static site to deploy,
   embedding, and what it doesn't do yet.
 
 ## Reference
@@ -184,4 +186,4 @@ the Android SDK and NDK) and a C compiler (the system's, or Zig).
   use each.
 - [Language reference](language/README.md): the whole language, a topic
   a page: types and their built-in methods, declarations, components,
-  stores, async, errors, styles, navigation, native code and tests.
+  stores, async, errors, styles, navigation, platform code and tests.

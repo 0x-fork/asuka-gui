@@ -1,5 +1,5 @@
 // The passkey package's Kotlin for Android: a library module the Asuka CLI
-// builds into the apps that import the package (asuka native), with
+// builds into the apps that import the package (asuka platform generate), with
 // AndroidX's Credential Manager (Google Play services' passkeys below
 // Android 14). Each one's minSdk is 24 or lower.
 plugins {

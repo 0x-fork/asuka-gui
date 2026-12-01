@@ -652,7 +652,7 @@ test "checkable items stay open and flip" {
 }
 
 test "a menu by the keyboard, with typeahead and a submenu" {
-  let app = mount(MenuDemo(), platform: .macOS)
+  let app = mount(MenuDemo(), target: .macOS)
   app.tab()
   expect(app.focused() == "Actions", app.focused())
   app.pressKey("down")
@@ -682,7 +682,7 @@ test "a context menu opens on a long press" {
 }
 
 test "a menubar moves between its menus" {
-  let app = mount(MenuDemo(), platform: .macOS)
+  let app = mount(MenuDemo(), target: .macOS)
   app.tap("File")
   app.expect("New")
   app.hover("Edit")

@@ -1,14 +1,15 @@
 # Programs
 
-Besides apps and libraries, Asuka makes **programs**: command-line
+Besides apps and packages, Asuka makes **programs**: command-line
 tools, with no window and no views. A program is a package whose files
 declare `fn main()`, as Go's `package main` and Cargo's `src/main.rs`
-are. It's built as an app is: the same language, the same
-standard library (files, JSON, time, SQLite, HTTP...), compiled to a
-native executable for macOS, Windows and Linux.
+are. It's built as an app is: the same language, the same packages
+(`std/json` and `std/time`, `platform/fs`, `platform/http`,
+`platform/sqlite`...), compiled to a native executable for macOS,
+Windows and Linux.
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   let name = os.args().first() ?? "world"
@@ -26,8 +27,8 @@ asuka test              # its test blocks
 asuka build             # an executable, dist/greet
 ```
 
-`asuka new` makes an app, `asuka new --lib` a library, `asuka new
---bin` a program. A project that's an app can ship programs too, in
+`asuka new` makes an app, `asuka new --bin` a program, and `asuka pkg
+new` a package ([Packages](packages.md#making-a-package)). A project that's an app can ship programs too, in
 directories of their own: see [An app's programs](#an-apps-programs).
 
 ## main
@@ -40,7 +41,7 @@ views. Only the package a program is made of has an entry: a `main` in
 a package it imports is a function as any other.
 
 ```asuka
-import std/fs
+import platform/fs
 
 async fn main() throws {
   let text = try await spawn { try fs.readText("notes.txt") }
@@ -81,7 +82,7 @@ The program runs as follows:
   ending). Each is written at once; many lines go faster through a
   [writer](#many-lines-a-writer).
 
-## The process: std/os
+## The process: platform/os
 
 | Function | What it does |
 |---|---|
@@ -100,7 +101,7 @@ The program runs as follows:
 | `os.signals(kinds)` | the signals of kinds as they come (a `Stream<os.Signal>`: `.interrupt`, `.term`, `.hangup`), which then don't end the program |
 | `os.hostname()`, `os.pid()`, `os.ppid()` | the machine's name, the process's id and its parent's |
 | `os.user()` | who the process runs as: a `User` with `name`, `home`, `uid` and `gid` (`none` on Windows) |
-| `os.platform()`, `os.arch()` | the system and the CPU it runs on: a `Platform` (`.macOS`, `.windows`, `.linux`...) and an `os.Arch` (`.arm64`, `.amd64`...) |
+| `os.target()`, `os.arch()` | the system and the CPU it runs on: a `Target` (`.macOS`, `.windows`, `.linux`...) and an `os.Arch` (`.arm64`, `.amd64`...) |
 | `os.executable()` | the program's own file, an absolute path with its links resolved: what it ships beside itself is in `fs.dir(os.executable() ?? ".")` |
 
 ### Many lines: a writer
@@ -111,7 +112,7 @@ what's written in a buffer (64 KiB; `size:` sets it) and writes it out
 a block at a time, as Go's `bufio.Writer` and Rust's `BufWriter` do:
 
 ```asuka check
-import std/os
+import platform/os
 
 fn main() {
   let out = os.writer(.stdout)
@@ -148,7 +149,7 @@ what to do. `os.signals()` reads Ctrl-C and a terminate; `os.signals([.hangup])`
 the hangup a daemon takes to mean "read the config again".
 
 ```asuka check
-import std/os
+import platform/os
 
 async fn main() throws {
   let jobs = ["a", "b", "c"]
@@ -165,7 +166,7 @@ which Windows waits a few seconds. Phones and the web have no signals:
 the stream gives none.
 
 ```asuka
-import std/os
+import platform/os
 
 async fn main() throws {
   var total = 0
@@ -185,13 +186,13 @@ app's `os.args()` are its own process's.
 
 ## Command-line flags: std/flag
 
-`flag.parse<T>(os.args())` reads the command line into a `T`, from what
-the compiler knows of `T`: no table of flags to keep in step with the
-fields.
+`os.flags<T>()` reads the command line into a `T`, from what the
+compiler knows of `T`: no table of flags to keep in step with the
+fields. It's `platform/os`'s: the process's arguments, read by
+`std/flag`'s `flag.parse<T>(args)`, which is pure.
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 enum Unit { lines, words, bytes }
 
@@ -210,7 +211,7 @@ struct Options {
 }
 
 fn main() {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   print("{o.unit} in {o.files.count()} files, {o.jobs} at once")
 }
 ```
@@ -264,22 +265,22 @@ Options:
 
 What the parser can't take is a compile error at the field: a default
 that isn't written out (a function's result), a map, `-h` as a short
-name, a switch without a default. `flag.tryParse<T>(args)` is
-`parse`'s work without printing or exiting: it throws a
-`flag.FlagError` (`.help(text)`, `.version(text)`, `.usage(problem,
-usage, program)`); `flag.help<T>()` is the help.
+name, a switch without a default. `flag.parse<T>(args, program:)`
+reads the arguments it's given, without printing or exiting: it throws
+a `flag.FlagError` (`.help(text)`, `.version(text)`, `.usage(problem,
+usage, program)`), which `os.flags` prints before it exits; `flag.help<T>()`
+is the help.
 
 ### Commands
 
 An enum whose cases carry structs of options is a set of commands, as
-`git add` and `git commit` are: `flag.parse<Command>(args)`, or a field
+`git add` and `git commit` are: `os.flags<Command>()`, or a field
 of a struct of the enum's type, which comes after the struct's own
 options. A case's doc comment is its line in the help; `tool add
 --help` shows the command's own.
 
 ```asuka
-import std/flag
-import std/os
+import platform/os
 
 struct AddOptions {
   /// -f Add ignored files too.
@@ -310,7 +311,7 @@ struct Cli {
 }
 
 fn main() {
-  let cli = flag.parse<Cli>(os.args())
+  let cli = os.flags<Cli>()
   match cli.command {
     .add(o) => print("adding {o.paths}")
     .commit(o) => print("committing: {o.message}")
@@ -319,15 +320,15 @@ fn main() {
 }
 ```
 
-## Other programs: std/command
+## Other programs: platform/command
 
-`std/command` runs other programs. Their arguments are a list, passed
+`platform/command` runs other programs. Their arguments are a list, passed
 as they are, never through a shell: a file name with a space or a `;` is
 one argument. What blocks (reading a pipe, waiting for the end) happens
 on other threads, so the main thread doesn't wait.
 
 ```asuka
-import std/command
+import platform/command
 
 async fn main() throws {
   let out = try await command.run("git", ["status", "--short"])
@@ -373,17 +374,16 @@ It runs in programs and in desktop apps (macOS, Windows, Linux); an app
 on a phone or the web can't run other programs
 (`CommandError.unsupported`).
 
-## The terminal: std/term
+## The terminal: platform/term
 
-`std/term` styles what a program prints and asks the person at the
-terminal. This one makes a project: a name asked for, a question before
+`platform/term` is the terminal a program runs in: it styles what the
+program prints where the terminal shows it, and asks the person at it. This one makes a project: a name asked for, a question before
 it overwrites, and colors a `--color` flag can turn on or off.
 
 ```asuka check
-import std/flag
-import std/fs
-import std/os
-import std/term
+import platform/fs
+import platform/os
+import platform/term
 
 /// Makes a project.
 struct Options {
@@ -394,7 +394,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   term.setColors(o.color)
   let name = await term.prompt("Project name:", default: "demo") ?? "demo"
   let target = try fs.abs(o.dir ?? name)
@@ -415,10 +415,11 @@ Project name: [demo] notes
 
 - **Style.** `term.bold(text)`, `dim`, `italic`, `underline` and the
   eight colors (`red`, `green`, `yellow`, `blue`, `magenta`, `cyan`,
-  `white`, `black`) wrap text in the terminal's codes. `term.Style`
-  says several at once and is a value to keep: `let warn =
-  term.Style(color: .yellow, bold: true)`, then `warn.paint(text)`. It
-  has the bright colors (`.brightRed`) and a `background`. Styled text
+  `white`, `black`) wrap text in the terminal's codes. `std/text`'s
+  `Style` says several at once and is a value to keep: `let warn =
+  text.Style(color: .yellow, bold: true)`, then `term.paint(t, warn)`
+  (`warn.paint(t)` writes the codes whatever the terminal: it's pure).
+  It has the bright colors (`.brightRed`) and a `background`. Styled text
   inside styled text keeps its own style, and the outer one goes on
   after it.
 - **When styles show.** Only when the stream is a terminal, `NO_COLOR`
@@ -459,16 +460,17 @@ and the web there's no terminal: no styles, `prompt` gives `none` and
 A column lines up when each of its cells takes as many of the
 terminal's columns, which isn't what `count()` says: a Chinese,
 Japanese or Korean character, a fullwidth form and most emoji take two,
-a combining accent and a zero-width joiner none. `term.textWidth(text)`
-counts columns as terminals draw them, a grapheme cluster at a time
+a combining accent and a zero-width joiner none. `std/text`'s
+`text.width(t)` counts columns as terminals draw them, a grapheme cluster at a time
 (as Rust's unicode-width and `Bun.stringWidth` do), its escape codes
-none, so styled text measures as it shows. `term.padEnd`, `padStart`,
+none, so styled text measures as it shows. `text.padEnd`, `padStart`,
 `center`, `truncate` (an `…` where it's cut, never half a character)
 and `fit` (exactly a width: truncated, then padded, `align: .end` for
-numbers) work by it, and `term.table(rows)` lays a whole table out:
+numbers) work by it, and `text.table(rows)` lays a whole table out:
 
 ```asuka check
-import std/term
+import platform/term
+import std/text
 
 struct Row {
   name: string
@@ -482,7 +484,7 @@ fn main() {
   for r in rows {
     cells.push([r.name, r.city, "{r.score}"])
   }
-  print(term.table(cells, align: [.start, .start, .end], width: term.width()))
+  print(text.table(cells, align: [.start, .start, .end], width: term.width()))
 }
 ```
 
@@ -501,18 +503,17 @@ terminals show them unless they're set otherwise, and a tab or another
 control character none: expand tabs first. `std/flag`'s help lines its
 options up the same way.
 
-## Logging: std/log
+## Logging: platform/log
 
-`std/log` writes what a program does as it does it: lines at a level
+`platform/log` writes what a program does as it does it: lines at a level
 (`debug`, `info`, `warn`, `error`), each a message and fields that say
 what it was about. This one backs files up: `-v` shows each file, and
 `--json` writes lines for a machine to read.
 
 ```asuka check
-import std/flag
-import std/fs
-import std/log
-import std/os
+import platform/fs
+import platform/log
+import platform/os
 
 /// Copies files into a directory.
 struct Options {
@@ -527,7 +528,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   if o.verbose {
     log.setLevel(.debug)
   }
@@ -571,7 +572,7 @@ $ backup -v notes.md todo.md
   check, but its fields are still made, as any call's arguments are:
   put `if log.enabled(.debug) { … }` around those that take work.
 - **Formats.** At a terminal, the time (local) is dimmed and the level
-  colored, as `std/term` decides for stderr (`NO_COLOR`, `FORCE_COLOR`,
+  colored, as `platform/term` decides for stderr (`NO_COLOR`, `FORCE_COLOR`,
   `term.setColors`). `log.setFormat(.json)` writes a JSON object a line,
   as Go's `log/slog` does:
   `{"time":"2026-11-19T10:04:05.125+08:00","level":"INFO","msg":"copied","to":"backup","files":2}`;
@@ -589,9 +590,9 @@ A test finds the lines in `o.stderr()`, stamped by the test's clock
 (`2026-01-01 00:00:00.000` and on), and only `os.fake(env:)` sets
 `ASUKA_LOG` there.
 
-## Files and directories: std/fs
+## Files and directories: platform/fs
 
-A program reads and writes files with `std/fs`, as an app does
+A program reads and writes files with `platform/fs`, as an app does
 ([Data](data.md)), and finds them with what a command-line tool needs:
 
 - `fs.home()`: the user's home directory (`HOME`, `USERPROFILE` on
@@ -606,7 +607,7 @@ A program reads and writes files with `std/fs`, as an app does
   it doesn't go into; it doesn't go into links to directories either.
 
 ```asuka check
-import std/fs
+import platform/fs
 
 async fn main() throws {
   let root = try fs.abs(".")
@@ -623,7 +624,7 @@ async fn main() throws {
 The calls that touch the disk (`walk`, `readText`, `exists`...) block
 until the system answers: a large tree is walked in `spawn { }`, so
 the program's other tasks go on. A failure is an `FsError`, as for every
-call of `std/fs`: a directory it may not list is `.denied(path)`.
+call of `platform/fs`: a directory it may not list is `.denied(path)`.
 
 ### Large files, a part at a time
 
@@ -637,7 +638,7 @@ goes: `readLine()`, `read(count:)`, `readAll()`, `write(data)`,
 `.write` (from empty), `.append` and `.readWrite`.
 
 ```asuka check
-import std/fs
+import platform/fs
 
 /// Copies a log's error lines to another file, a line at a time.
 async fn main() throws {
@@ -665,19 +666,21 @@ and `fs.readLink(path)` make and read symbolic links, and an `Entry` says
 `mode` and `isLink`.
 
 ```asuka check
-import std/fs
+import platform/fs
 
 async fn testFiles() throws -> [string] = try await spawn { try fs.glob(r"src/**/*_{test,spec}.asuka") }
 ```
 
 ## Archives and compression: std/archive, std/compress
 
-`std/archive` lists, reads, extracts and makes zip and tar archives
-(`.zip`, `.tar`, `.tar.gz`), and `std/compress` compresses bytes and
-files with gzip (or zlib, or raw DEFLATE): `compress.encodeFile(from:
-log, to: log + ".gz")`. A file is read and written a piece at a time,
-so an archive of any size takes little memory, and the calls block
-while they work: make them in `spawn { }`.
+`std/archive` reads and makes zip and tar archives (`.zip`, `.tar`,
+`.tar.gz`) in bytes, and `std/compress` compresses bytes with gzip (or
+zlib, or raw DEFLATE); both are pure. Their file forms are
+`platform/fs`'s: `fs.listArchive`, `readFromArchive`, `extractArchive`
+and `createArchive`, and `fs.compressFile(from: log, to: log + ".gz")`
+and `decompressFile`. A file is read and written a piece at a time, so
+an archive of any size takes little memory, and the calls block while
+they work: make them in `spawn { }`.
 
 An archive from elsewhere is safe to extract: an entry that would land
 outside the directory (`../../.profile`, an absolute path, a path
@@ -686,18 +689,18 @@ through a link) throws `unsafePath` and nothing is written there, and
 zip bomb can't fill the disk.
 
 ```asuka check
-import std/archive
-import std/os
+import platform/os
+import platform/fs
 
 /// pack DIR OUT.zip: archives DIR. unpack ARCHIVE DIR: extracts it.
 async fn main() throws {
   let a = os.args()
   if a.count() == 3 && a[0] == "pack" {
-    try await spawn { try archive.create(a[2], from: a[1]) }
+    try await spawn { try fs.createArchive(a[2], from: a[1]) }
   } else if a.count() == 3 && a[0] == "unpack" {
-    let entries = try await spawn { try archive.list(a[1]) }
+    let entries = try await spawn { try fs.listArchive(a[1]) }
     print("{entries.count()} entries")
-    try await spawn { try archive.extract(a[1], to: a[2], limit: 8 << 30) }
+    try await spawn { try fs.extractArchive(a[1], to: a[2], limit: 8 << 30) }
   } else {
     eprint("usage: pack DIR OUT.zip | unpack ARCHIVE DIR")
     os.exit(2)
@@ -714,9 +717,8 @@ first error cancels the rest, and `all` throws it once they've stopped
 ([Async](language/async.md#async)).
 
 ```asuka check
-import std/flag
-import std/http
-import std/os
+import platform/http
+import platform/os
 
 /// Downloads pages, a few at a time.
 struct Options {
@@ -727,7 +729,7 @@ struct Options {
 }
 
 async fn main() throws {
-  let o = flag.parse<Options>(os.args())
+  let o = os.flags<Options>()
   let sizes = try await all(o.urls, u => try await http.get(u).body.count(), limit: o.jobs)
   for (u, n) in o.urls.zip(sizes) {
     print("{n}\t{u}")
@@ -745,7 +747,7 @@ is never sorted: each item is one O(log k) step
 
 ```asuka check
 import std/collections.{Heap}
-import std/os
+import platform/os
 
 // The ten words said most often on stdin, with their counts.
 fn main() {
@@ -772,7 +774,7 @@ piped in, is a `json.Value`: `json.parse(text)` reads any JSON as it is,
 
 ```asuka check
 import std/json
-import std/os
+import platform/os
 
 /// Prints what's at a path in the JSON on stdin: pick user.emails.0
 async fn main() throws {
@@ -823,8 +825,8 @@ Cake,1,4.25
 
 ```asuka check
 import std/csv
-import std/fs
-import std/os
+import platform/fs
+import platform/os
 import std/toml
 
 /// Totals the sales piped in, as a CSV.
@@ -924,7 +926,7 @@ in, include and extend each other by name, and those whose names end in
 `.html` are escaped:
 
 ```asuka
-import std/http
+import platform/http
 import std/template
 
 struct Note {
@@ -937,7 +939,7 @@ fn site(pages: template.Templates, notes: [Note]) -> http.Router = http.Router()
   .get("/notes", req => .html(try pages.render("templates/notes.html", ["notes": notes])))
 ```
 
-## A web service: std/http
+## A web service: platform/http
 
 `http.serve` makes a program an HTTP/1.1 server, as Go's `net/http`
 and `Bun.serve` do: each request goes to a handler, an async function
@@ -945,8 +947,8 @@ that returns a `Reply`. A `Router` sends requests to handlers by
 method and path, `:name` taking a segment of the path.
 
 ```asuka check
-import std/http
-import std/os
+import platform/http
+import platform/os
 
 struct Note {
   id: int
@@ -1040,9 +1042,9 @@ its key, PEM, as Let's Encrypt and `mkcert` write them, and each
 connection speaks TLS 1.2 or 1.3 ([TLS](#tls)).
 
 ```asuka check
-import std/fs
-import std/http
-import std/net
+import platform/fs
+import platform/http
+import platform/net
 
 async fn main() throws {
   let tls = try net.serverTLS(certificate: try fs.readText("cert.pem"), key: try fs.readText("key.pem"))
@@ -1062,9 +1064,9 @@ A handler is a function, so a test calls it, or the router, with a
 `Request`, no socket between: `let r = try await
 api.handle(http.Request(method: "GET", path: "/notes/1"))`.
 
-## Other protocols: std/net
+## Other protocols: platform/net
 
-`std/net` speaks what isn't HTTP: Redis, SMTP, a game's server, a
+`platform/net` speaks what isn't HTTP: Redis, SMTP, a game's server, a
 protocol of your own. It has TCP connections and servers, UDP
 datagrams and DNS lookups, as Go's `net`, Rust's `std::net` and Node's
 `net` and `dgram` do; every wait is async, the sockets' work on a
@@ -1072,8 +1074,8 @@ thread of the runtime's own. A line-based server keeps values a client
 sets:
 
 ```asuka check
-import std/net
-import std/os
+import platform/net
+import platform/os
 
 async fn main() throws {
   var values: [string: string] = [:]
@@ -1101,7 +1103,7 @@ async fn main() throws {
 And a client of it:
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connect("localhost", 7000, timeout: 5s)
@@ -1173,7 +1175,7 @@ is sent, and what's read and written from then on is a `Conn`'s, as
 above.
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connectTLS("example.com", 443, timeout: 10s)
@@ -1188,7 +1190,7 @@ IMAP's STARTTLS, PostgreSQL's SSLRequest) calls `startTLS` on its
 connection, in place:
 
 ```asuka check
-import std/net
+import platform/net
 
 async fn main() throws {
   let c = try await net.connect("mail.example.com", 587)
@@ -1259,12 +1261,12 @@ async fn main() throws {
 
 TLS is the same implementation on every platform (Mbed TLS), and an
 app that never calls it doesn't carry it. A web page has no sockets for
-it: `std/http` and `std/websocket` speak HTTPS and `wss:` there, and
+it: `platform/http` and `platform/websocket` speak HTTPS and `wss:` there, and
 everywhere else through each platform's own client.
 
 ### Private authorities and client certificates
 
-`std/http`'s requests and `std/websocket`'s connections check the
+`platform/http`'s requests and `platform/websocket`'s connections check the
 server as the system does, through each platform's own client. A server
 the system doesn't trust (an internal service whose certificate your
 company's authority signed, a test server) or one that asks for the
@@ -1273,8 +1275,8 @@ client's certificate takes TLS settings of the request's own,
 `stream`, `events` and `websocket.connect`.
 
 ```asuka check
-import std/fs
-import std/http
+import platform/fs
+import platform/http
 
 async fn main() throws {
   let tls = http.TLS(ca: try fs.readText("ca.pem"), certificate: try fs.readText("client.pem"), key: try fs.readText("client.key"))
@@ -1320,8 +1322,9 @@ in the PHC format other systems read), which runs on another thread:
 ```asuka check
 import std/crypto
 import std/encoding
-import std/http
-import std/os
+import platform/http
+import platform/os
+import platform/random
 
 struct Login {
   name: string
@@ -1343,7 +1346,7 @@ async fn main() throws {
     })
     .post("/signup", req => {
       let login = try req.json<Login>()
-      users[login.name] = try await crypto.hashPassword(login.password)
+      users[login.name] = try await crypto.hashPassword(login.password, salt: random.bytes(16))
       return .text("welcome", status: 201)
     })
     .post("/login", req => {
@@ -1369,7 +1372,7 @@ which schemes may check it, so a token's `alg` can't pick a weaker one:
 ```asuka check
 import std/crypto
 import std/encoding
-import std/http
+import platform/http
 import std/json
 
 struct Header {
@@ -1392,9 +1395,10 @@ async fn verified(token: string, jwksURL: string) throws -> bool {
 }
 ```
 
-- `crypto.seal(key, plaintext, additionalData:)` encrypts and
-  authenticates with XChaCha20-Poly1305 and a random nonce, which it
-  puts first; `open` gives the plaintext back, or throws
+- `crypto.seal(key, plaintext, nonce:, additionalData:)` encrypts and
+  authenticates with XChaCha20-Poly1305 and the nonce (24 random bytes,
+  `random.bytes(24)`: new for each message), which it puts first; `open`
+  gives the plaintext back, or throws
   `CryptoError.notAuthentic` when anything changed. `cipher:
   .aes256GCM` (or `.aes128GCM`, `.chaCha20Poly1305`) is for what other
   systems read; `sealWithNonce` and `openWithNonce` for a protocol that
@@ -1403,8 +1407,11 @@ async fn verified(token: string, jwksURL: string) throws -> bool {
   password; `hmac`, `hmacSHA256` and `hmacSHA512` sign with a shared key.
 - `hashPasswordBcrypt` and `verifyPassword` read bcrypt's `$2b$`, `$2a$`
   and `$2y$` too, for a database another system filled.
-- `newPrivateKey()` makes an ECDSA P-256 key (`kind: .ed25519`, P-384,
-  P-521); `sign` and `verify` take RSA (PKCS#1 v1.5 and PSS), ECDSA and
+- std/crypto is pure: a key, a nonce or a salt is given as random bytes,
+  `platform/random`'s `bytes(n)` (a key `random.bytes(32)`), so the same
+  input gives the same output, and a test can give fixed bytes.
+- `newPrivateKey(random:)` makes an ECDSA P-256 key (`kind: .ed25519`,
+  P-384, P-521) from 32 random bytes; `sign` and `verify` take RSA (PKCS#1 v1.5 and PSS), ECDSA and
   Ed25519 keys read from PEM (`publicKey`, `privateKey`), DER or a JWK,
   and give them back as `pem()` and `jwk()`.
 - `privateKey` reads OpenSSH's keys too (what `ssh-keygen` writes).
@@ -1414,16 +1421,17 @@ async fn verified(token: string, jwksURL: string) throws -> bool {
   `Proc-Type: 4,ENCRYPTED` keys, and OpenSSH's (bcrypt with AES or
   ChaCha20-Poly1305). A password that doesn't decrypt the key is
   `CryptoError.wrongPassword`; single DES, RC2 and RC4 are weak and
-  aren't read. `key.encryptedPEM(password:)` writes a key encrypted, as
-  OpenSSL 3 does (PBKDF2-HMAC-SHA256 of 600,000 iterations,
-  AES-256-CBC). Both take time on purpose, so a guess at the password
+  aren't read. `key.encryptedPEM(password:, random:)` writes a key
+  encrypted, as OpenSSL 3 does (PBKDF2-HMAC-SHA256 of 600,000
+  iterations, AES-256-CBC; 32 random bytes for its salt and IV). Both take time on purpose, so a guess at the password
   does too, and run on another thread. An app that reads no encrypted
   key carries none of their ciphers.
 
 ```asuka check
 import std/crypto
-import std/fs
-import std/os
+import platform/fs
+import platform/os
+import platform/random
 
 async fn main() throws {
   let text = try fs.readText("deploy_key")  // ssh-keygen -t ed25519 -f deploy_key
@@ -1431,7 +1439,7 @@ async fn main() throws {
   let signature = try crypto.sign(key, "release 1.4.0".bytes(), scheme: .ed25519)
   print(signature.count())  // 64
   // -----BEGIN ENCRYPTED PRIVATE KEY-----, for OpenSSL and the like
-  try fs.writeText("deploy_key.pem", await key.encryptedPEM(password: os.env("KEY_PASSWORD") ?? ""))
+  try fs.writeText("deploy_key.pem", try await key.encryptedPEM(password: os.env("KEY_PASSWORD") ?? "", random: random.bytes(32)))
 }
 ```
 - `md5` is for checksums a protocol asks for, not security; a CRC is
@@ -1469,14 +1477,14 @@ asuka build --target windows-arm64   # dist/windows-arm64/greet.exe
 another system than this computer's is built with Zig, as the desktop
 apps are. The executable stands alone, as far as the system allows: on
 Linux it's linked statically (musl, with Zig) unless what it uses loads the
-system's libraries (std/http's libsoup); on
+system's libraries (platform/http's libsoup); on
 Windows it needs only the system's DLLs; on macOS, the system's
 libraries.
 
 A package with platform code works in a program on every desktop:
-`std/http` sends its requests with URLSession on macOS, WinHTTP on
+`platform/http` sends its requests with URLSession on macOS, WinHTTP on
 Windows and libsoup on Linux, as in an app, with no window. SQLite
-(`std/sqlite`) is compiled into the executable, as into an app.
+(`platform/sqlite`) is compiled into the executable, as into an app.
 
 ### An app's programs
 
@@ -1494,7 +1502,7 @@ The program imports the project's packages relatively, as any package
 does (`import ../model`). `asuka run --bin notes` runs it (`--bin` can
 be left out when it's the only one), `asuka test` runs every
 program's tests with the app's, and `asuka build --bin notes` builds it
-alone. An app's program keeps its data where the app does (std/fs's
+alone. An app's program keeps its data where the app does (platform/fs's
 `appDir`, a SQLite database in it), so the two read and write the same;
 under development, `asuka run --bin` uses `asuka dev`'s.
 
@@ -1579,7 +1587,7 @@ the build, or none (a phone, the web, a test). `asuka dev` builds them
 as it starts and the app finds them there the same way:
 
 ```asuka
-import std/command
+import platform/command
 
 async fn startServer() throws -> command.Process {
   let server = command.bundled("notes-server") ?? "notes-server" // else on PATH
@@ -1595,7 +1603,7 @@ which gives it its arguments, its environment and its stdin, and keeps
 what it writes:
 
 ```asuka
-import std/os
+import platform/os
 
 fn main() {
   let name = os.args().first() ?? "world"
@@ -1619,7 +1627,7 @@ empty. `command.fake()`
 answers for other programs, which then don't run:
 
 ```asuka
-import std/command
+import platform/command
 
 test "reads git's branch" {
   let git = command.fake()
@@ -1641,9 +1649,9 @@ compiled to C, and `asuka test --cover` measures the program's code
 |---|---|---|---|---|
 | A program (`asuka build`) | yes | yes | yes | no |
 | `os.args`, `os.exit`, stdin | yes | yes | yes | an app: empty, `exit` throws |
-| `std/command` | yes | yes | yes | `unsupported` |
+| `platform/command` | yes | yes | yes | `unsupported` |
 | `std/flag` | yes | yes | yes | yes (it parses any list) |
-| `std/term` | yes | yes | yes | no terminal: no styles, `prompt` gives `none` |
-| `std/log` | stderr (an app: unified logging) | stderr (an app: the debugger's output) | stderr | unified logging, logcat, the browser's console |
+| `platform/term` | yes | yes | yes | no terminal: no styles, `prompt` gives `none` |
+| `platform/log` | stderr (an app: unified logging) | stderr (an app: the debugger's output) | stderr | unified logging, logcat, the browser's console |
 | `http.serve` | yes | yes | yes | a phone's app: while it runs; the web: `unsupported` |
-| `std/net` | yes | yes | yes | a phone's app: while it runs; the web: `unsupported` |
+| `platform/net` | yes | yes | yes | a phone's app: while it runs; the web: `unsupported` |

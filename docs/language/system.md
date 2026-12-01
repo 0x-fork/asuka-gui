@@ -47,9 +47,9 @@ component ShareLink(link: string) {
 }
 ```
 
-What code the app has on each platform is `@platform`'s, a constant
+What code the app has for each target is `@target`'s, a constant
 known as the app compiles ([Code for one
-platform](control-flow.md#code-for-one-platform)): `environment().platform`
+target](control-flow.md#code-for-one-target)): `environment().target`
 is the one a view runs on, tracked like the rest of its environment.
 
 `useKeys` and the `on…` registrations are items of a component's body

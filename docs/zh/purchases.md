@@ -131,7 +131,7 @@ storekit = "Products.storekit"
 
 `asuka dev` 为模拟器生成的构建会带上这个文件；由 `asuka dev` 启动时，它会像在 Xcode 的 scheme 里设置了这个文件的应用那样，从文件里售卖商品：价格、“询问购买”、交易失败和加速续期都由这个文件控制。其他构建从 App Store 的沙盒购买：用沙盒账户登录，或者安装 TestFlight 构建。
 
-**Android。** 把一个构建上传到内部测试轨道（`asuka publish --platform android --track internal`），在 Play 管理中心添加商品，把你的 Google 账号加入许可测试人员，然后通过测试轨道的链接安装这个构建。许可测试人员不会被真正扣款。
+**Android。** 把一个构建上传到内部测试轨道（`asuka publish --target android --track internal`），在 Play 管理中心添加商品，把你的 Google 账号加入许可测试人员，然后通过测试轨道的链接安装这个构建。许可测试人员不会被真正扣款。
 
 **Windows。** 在合作伙伴中心把应用与商店关联，并从商店安装（可以用软件包外部测试版来测试）。
 

@@ -16,7 +16,7 @@ test "rgb" {
   print(appearance.rgb(300, -1, 0) == #ff0000)
 }
 `)}, &Options{Packages: map[string]map[string][]byte{
-		"platform/appearance": {"a.asuka": []byte("pub native fn rgb(r: int, g: int, b: int) -> Color\n")},
+		"platform/appearance": {"a.asuka": []byte("pub platform fn rgb(r: int, g: int, b: int) -> Color\n")},
 	}})
 	if err := res.Err(); err != nil {
 		t.Fatal(err)

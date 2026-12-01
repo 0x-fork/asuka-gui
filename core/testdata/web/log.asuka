@@ -1,9 +1,9 @@
-// std/log on the web, run by web_node_test.go under Node: an app's lines
+// platform/log on the web, run by web_node_test.go under Node: an app's lines
 // go to the console by their level (console.debug and console.info to
 // stdout here, console.warn and console.error to stderr), each its
 // message and its fields: the console keeps its own time and level. The
 // page's log (asuka dev's terminal; run.mjs's here) gets them too.
-import std/log
+import platform/log
 
 component Main {
   task {

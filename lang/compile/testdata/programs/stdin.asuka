@@ -1,6 +1,6 @@
 // stdin: one\ntwo\r\nthree
 // exit: 0
-import std/os
+import platform/os
 
 async fn main() throws {
   print(os.readLine() ?? "none")

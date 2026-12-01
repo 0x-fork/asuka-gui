@@ -1,7 +1,7 @@
 # The Go core calls these through JNI.
 -keep class dev.asuka.AsukaRuntime { *; }
 -keep class dev.asuka.AsukaNative { *; }
-# Packages' typed modules (asuka native's AsukaModule objects), which the
+# Packages' typed modules (asuka platform generate's AsukaModule objects), which the
 # host finds by name, and the runtime JNI calls.
 -keep class * implements dev.asuka.AsukaModuleProvider { *; }
 -keep class dev.asuka.AsukaModules { *; }

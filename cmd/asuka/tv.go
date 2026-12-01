@@ -20,8 +20,8 @@ import (
 )
 
 // TVs (docs/tv.md): Apple TV is the iOS host built with tvOS's SDK
-// (--platform tvos: its own simulator, device builds and asset catalog,
-// the same app's code: @platform is .iOS there, and environment().tv
+// (--target tvos: its own simulator, device builds and asset catalog,
+// the same app's code: @target is .iOS there, and environment().tv
 // tells a TV); Android TV is the Android build, an app that declares
 // asuka.toml's tv.android a TV app too (the TV launcher's intent, a
 // banner, touch not required).

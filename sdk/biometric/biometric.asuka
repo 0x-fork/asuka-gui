@@ -54,7 +54,7 @@ pub enum BiometricError: Error {
 }
 
 /// The platform's authenticator.
-native interface Authenticator {
+platform interface Authenticator {
   async fn check() -> Status
   async fn authenticate(reason: string, cancel: string, noPasscode: bool)
 }

@@ -36,7 +36,7 @@ const devDebugDefault = 8791
 // keeping its state and views. It prints the players' logs, and how each
 // reload went.
 //
-// A module is a platform's (its packages' files for it, @platform's
+// A module is a platform's (its packages' files for it, @target's
 // branches): the loop's player's (app.platform), and each other
 // platform's a player connects from (one asuka dev serves an iPhone and
 // an emulator at once), compiled when the first of them says hello and

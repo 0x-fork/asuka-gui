@@ -489,7 +489,7 @@ fn statusOf(w: StoreStatus) -> SubscriptionStatus = SubscriptionStatus(productId
 fn storeOptions(w: Options) -> StoreOptions = StoreOptions(quantity: w.quantity, accountToken: w.accountToken, profileToken: w.profileToken, offer: w.offer, signature: storeSig(w.signature), replace: storeReplace(w.replace), personalized: w.personalized)
 
 /// The platform's store.
-native interface Store {
+platform interface Store {
   /// The user can buy: there's a store, the app is its, payments are
   /// allowed.
   fn available() -> bool

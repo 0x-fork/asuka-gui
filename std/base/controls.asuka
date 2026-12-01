@@ -559,7 +559,7 @@ fn tabTo(app: TestApp, text: string) {
 }
 
 test "a radio group chooses one; arrow keys move and choose" {
-  let app = mount(ControlsDemo(), platform: .macOS)
+  let app = mount(ControlsDemo(), target: .macOS)
   app.expect("Size m", "•m")
   app.tap("Small")
   app.expect("Size s", "•s")

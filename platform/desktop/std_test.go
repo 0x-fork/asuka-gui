@@ -86,14 +86,14 @@ func TestStdLinux(t *testing.T) {
 	t.Setenv("ASUKA_RECORD_SOURCE", "audiotestsrc is-live=true")
 	ssip := fakeSSIP(t)
 	images := pngFixtures(t)
-	// std/http's streamed bodies and std/websocket, against internal/testserver.
+	// platform/http's streamed bodies and platform/websocket, against internal/testserver.
 	streamed := newStreams(t)
 	for _, c := range []struct {
 		name, src string
 		want      []string
 		drive     func(t *testing.T, pid int, line string) // each line the host prints, as it does
 	}{
-		{"store", `import std/store
+		{"store", `import platform/store
 
 component Probe {
   state step = "start"
@@ -114,7 +114,7 @@ component Probe {
 
 app { Probe() }
 `, []string{`host: read 3 Ayu "quoted" ü def`, "host: removed 0 in true", "host: done"}, nil},
-		{"http", `import std/http
+		{"http", `import platform/http
 
 component Probe {
   state step = "start"
@@ -139,8 +139,8 @@ component Probe {
 
 app { Probe() }
 `, []string{"host: got 200 hello GET probe yes true", "host: posted 200 ping", "host: missing 404", "host: done"}, nil},
-		{"download", `import std/fs
-import std/http
+		{"download", `import platform/fs
+import platform/http
 
 component Probe {
   state step = "start"
@@ -169,7 +169,7 @@ component Probe {
 
 app { Probe() }
 `, []string{"host: downloaded 200 0 1048576 true true false", "host: file 1048576", "host: done"}, nil},
-		{"loopback", `import std/http
+		{"loopback", `import platform/http
 
 async fn visit(base: string) throws -> (int, int, string) {
   let other = try await http.get(base.replace("/callback", "/favicon.ico"))
@@ -280,8 +280,8 @@ component Probe {
 
 app { Probe() }
 `, []string{"host: info PC Linux 1.2.3 45 true", "host: sensors false false", "host: secure", "host: shell no file at /no/such/file", "host: done"}, nil},
-		{"watch", `import std/watch
-import std/fs
+		{"watch", `import platform/watch
+import platform/fs
 
 component Probe {
   state step = "start"
@@ -599,7 +599,7 @@ app { Probe() }
 			}
 		}},
 		{"imageedit", `import platform/imageedit
-import std/fs
+import platform/fs
 
 component Probe {
   state step = "start"
@@ -654,7 +654,7 @@ app { Probe() }
 `, []string{"host: size 40x20 20x40 true", "host: png 10x20 10x20 true PNG", "host: jpeg 29x29 true 255 216", "host: upright 20x40",
 			"host: no image", "host: crop the crop is outside the 40×20 image", "host: video 16x12 true", "host: no video", "host: done"}, nil},
 		{"print", `import platform/print
-import std/fs
+import platform/fs
 
 component Probe {
   state step = "start"

@@ -128,7 +128,7 @@ struct WireItem {
 }
 
 /// The platform's Google Analytics.
-native interface Collector {
+platform interface Collector {
   /// Logs an event (screen_view: a screen) with its parameters and items.
   fn log(name: string, params: [WireValue], items: [WireItem])
   /// Sets the user's ID, or clears it (none).

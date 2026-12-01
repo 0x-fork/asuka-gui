@@ -84,7 +84,7 @@ export function serve(port) {
         crash_alive: (p, n) => (alive.has(new TextDecoder().decode(new Uint8Array(memory().buffer, p, n))) ? 1 : 0),
         // asuka dev's frames are the page's core's.
         dev_send: () => 0,
-        // std/log's lines: the worker's console.
+        // platform/log's lines: the worker's console.
         log_write: (level, p, n) => logLine(level, new TextDecoder().decode(new Uint8Array(memory().buffer, p, n))),
         sqlite_available: () => (sqlite ? 1 : 0),
         sqlite_send(id) {

@@ -1,0 +1,20 @@
+test "the test's clock: 2026-01-01 in UTC, moving as the test's time does" {
+  let t = now()
+  expect(t.rfc3339() == "2026-01-01T00:00:00Z")
+  expect(zone().name() == "UTC")
+  await sleep(90s)
+  expect(since(t) == 90s)
+  expect(now(zone: .fixed(seconds: 3600)).format("HH:mm:ss") == "01:01:30")
+}
+
+test "a ticker ticks every period, until stop" {
+  let ticker = ticker(1s)
+  var seen = 0
+  for await _ in ticker.ticks {
+    seen += 1
+    if seen == 3 {
+      ticker.stop()
+    }
+  }
+  expect(seen == 3)
+}

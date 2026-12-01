@@ -4,7 +4,7 @@ package e2e
 
 import "testing"
 
-// Native packages (asuka native) are built into the app on each platform:
+// Platform packages (asuka platform generate) are built into the app on each platform:
 // the greeter's module answers the app (on iOS through its Swift
 // package's own dependency, GreeterKit: a resource and C, "kit 42"), the
 // kitchen's module answers with a struct, an enum and a list, and the

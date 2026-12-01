@@ -111,9 +111,9 @@ type Record struct {
 	Message  string `json:"message"`
 	Help     string `json:"help,omitempty"`
 	URL      string `json:"url,omitempty"`
-	// Platforms are those whose compile reports it, when not every one
+	// Targets are those whose compile reports it, when not every one
 	// checked does.
-	Platforms []string `json:"platforms,omitempty"`
+	Targets []string `json:"targets,omitempty"`
 }
 
 // A Range is where a diagnostic is: lines and columns from 1, the end

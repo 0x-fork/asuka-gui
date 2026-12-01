@@ -1,17 +1,17 @@
-# Native code
+# Platform packages
 
-An app reaches what Asuka doesn't wrap through **native packages**. A
-native package declares, in Asuka, a module (a `native interface`) or a
-view (a `native component`). Each platform implements it in its own
+An app reaches what Asuka doesn't wrap through **platform packages**. A
+platform package declares, in Asuka, a module (a `platform interface`) or a
+view (a `platform component`). Each target implements it in its own
 language: Swift on iOS and macOS, Kotlin on Android, JavaScript on the
-web, and C on Windows and Linux. `asuka native generate` writes the
+web, and C on Windows and Linux. `asuka platform generate` writes the
 typed glue on every side. Asuka calls the module's methods as it calls
 any method, and shows the view as it shows any component. Values cross
 in a compact binary form, with no JSON and no reflection.
 
 ```asuka
 /// The device's battery.
-pub native interface Battery {
+pub platform interface Battery {
   /// The charge, from 0 to 1.
   fn level() -> float
   /// Calls changed as the level changes, until the task is cancelled.
@@ -36,52 +36,64 @@ final class IOSBattery: Battery {
 func makeBattery() throws -> any Battery { IOSBattery() }
 ```
 
-A native package is an ordinary Asuka package: it can live in the app,
+A platform package is an ordinary Asuka package: it can live in the app,
 or the app can depend on it ([Packages](packages.md)), and every app that
-imports it gets its native code. Each platform's code lives in that
-platform's own project (a Swift package, a Gradle module), with that
-platform's own dependency manager: SwiftPM and Maven.
+imports it gets its platform code. A package that imports one is a
+platform package too; every other package is
+[pure](packages.md#pure-packages-and-platform-packages). Each target's
+code lives in that target's own project (a Swift package, a Gradle
+module), with its own dependency manager: SwiftPM and Maven.
 
 ## When you need it
 
 Asuka's components, the standard library (`std/...`) and the platform
 SDK (`platform/...`) cover what
 most apps show and use; the [comparison with SwiftUI and Expo](parity.md)
-lists them. Write a native package when you need a platform API nothing
-wraps, a vendor's SDK, or a view Asuka doesn't have (a map, a chart, a
-control only one platform has).
+lists them. Write a platform package when you need a platform API nothing
+wraps, a vendor's SDK, or a view Asuka doesn't have (a map, a control
+only one platform has).
 
-A package needs code only for the platforms its apps run on. Where it
+A package needs code only for the targets its apps run on. Where it
 has none, making its module throws an `unsupported` error, and its view
 shows nothing (the log says the view is missing).
 
 For a library with a C API, or code you'd write in C anyway, call C
 directly instead: an `extern fn` is one declaration, the same C runs on
-every platform (the web too, compiled into the module), and a call
-converts only what its types need, with no encoding. A native package
+every target (the web too, compiled into the module), and a call
+converts only what its types need, with no encoding. A platform package
 is for what only a platform's own language reaches (UIKit, Android's
 APIs, the DOM, a vendor's Swift or Kotlin SDK) and for views. See [C
 from Asuka](c.md).
 
 ## Making one
 
-A native package is a library ([Packages](packages.md#making-a-package))
-that declares a native module, so `asuka new` makes one:
+A platform package is a package ([Packages](packages.md#making-a-package))
+that declares a platform interface or component. Make the package,
+declare what it needs in its Asuka, and generate the rest:
 
 ```sh
-asuka new --lib --native ./battery          # Asuka, Swift, Kotlin, JavaScript and C for the desktop
-asuka new --lib --native --projects swift,android ./battery
-asuka native add web ./battery              # add a platform's project later
+asuka pkg new ./battery                  # asuka.toml, battery.asuka and its test
+# declare a platform interface or component in battery.asuka, then:
+asuka platform generate ./battery        # Swift, Kotlin, JavaScript and C for the desktop
+asuka platform generate --projects swift,android ./battery   # only some targets' projects
+asuka platform add web ./battery                             # later, another target's project
 ```
 
-`asuka new --lib --native` writes a library that compiles and runs on
-every platform, with a `hello` method that each side implements. Rename
-and fill it in. A native package looks like this:
+The first time, `asuka platform generate` makes each target's project
+(`Package.swift`, the `android/` Gradle module, `web/`, `desktop/`)
+with a stub of what the package declares: each interface's method
+says it isn't implemented yet, and each view is a plain one with its
+props' setters. It compiles and runs on every target; fill it in.
+After that it only writes the glue again, and never touches your code.
+A target's project added later is `asuka platform add`'s, a stub as
+the first ones were (`add web`, or a target it serves: `add ios` is the
+Swift package's, `add windows` the desktop's C); it leaves the projects
+that are there. A platform package looks like this:
 
 ```
 battery/
   asuka.toml               its name and version
-  battery.asuka            the declarations: native interface, native component
+  battery.asuka            the declarations: platform interface, platform component
   Package.swift            the Swift package, for iOS and macOS
   swift/
     Battery.swift          yours: makeBattery
@@ -105,20 +117,21 @@ battery/
   macOS.entitlements       (optional)
 ```
 
-The generated files start with `// Code generated by asuka native. DO
-NOT EDIT.` and carry a hash of the declarations. Commit them.
+The generated files start with `// Code generated by asuka platform
+generate. DO NOT EDIT.` and carry a hash of the declarations. Commit them.
 
-- `asuka dev` and `asuka build` regenerate the app's own native packages
+- `asuka dev` and `asuka build` regenerate the app's own platform packages
   before they build, so a changed declaration is picked up on save.
-- A native package the app depends on ships its generated code. The CLI
+- A platform package the app depends on ships its generated code. The CLI
   checks that it matches the declarations and fails with what to run
   if it doesn't.
-- `asuka native generate [dir]` writes it by hand. `asuka native check`
-  fails when anything is stale, which suits CI.
+- `asuka platform generate [dir]` writes it by hand. `asuka platform
+  generate --check` writes nothing and fails when anything is stale,
+  which suits CI (`asuka pkg check` makes the same check).
 
 ## Declaring a module
 
-A `native interface` is a module:
+A `platform interface` is a module:
 
 ```asuka
 /// The kitchen's errors.
@@ -137,7 +150,7 @@ pub struct Item {
   best: Duration?   // optional
 }
 
-pub native interface Kitchen {
+pub platform interface Kitchen {
   fn name() -> string
   fn items(filter: string) -> [Item]
   async fn cook(recipe: string, progress: fn(float)) -> Item
@@ -148,15 +161,15 @@ pub native interface Kitchen {
 }
 
 /// @mainThread
-pub native interface Oven {
+pub platform interface Oven {
   fn heat(to: float, level: Level)
   fn close()
 }
 ```
 
-`Kitchen()` makes the platform's implementation: it throws the
+`Kitchen()` makes the target's implementation: it throws the
 platform's error when making one fails, or an `unsupported` one when the
-package has no code for the platform. Every method may throw (the
+package has no code for the target. Every method may throw (the
 platform's side can always fail), so calls are `try`.
 
 ### Types
@@ -176,18 +189,18 @@ platform's side can always fail), so calls are `try`.
 | `Color` | `Int`, Asuka's encoding: `AsukaColors.color(_:)` makes it a `UIColor` or `NSColor` (a semantic one follows light and dark) | `Long`: `AsukaModules.color(v, fallback)` makes it an ARGB `Int` | `bigint`: `native.color(v)` makes it a CSS color (a semantic one a variable) | `uint64_t`: `asuka_desktop_color(v)` makes it RGBA for the appearance shown |
 | a struct of the package | a struct (a final class when it holds itself) | a data class | an object | a struct, `<pkg>_Name` |
 | an enum of the package (cases without payloads) | a `RawRepresentable` struct with a static per case | a value class with a constant per case | a frozen object of the cases | an `int64_t`, a constant per case (`<pkg>_Level_low`) |
-| a `native interface` (a parameter or result) | `any T` | `T` | an object | `<pkg>_T *` |
+| a `platform interface` (a parameter or result) | `any T` | `T` | an object | `<pkg>_T *` |
 | `fn(...)` (a parameter) | a closure | a function | a function | `<pkg>_fn_…`, called with its `_call` |
 | `Ref` (a parameter) | `AsukaViewRef`: its `view` (main actor) is the `UIView` or `NSView` Asuka shows (a WebView's `WKWebView`), `nil` for none | `AsukaViewRef`: its `view` (main thread) is the `View` (a WebView's `WebView`), `null` for none | the element, or `null` | `uint32_t`, the view's id: `asuka_desktop_view(v)` is its `HWND` or `GtkWidget *`, `asuka_desktop_webview(v)` a WebView's `ICoreWebView2 *` or `WebKitWebView *` |
 
 A struct's fields cross in their order; its constants and methods stay
-on Asuka's side. Objects (native interfaces) pass only as a parameter
+on Asuka's side. Objects (platform interfaces) pass only as a parameter
 or a result, not inside an array, a map or a struct. A `Ref` passes
 only as a parameter: what crosses is the view it holds at the call
 (platform/print's `webView(view: Ref, …)` prints the page of the WebView
 put in it with `ref:`), which the platform's code looks up on the main
 thread; it's `nil` when the Ref holds none, or a view Asuka doesn't
-show (yet). `asuka native
+show (yet). `asuka platform
 generate` reports anything else at its position, with what to use
 instead.
 
@@ -229,7 +242,7 @@ them is NaN there.
     platform.
 
   A callback lives as long as the object it was passed to.
-- **Objects.** A method can return another native interface (`open`
+- **Objects.** A method can return another platform interface (`open`
   gives an `Oven`). Each is its own object on the platform's side, let go
   when Asuka no longer holds it, or as soon as its `close()` (a method
   of that name, with no parameters) is called.
@@ -245,10 +258,10 @@ them is NaN there.
 
 ## Declaring a view
 
-A `native component` is a view:
+A `platform component` is a view:
 
 ```asuka
-pub native component Segmented(items: [string]) {
+pub platform component Segmented(items: [string]) {
   prop selected: int = 0
   event selectedChange(selected: int)
 }
@@ -305,7 +318,7 @@ holds something to free conforms to `AsukaDestroying`, or has a
 
 `examples/media/segmented` is a complete view on every platform.
 
-In an app's tests (`asuka test`, with no platform code) a native
+In an app's tests (`asuka test`, with no platform code) a platform
 view shows as its component's name, and `app.tap("Segmented")` sends it
 a `press` event, as a platform's button would.
 
@@ -382,7 +395,7 @@ let package = Package(
 
 It's yours: its dependencies, targets, resources, C targets and
 binary targets are SwiftPM's, as in any package. Asuka builds it with
-the app and its other native packages, links it into the app (static
+the app and its other platform packages, links it into the app (static
 binary frameworks whole, as a vendor's SDK expects), and embeds the
 dynamic frameworks and resource bundles it makes. `asuka`
 (the product `Asuka`) is the library the generated code builds on; a
@@ -392,9 +405,9 @@ the package declares count: an app built for an older iOS or macOS
 fails with what the package needs, and a package that lists only one of
 them (`platforms: [.iOS("16.0")]`) is built only for that one. An Apple
 TV build takes a package that names tvOS (`.tvOS("17.0")`): see
-[TVs](tv.md#native-packages-on-tvos); an Apple Watch build one that
+[TVs](tv.md#platform-packages-on-tvos); an Apple Watch build one that
 names watchOS (`.watchOS("10.0")`), whose views are SwiftUI's: see
-[Apple Watch](watch.md#native-packages-on-watchos).
+[Apple Watch](watch.md#platform-packages-on-watchos).
 
 To edit it in Xcode, open `Package.swift`. Xcode resolves `asuka` from
 its URL, so the generated code and yours type-check there as they do in
@@ -447,10 +460,8 @@ dependencies {
 ```
 
 Its Kotlin goes in `src/main/kotlin/`, in the package the generated file
-names: the package's name (asuka.toml's `name`), its segments lower
-case, a host reversed first (`@acme/battery` gives `_acme.battery`,
-`github.com/you/battery` gives `com.github.you.battery`). The
-CLI includes the module in the app's Gradle build, which sets the
+names: the package's name (asuka.toml's `name`), in lower case
+(`battery`). The CLI includes the module in the app's Gradle build, which sets the
 following, so the module needs only its namespace and dependencies:
 
 - the SDK levels, Java 17 and the Kotlin toolchain;
@@ -477,7 +488,7 @@ view's events object has the themed context the view is made in
 `AsukaNative.onMain` does. Kotlin's `Unit` is spelled `kotlin.Unit` in
 the generated code, so a type of yours named `Unit` is fine.
 
-Open the app's Android project (`asuka build --platform android` writes
+Open the app's Android project (`asuka build --target android` writes
 it) in Android Studio to edit a module with completion. The modules are
 in it as `:native-<package>`.
 
@@ -503,21 +514,21 @@ export function makeSegmented(events) {
 A method may return a promise, even one that isn't `async` in Asuka. Throw the package's declared errors with the generated classes
 (`import { KitchenError } from "./kitchen.asuka.js"`). The package's
 enums and errors are made before its own module runs, so it may read
-them as it loads (a table of an enum's cases); `asuka native generate`
+them as it loads (a table of an enum's cases); `asuka platform generate`
 fails on an import of a name the package doesn't declare. Every file in
 `web/` ships with the app, so a module can import its own helpers and
-fetch its assets relative to `import.meta.url`. `asuka dev --platform
-web` reloads the page as one changes. See [the web](web.md#native-code).
+fetch its assets relative to `import.meta.url`. `asuka dev --target
+web` reloads the page as one changes. See [the web](web.md#platform-packages).
 
 ## Windows and Linux: C
 
 The package's code for Windows and Linux is C, in its `desktop/`
 directory, compiled into the app's executable (with Zig when you build
 from another system). A file whose name
-ends in `_windows.c` or `_linux.c` is built for that platform only, and
-the others for both, with `#ifdef _WIN32` where they differ; a platform
+ends in `_windows.c` or `_linux.c` is built for that target only, and
+the others for both, with `#ifdef _WIN32` where they differ; a target
 with no file of the package's has none of its code, and making its
-module throws `unsupported` there. `asuka native generate` writes
+module throws `unsupported` there. `asuka platform generate` writes
 `<package>.asuka.h`, which yours includes: the package's types, a vtable
 per interface, and the functions yours writes, one per interface and
 per view:
@@ -674,14 +685,14 @@ battery_Battery *battery_make_Battery(asuka_error *err) {
 
 On macOS a package's Swift runs (its `Package.swift`); its C doesn't.
 
-## Developing native code
+## Developing platform code
 
 - **iOS and Android**: `asuka dev` builds the app's shell with its
-  native packages, installs it, and rebuilds it when their native code
+  platform packages, installs it, and rebuilds it when their platform code
   changes, Swift, Kotlin, `Package.swift`, `build.gradle.kts`,
   `Info.plist` and the manifests included; the app's Asuka reloads as
-  you save, without a rebuild. An app with no native packages runs in the player, which
-  holds only Asuka's own native code. See
+  you save, without a rebuild. An app with no platform packages of its
+  own runs in the player, which holds only Asuka's own platform code. See
   [Development](development.md#the-player).
 - **macOS**: the packages' Swift builds into the app's Swift library,
   again only when it changes, and the app runs again with its state
@@ -695,10 +706,10 @@ dependencies; later ones reuse them.
 
 ## Limits
 
-- `asuka build --platform ios --xcframework` (an app embedded in an
-  Xcode project of your own) refuses native packages with Swift: add
+- `asuka build --target ios --xcframework` (an app embedded in an
+  Xcode project of your own) refuses platform packages with Swift: add
   their Swift packages to that project instead.
-- `asuka build --platform android --aar` doesn't include native
+- `asuka build --target android --aar` doesn't include platform
   packages' modules: add them to the Gradle project you embed it in.
-- Two native packages whose directories have the same name can't both
+- Two platform packages whose directories have the same name can't both
   have Swift: SwiftPM knows a local package by its directory's name.

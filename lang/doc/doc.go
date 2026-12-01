@@ -28,6 +28,10 @@ type Package struct {
 	// std/time is dates and times: …".
 	Doc   string
 	Decls []*Decl
+	// Class is what checking it says it is (rfcs/0019): "pure", or "a
+	// platform package: declares platform interface Monitor
+	// (network.asuka:12)"; "" when it wasn't checked.
+	Class string
 }
 
 // Kind is what a declaration declares.
@@ -71,7 +75,16 @@ type Decl struct {
 
 // Load reads the package in dir (its .asuka files and asuka.toml), whose
 // import path is path.
-func Load(dir, path string) (*Package, error) {
+func Load(dir, path string) (*Package, error) { return LoadThrows(dir, path, nil) }
+
+// Throws are the errors functions that say only throws may throw, as
+// the compiler inferred them (rfcs/0018): by a function's name, or a
+// method's Type.name, the error types' names. The documentation writes
+// them as throws(…).
+type Throws map[string][]string
+
+// LoadThrows is Load with what throws says of the functions.
+func LoadThrows(dir, path string, throws Throws) (*Package, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.asuka"))
 	if err != nil {
 		return nil, err
@@ -88,7 +101,7 @@ func Load(dir, path string) (*Package, error) {
 		}
 		srcs[filepath.Base(f)] = b
 	}
-	p, err := FromSources(path, srcs)
+	p, err := fromSources(path, srcs, throws)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +111,10 @@ func Load(dir, path string) (*Package, error) {
 
 // FromSources reads a package from its files' sources (name → source).
 func FromSources(path string, srcs map[string][]byte) (*Package, error) {
+	return fromSources(path, srcs, nil)
+}
+
+func fromSources(path string, srcs map[string][]byte, throws Throws) (*Package, error) {
 	p := &Package{Path: path, Name: nameOf(path)}
 	names := make([]string, 0, len(srcs))
 	for n := range srcs {
@@ -115,7 +132,7 @@ func FromSources(path string, srcs map[string][]byte) (*Package, error) {
 		}
 		ps, _ := target.FileSuffix(n)
 		for _, d := range f.Decls {
-			dd := decl(d)
+			dd := decl(d, throws)
 			if dd == nil {
 				continue
 			}
@@ -252,11 +269,27 @@ func docOnly(t syntax.Trivia) syntax.Trivia {
 	return syntax.Trivia{Leading: []*syntax.CommentGroup{{List: docs}}}
 }
 
-// funcCode is f's signature: async fn name<T>(params) throws -> Result.
-func funcCode(f *syntax.FuncDecl) string {
+// funcCode is f's signature: async fn name<T>(params) throws -> Result,
+// with what it throws when it says only throws and the compiler knows
+// (errs: the types' names).
+func funcCode(f *syntax.FuncDecl, errs []string) string {
 	c := *f
-	c.Body, c.Value, c.Native, c.Pub, c.Trivia = nil, nil, syntax.NoPos, syntax.NoPos, syntax.Trivia{}
+	c.Body, c.Value, c.Native, c.Pure, c.Pub, c.Trivia = nil, nil, syntax.NoPos, syntax.NoPos, syntax.NoPos, syntax.Trivia{}
+	if c.Throws.IsValid() && len(c.ThrowsTypes) == 0 {
+		for _, e := range errs {
+			c.ThrowsTypes = append(c.ThrowsTypes, &syntax.NamedType{Path: namePath(e)})
+		}
+	}
 	return print(&c)
+}
+
+// namePath is a type's name as a path: fs.FsError, FsError.
+func namePath(name string) []*syntax.Ident {
+	var out []*syntax.Ident
+	for _, part := range strings.Split(name, ".") {
+		out = append(out, &syntax.Ident{Name: part})
+	}
+	return out
 }
 
 // privateMember reports whether a type's member is private: its file's,
@@ -274,13 +307,13 @@ func privateMember(m syntax.Node) bool {
 }
 
 // decl is d's documentation, or nil when another package can't use it.
-func decl(d syntax.Decl) *Decl {
+func decl(d syntax.Decl, throws Throws) *Decl {
 	switch x := d.(type) {
 	case *syntax.FuncDecl:
 		if !x.Pub.IsValid() {
 			return nil
 		}
-		return &Decl{Kind: Func, Name: x.Name.Name, Code: funcCode(x), Doc: x.Doc()}
+		return &Decl{Kind: Func, Name: x.Name.Name, Code: funcCode(x, throws[x.Name.Name]), Doc: x.Doc()}
 	case *syntax.StructDecl:
 		if !x.Pub.IsValid() {
 			return nil
@@ -303,7 +336,7 @@ func decl(d syntax.Decl) *Decl {
 				l.Pub, l.Trivia = syntax.NoPos, docOnly(m.Trivia)
 				c.Members = append(c.Members, &l)
 			case *syntax.FuncDecl:
-				out.Members = append(out.Members, method(x.Name.Name, m))
+				out.Members = append(out.Members, method(x.Name.Name, m, throws))
 			}
 		}
 		out.Code = print(&c)
@@ -331,7 +364,7 @@ func decl(d syntax.Decl) *Decl {
 				l.Pub, l.Trivia = syntax.NoPos, docOnly(m.Trivia)
 				c.Members = append(c.Members, &l)
 			case *syntax.FuncDecl:
-				out.Members = append(out.Members, method(x.Name.Name, m))
+				out.Members = append(out.Members, method(x.Name.Name, m, throws))
 			}
 		}
 		out.Code = print(&c)
@@ -386,7 +419,7 @@ func decl(d syntax.Decl) *Decl {
 		out := &Decl{Kind: Store, Name: x.Name.Name, Code: trimBody(print(&c)), Doc: x.Doc()}
 		if x.Body != nil {
 			for _, s := range x.Body.Items {
-				if m := storeMember(x.Name.Name, s); m != nil {
+				if m := storeMember(x.Name.Name, s, throws); m != nil {
 					out.Members = append(out.Members, m)
 				}
 			}
@@ -403,7 +436,7 @@ func decl(d syntax.Decl) *Decl {
 			for _, s := range x.Body.Items {
 				// Its pub fns: what's called from outside it.
 				if f, ok := s.(*syntax.FuncDecl); ok && f.Pub.IsValid() {
-					out.Members = append(out.Members, method(x.Name.Name, f))
+					out.Members = append(out.Members, method(x.Name.Name, f, throws))
 				}
 			}
 		}
@@ -495,16 +528,16 @@ func componentCode(header string, body *syntax.Block) string {
 }
 
 // method is a type's method: its name is Type.name.
-func method(typ string, f *syntax.FuncDecl) *Decl {
-	return &Decl{Kind: Method, Name: typ + "." + f.Name.Name, Code: funcCode(f), Doc: f.Doc()}
+func method(typ string, f *syntax.FuncDecl, throws Throws) *Decl {
+	return &Decl{Kind: Method, Name: typ + "." + f.Name.Name, Code: funcCode(f, throws[typ+"."+f.Name.Name]), Doc: f.Doc()}
 }
 
 // storeMember is a store's pub member (state, let, fn), or nil.
-func storeMember(store string, s syntax.Node) *Decl {
+func storeMember(store string, s syntax.Node, throws Throws) *Decl {
 	switch m := s.(type) {
 	case *syntax.FuncDecl:
 		if m.Pub.IsValid() {
-			return method(store, m)
+			return method(store, m, throws)
 		}
 	case *syntax.StateDecl:
 		if m.Pub.IsValid() {
@@ -546,4 +579,25 @@ func (p *Package) Lookup(name string) *Decl {
 		}
 	}
 	return nil
+}
+
+// Undocumented are the pub declarations of p without their /// comment
+// (a type's members by Type.member), and "package" for a package without
+// its package comment: what asuka pkg check asks of a package.
+func (p *Package) Undocumented() []string {
+	var out []string
+	if p.Doc == "" {
+		out = append(out, "package")
+	}
+	for _, d := range p.Decls {
+		if d.Doc == "" {
+			out = append(out, d.Name)
+		}
+		for _, m := range d.Members {
+			if m.Doc == "" {
+				out = append(out, d.Name+"."+m.Name)
+			}
+		}
+	}
+	return out
 }

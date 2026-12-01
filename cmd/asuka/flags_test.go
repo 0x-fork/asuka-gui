@@ -20,25 +20,25 @@ func TestFlags(t *testing.T) {
 		want got
 		err  string
 	}{
-		{[]string{"--platform", "ios", "app"}, got{platform: "ios", args: []string{"app"}}, ""},
-		{[]string{"--platform=web", "--port=9000"}, got{platform: "web", port: 9000}, ""},
-		{[]string{"-p", "android", "-d", "Pixel"}, got{platform: "android", device: "Pixel"}, ""},
-		{[]string{"-pios", "-dPixel"}, got{platform: "ios", device: "Pixel"}, ""},
+		{[]string{"--target", "ios", "app"}, got{platform: "ios", args: []string{"app"}}, ""},
+		{[]string{"--target=web", "--port=9000"}, got{platform: "web", port: 9000}, ""},
+		{[]string{"-t", "android", "-d", "Pixel"}, got{platform: "android", device: "Pixel"}, ""},
+		{[]string{"-tios", "-dPixel"}, got{platform: "ios", device: "Pixel"}, ""},
 		{[]string{"-v", "--once"}, got{once: true, verbose: true}, ""},
-		{[]string{"-vp", "ios"}, got{platform: "ios", verbose: true}, ""},
-		{[]string{"-vpios"}, got{platform: "ios", verbose: true}, ""},
-		{[]string{"app", "--once", "-p", "ios"}, got{platform: "ios", once: true, args: []string{"app"}}, ""},
+		{[]string{"-vt", "ios"}, got{platform: "ios", verbose: true}, ""},
+		{[]string{"-vtios"}, got{platform: "ios", verbose: true}, ""},
+		{[]string{"app", "--once", "-t", "ios"}, got{platform: "ios", once: true, args: []string{"app"}}, ""},
 		{[]string{"--once", "--", "-p", "--x"}, got{once: true, args: []string{"-p", "--x"}}, ""},
 		{[]string{"-"}, got{args: []string{"-"}}, ""},
 		{[]string{"--device", "-x"}, got{device: "-x"}, ""},
-		{[]string{"-platform", "ios"}, got{}, "-platform: did you mean --platform?"},
+		{[]string{"-target", "ios"}, got{}, "-target: did you mean --target?"},
 		{[]string{"-once"}, got{}, "-once: did you mean --once?"},
 		{[]string{"--nope"}, got{}, "unknown flag --nope (asuka dev --help lists them)"},
 		{[]string{"-x"}, got{}, "unknown flag -x"},
 		{[]string{"--once=true"}, got{}, "--once takes no value"},
-		{[]string{"--platform"}, got{}, "--platform needs a value"},
-		{[]string{"-p"}, got{}, "-p needs a value"},
-		{[]string{"-p", "mac2"}, got{}, `-p: "mac2": one of`},
+		{[]string{"--target"}, got{}, "--target needs a value"},
+		{[]string{"-t"}, got{}, "-t needs a value"},
+		{[]string{"-t", "mac2"}, got{}, `-t: --target mac2: one of`},
 		{[]string{"--port", "x"}, got{}, `--port: "x" is not a whole number`},
 	} {
 		var o devOptions
@@ -65,10 +65,10 @@ func TestFlags(t *testing.T) {
 func TestFlagsChanged(t *testing.T) {
 	var o publishOptions
 	fs := publishFlags(&o)
-	if err := fs.parse([]string{"-p", "android", "--track", "internal"}); err != nil {
+	if err := fs.parse([]string{"-t", "android", "--track", "internal"}); err != nil {
 		t.Fatal(err)
 	}
-	if !fs.changed("platform") || !fs.changed("track") || fs.changed("rollout") {
+	if !fs.changed("target") || !fs.changed("track") || fs.changed("rollout") {
 		t.Error(fs.set)
 	}
 	if o.track != "internal" || o.rollout != 0 {
@@ -89,7 +89,7 @@ func TestFlagsHelp(t *testing.T) {
 		help := b.String()
 		for _, want := range []string{
 			"usage: asuka build [flags] [dir]\n",
-			"\n  -p, --platform <platform>\n        the platform to build for: ios,",
+			"\n  -t, --target <target>\n        the target to build for: ios,",
 			"\n      --distribution <distribution>\n        iOS: app-store, ad-hoc or development (default: app-store)\n",
 			"\n  -o, --out <directory>\n",
 			"\n      --simulator\n",

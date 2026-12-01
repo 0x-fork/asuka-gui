@@ -458,7 +458,7 @@ component Summary(d: Detail) {
       if d.body.trim().isEmpty() {
         Text("No description") { color: .secondaryLabel }
       } else {
-        markdown.View(d.body)
+        markdown.View(d.body) { on link(url) { device.openURL(url) } }
       }
     }
     Section(if d.checks.isEmpty() { "Checks" } else { "Checks · {passing} passing, {failing} failing, {running} running" }) {
@@ -532,7 +532,7 @@ component Conversation(d: Detail) {
     }
     for e in events key e.key() {
       match e {
-        .comment(_, who, body, at) => Card(who, "commented", at) { markdown.View(body) }
+        .comment(_, who, body, at) => Card(who, "commented", at) { markdown.View(body) { on link(url) { device.openURL(url) } } }
         .review(_, who, verdict, body, at) => Card(who, match verdict {
           .approved => "approved these changes"
           .changesRequested => "requested changes"
@@ -543,7 +543,7 @@ component Conversation(d: Detail) {
             .changesRequested => .orange
             _ => .clear
           }
-          if !body.trim().isEmpty() { markdown.View(body) }
+          if !body.trim().isEmpty() { markdown.View(body) { on link(url) { device.openURL(url) } } }
         }
         .commit(oid, headline, who, at) => Row {
           gap: 8

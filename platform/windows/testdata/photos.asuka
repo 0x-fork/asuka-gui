@@ -5,7 +5,7 @@
 // Recycle Bin. What it made is removed after.
 import platform/photos
 import platform/library
-import std/fs
+import platform/fs
 
 fn dirOf(p: string) -> string {
   let parts = p.split("\\")

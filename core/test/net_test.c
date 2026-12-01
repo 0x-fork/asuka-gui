@@ -1,4 +1,4 @@
-// std/net's C (std/net.c, std/dns.c): IP addresses as text, DNS
+// platform/net's C (std/net.c, std/dns.c): IP addresses as text, DNS
 // messages (queries written, answers read, the malformed refused),
 // resolv.conf, the stub resolver against a DNS server of the test's own
 // (over UDP, and over TCP when its UDP answer is truncated), and the
@@ -492,7 +492,7 @@ TEST(net_tcp) {
 
 	write_text(c, "line one\r\nline two\nabcdefXYZ");
 	CHECK_EQ_STR(read_text(s, 2, 100, "\n"), "line one\r\n");
-	CHECK_EQ_STR(read_text(s, 2, 4, "\n"), "!std/net:tooLarge:4");
+	CHECK_EQ_STR(read_text(s, 2, 4, "\n"), "!platform/net:tooLarge:4");
 	CHECK_EQ_STR(read_text(s, 2, 100, "\n"), "line two\n");
 	CHECK_EQ_STR(read_text(s, 1, 3, ""), "abc");
 	CHECK_EQ_STR(read_text(s, 0, 2, ""), "de");
@@ -513,7 +513,7 @@ TEST(net_tcp) {
 	write_text(c, "ab");
 	ak_future *t = read_op(s, 1, 3, "", INT64_C(30000000));
 	REQUIRE(settle(t));
-	CHECK_EQ_STR(failure(t), "std/net:timedOut:");
+	CHECK_EQ_STR(failure(t), "platform/net:timedOut:");
 	ak_release(t);
 	CHECK_EQ_STR(read_text(s, 0, 100, ""), "ab");
 
@@ -526,7 +526,7 @@ TEST(net_tcp) {
 	CHECK_EQ_STR(read_text(c, 1, 4, ""), "back");
 	close_h(s);
 	CHECK_EQ_STR(read_text(c, 0, 100, ""), "<none>");
-	CHECK_EQ_STR(read_text(s, 0, 100, ""), "!std/net:closed:");
+	CHECK_EQ_STR(read_text(s, 0, 100, ""), "!platform/net:closed:");
 
 	close_h(c);
 
@@ -537,7 +537,7 @@ TEST(net_tcp) {
 	CHECK(w->state == AK_FUT_PENDING);
 	close_h(l);
 	REQUIRE(settle(w));
-	CHECK_EQ_STR(failure(w), "std/net:closed:");
+	CHECK_EQ_STR(failure(w), "platform/net:closed:");
 	ak_release(w);
 
 	// Nothing listens there now.
@@ -546,7 +546,7 @@ TEST(net_tcp) {
 	ak_release(ra[0].p);
 	REQUIRE(settle(rf));
 	char want[64];
-	snprintf(want, sizeof want, "std/net:refused:127.0.0.1:%lld", (long long)port);
+	snprintf(want, sizeof want, "platform/net:refused:127.0.0.1:%lld", (long long)port);
 	CHECK_EQ_STR(failure(rf), want);
 	ak_release(rf);
 	while (ak_sched_held()) pump();

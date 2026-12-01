@@ -1,4 +1,4 @@
-// std/websocket's web client (std/websocket/web/websocket.js): the
+// platform/websocket's web client (platform/websocket/web/websocket.js): the
 // WebSocket Node has as a browser does, against internal/testserver's
 // echo: messages both ways, the protocol it chose, its closes and ours,
 // and a connection that fails. node --test platform/web.
@@ -9,8 +9,8 @@ import * as native from "../src/native.js";
 import { startServer } from "../testing/testserver.js";
 
 globalThis.asuka = { native };
-const { FrameKind } = await import("../../../std/websocket/web/websocket.asuka.js");
-const { makeClient } = await import("../../../std/websocket/web/websocket.js");
+const { FrameKind } = await import("../../../sdk/websocket/web/websocket.asuka.js");
+const { makeClient } = await import("../../../sdk/websocket/web/websocket.js");
 
 let server, wsURL;
 before(async () => {
@@ -126,7 +126,7 @@ function ok(b) {
 }
 
 test("on the wire: connect's Socket and its frames, as the core reads them", async () => {
-  const c = Number(ok(native.makeObject("std/websocket", 0, {})).uint64());
+  const c = Number(ok(native.makeObject("platform/websocket", 0, {})).uint64());
   const req = new native.NativeWriter().string(wsURL).len(0).len(1).string("chat").duration(5000).bytes();
   const s = Number(ok(await startCall(c, 1, req)).uint64());
   assert.equal(ok(native.call(s, 1, new Uint8Array(0), {})).string(), "chat");
@@ -139,5 +139,5 @@ test("on the wire: connect's Socket and its frames, as the core reads them", asy
   native.release(s);
   native.release(c);
   // A Socket is only ever connect's.
-  assert.equal(new native.NativeReader(native.makeObject("std/websocket", 1, {})).uint8(), 3);
+  assert.equal(new native.NativeReader(native.makeObject("platform/websocket", 1, {})).uint8(), 3);
 });

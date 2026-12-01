@@ -383,7 +383,7 @@ component MiscApp {
 }
 
 test "a toolbar is one Tab stop, its arrows move" {
-  let app = mount(MiscApp(), platform: .macOS)
+  let app = mount(MiscApp(), target: .macOS)
   app.tab()
   expect(app.focused() == "Bold", app.focused())
   app.pressKey("right")
@@ -405,4 +405,4 @@ test "toasts show, and go after their timeout" {
 }
 
 // Has a screen reader say text (platform/accessibility's announce).
-native fn say(text: string)
+platform fn say(text: string)

@@ -68,7 +68,7 @@ $c.Thumbprint`)
 	}
 
 	out := filepath.Join(local, "dist")
-	c := exec.Command("go", "run", "./cmd/asuka", "build", "--platform", "windows", "--arch", w.arch, "--package", "msix", "-o", out, app)
+	c := exec.Command("go", "run", "./cmd/asuka", "build", "--target", "windows", "--arch", w.arch, "--package", "msix", "-o", out, app)
 	c.Dir = root
 	c.Env = append(os.Environ(), "ASUKA_WINDOWS_CERT="+w.local(pfx), "ASUKA_WINDOWS_CERT_PASSWORD=asuka", "ASUKA_WINDOWS_TIMESTAMP=none")
 	if b, err := c.CombinedOutput(); err != nil {

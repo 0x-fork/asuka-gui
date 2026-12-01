@@ -944,6 +944,9 @@ func (c *Checker) catchClause(cl *syntax.CatchClause) {
 			ci.All = true
 		}
 		ci.Var = c.declareVar(p.Name, t, false)
+		if ci.All {
+			c.noteCaught(cl, ci.Var)
+		}
 	case *syntax.CasePat:
 		if p.Implicit || len(p.Path) < 2 {
 			c.errorf(p, diag.InvalidCatch, "write the error's type: catch MailError.offline")
@@ -1224,8 +1227,8 @@ func (c *Checker) matchStmt(s *syntax.MatchStmt) {
 	}
 	ok, missing := c.exhaustive(s.Subject, t, s.Arms)
 	mi.Exhaustive = ok
-	if !ok {
-		c.errorf(s, diag.NonExhaustiveMatch, "%s", notCovered(missing, s.Arms, "_ => { }"))
+	if msg := notCovered(missing, s.Arms, "_ => { }"); !ok && !c.deferMatch(s, s.Subject, s.Arms, mi, msg) {
+		c.errorf(s, diag.NonExhaustiveMatch, "%s", msg)
 	}
 }
 
@@ -1286,8 +1289,8 @@ func (c *Checker) matchValue(n syntax.Node, subject syntax.Expr, arms []*syntax.
 	}
 	ok, missing := c.exhaustive(subject, t, arms)
 	mi.Exhaustive = ok
-	if !ok {
-		c.errorf(n, diag.NonExhaustiveMatch, "%s", notCovered(missing, arms, "_ =>"))
+	if msg := notCovered(missing, arms, "_ =>"); !ok && !c.deferMatch(n, subject, arms, mi, msg) {
+		c.errorf(n, diag.NonExhaustiveMatch, "%s", msg)
 	}
 	if want != nil {
 		return want
@@ -1510,7 +1513,12 @@ func (c *Checker) throwValue(s syntax.Node, value syntax.Expr) {
 	if !IsInvalid(t) && !IsErrorType(t) {
 		c.errorf(value, diag.NotAnError, "throw takes an error, and %s isn't one (declare it: struct %s: Error, or throw Error(\"…\"))", aType(t), typeString(t))
 	}
+	region := c.openRegion(nil)
+	if region != nil {
+		region.body.lits = c.thrownErrors(value)
+	}
 	c.mayThrow(s)
+	c.closeRegion(region)
 }
 
 // branch checks a break or a continue.
@@ -1566,9 +1574,14 @@ func (c *Checker) catching(clauses []*syntax.CatchClause, body func()) {
 		}
 	}
 	if all {
+		// What the body throws is still recorded: a match of what the
+		// catch binds may cover it (errsets.go).
+		region := c.openRegion(clauses)
+		c.noteClauses(clauses, region)
 		c.handled++
 		body()
 		c.handled--
+		c.closeRegion(region)
 		return
 	}
 	saved := c.partial
@@ -1576,9 +1589,12 @@ func (c *Checker) catching(clauses []*syntax.CatchClause, body func()) {
 	if what == "" {
 		what = "some errors"
 	}
+	region := c.openRegion(clauses)
+	c.noteClauses(clauses, region)
 	c.partial = &partialCatch{ctx: c.ctx, what: what, n: len(clauses)}
 	body()
 	c.partial = saved
+	c.closeRegion(region)
 }
 
 // cantThrow says that the function around doesn't throw.
@@ -1743,7 +1759,7 @@ func (c *Checker) localFns(items []syntax.Item) {
 		case d.Pub.IsValid():
 			c.errorf(d, diag.LocalFn, "a fn in a block is its own: pub goes on a file's declarations")
 		case d.Native.IsValid() || d.Extern.IsValid():
-			c.errorf(d, diag.LocalFn, "native and extern fns are declared at the top of a file")
+			c.errorf(d, diag.LocalFn, "platform and extern fns are declared at the top of a file")
 		case len(d.TypeParams) > 0:
 			c.errorf(d.Name, diag.LocalFn, "a fn in a block isn't generic: declare %s at the top of the file", d.Name.Name)
 		case d.Body == nil && d.Value == nil:
